@@ -1,0 +1,162 @@
+# Getting started
+
+In this tutorial you break a copy of the sample wiki, find the damage with `check`, repair it, and
+then let an LLM judge one Article with `eval`. It takes about 10 minutes. The last part costs a
+few cents at most and needs an [Anthropic API key](https://platform.claude.com/).
+
+You need [uv](https://docs.astral.sh/uv/) and a terminal on macOS or Linux.
+
+## 1. Install the tool
+
+```sh
+git clone https://github.com/amitbaz/llm-wiki-eval.git
+cd llm-wiki-eval
+uv sync
+```
+
+Run every command below from this folder.
+
+## 2. Check the sample wiki
+
+The repository includes a small wiki about SurveyJS. Copy it, so that you can change it freely:
+
+```sh
+cp -R sample /tmp/my-wiki
+```
+
+It has two folders that matter here:
+
+- `raw/` holds the **Raw Sources**: the original documents, which are never edited
+- `wiki/` holds the **Articles**: pages an LLM compiled from them
+
+Check it:
+
+```sh
+uv run llm-wiki-eval check /tmp/my-wiki
+```
+
+```text
+0 findings. Report: llm-wiki-eval-report/report.md
+```
+
+Every link to a Raw Source works, and every number, date and long quote is in the sources.
+
+## 3. Break it
+
+Make two mistakes that an LLM could make when it compiles a wiki.
+
+1. Open `/tmp/my-wiki/wiki/surveyjs/react-getting-started.md`. On line 26, change `v1.9.100` to
+   `v1.9.200`.
+2. Open `/tmp/my-wiki/wiki/surveyjs/storing-survey-results.md`. On line 4, in the first link, delete
+   `2024-11-13-` from the file name, so that it ends in `/store-survey-results-v1.md`.
+
+Check it again:
+
+```sh
+uv run llm-wiki-eval check /tmp/my-wiki
+```
+
+```text
+3 findings. Report: llm-wiki-eval-report/report.md
+```
+
+## 4. Read the report
+
+Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file:
+
+```markdown
+### raw/surveyjs/2024-11-13-store-survey-results-v1.md
+
+- **Structural Defect: unreferenced Raw Source**: no Article links to this Raw Source, and the log does not record it as adding no material.
+
+### wiki/surveyjs/react-getting-started.md
+
+- **Structural Defect: literal not in Raw Sources** (line 26): `1.9.200` is not found verbatim in the linked Raw Sources.
+
+### wiki/surveyjs/storing-survey-results.md
+
+- **Structural Defect: broken Raw Link** (line 4): `../../raw/surveyjs/store-survey-results-v1.md` points to no existing Raw Source.
+```
+
+You made two mistakes and got three Findings, because the broken link left its Raw Source with no
+Article linking to it. One repair will clear both.
+
+## 5. Repair it
+
+Undo your two edits, then check once more:
+
+```sh
+uv run llm-wiki-eval check /tmp/my-wiki
+```
+
+It reports `0 findings` again.
+
+## 6. Judge an Article with an LLM
+
+`check` compares text, so it can't tell whether a sentence is true to its source. `eval` can. Set your
+API key and judge one Article:
+
+```sh
+export ANTHROPIC_API_KEY=your_api_key_here
+uv run llm-wiki-eval eval /tmp/my-wiki --max-articles 1 --output /tmp/my-wiki-eval
+```
+
+Before any LLM call, it prints an estimate and asks:
+
+```text
+Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
+  Articles:  1
+  Claims:    about 29
+  LLM calls: about 59 (67K input, 5K output tokens)
+  Cost:      under $0.01
+  Duration:  about 2 minutes
+  Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
+Judge these Articles? [y/N]
+```
+
+Type `y`. The first run also downloads an embedding model of about 70 MB.
+
+## 7. Judge the judge
+
+Open `/tmp/my-wiki-eval/report.md`. An LLM wrote the Verdicts, so your Findings can differ a little
+from the ones here, which come from a run on the whole sample wiki.
+
+The Article's **Faithfulness Score** is the share of its Claims that its linked Raw Sources support.
+In that run it was 90%, from 29 Claims.
+
+One of the Findings was this (its Raw Source passages are left out here):
+
+```markdown
+- **Unsupported Claim (Contradicted)** (line 9): Full survey results are available as a flat array through getPlainData().
+  - Article text: "or as a flat array through `getPlainData()`"
+  - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of JavaScript objects, not a flat list of values. Each object can contain a nested 'data' array with details about multiple values (present when 'isNode' is true), so the results are not fully flat. A more accurate statement is that getPlainData() returns an array of objects, some of which contain nested data arrays.
+```
+
+This is a real mistake in the Article. `check` could not find it, because no number, date or quote is
+wrong.
+
+Another Finding was a false alarm:
+
+```markdown
+- **Unsupported Claim (Not Found)** (line 9): The V1 and V2 docs describe the same API.
+```
+
+This Claim compares two Raw Sources, but each Claim is judged against one Raw Source at a time, and
+neither document mentions the other. A person who read both found the Claim to be true.
+
+So treat each Finding as a place to look. Read the reason and the Raw evidence below it, then decide
+whether to change the Article.
+
+## Clean up
+
+```sh
+rm -r /tmp/my-wiki /tmp/my-wiki-eval llm-wiki-eval-report
+```
+
+## Next steps
+
+- Check your own wiki: `uv run llm-wiki-eval check path/to/wiki-project`
+- [Control the cost of an eval](how-to/control-eval-cost.md) before you judge a whole wiki
+- [How it works](how-it-works.md) explains how a Claim is judged
+- [Results on the sample wiki](results/README.md) shows what a full run reported, and which Findings were false alarms
+- The [reference](reference.md#findings) lists every kind of Finding
