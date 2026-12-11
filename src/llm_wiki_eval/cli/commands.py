@@ -13,6 +13,7 @@ from llm_wiki_eval.checks import (
     FaithfulnessCheck,
     Progress,
     StructuralCheck,
+    articles_to_judge,
     estimate,
     run_key,
 )
@@ -21,8 +22,9 @@ from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUs
 from llm_wiki_eval.report import write_json, write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
-    KeywordRetriever,
+    HybridRetriever,
     Retriever,
+    SqliteVectorStore,
     checkpoint_file,
     default_cache_dir,
     discard_checkpoints,
@@ -74,6 +76,14 @@ def _load(wiki_root: Path, output_dir: Path, layout: Layout) -> Wiki:
         raise CheckError(str(error)) from error
 
 
+def _refuse_cache_inside_wiki(cache_dir: Path, wiki_root: Path, layout: Layout) -> None:
+    if _is_inside_wiki(cache_dir, wiki_root, layout):
+        raise CheckError(
+            f"cache directory {cache_dir.resolve()} is inside the Wiki, which is never written "
+            "to; point the cache elsewhere"
+        )
+
+
 def check(
     wiki_root: Path, *, output_dir: Path = DEFAULT_OUTPUT_DIR, layout: Layout = DEFAULT_LAYOUT
 ) -> FindingsDocument:
@@ -96,27 +106,23 @@ def evaluate(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     layout: Layout = DEFAULT_LAYOUT,
     progress: Progress = SILENT,
-    retrieval: RetrievalMode = RetrievalMode.KEYWORD,
+    retrieval: RetrievalMode = RetrievalMode.HYBRID,
     cache_dir: Path | None = None,
     selection: ArticleSelection = ALL_ARTICLES,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> FindingsDocument | None:
     """Judge the Claims of each Article against its linked Raw Sources and write the reports.
 
-    Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory. So are
-    the run's checkpoints until its reports are written: the same run, started again after an
-    interruption, goes on from them.
+    Hybrid retrieval keeps its index and embeddings in `cache_dir`, by default the user cache
+    directory. So are the run's checkpoints until its reports are written: the same run, started
+    again after an interruption, goes on from them.
     Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
     declines, nothing is judged or written and the result is None.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
-    if _is_inside_wiki(cache, wiki_root, layout):
-        raise CheckError(
-            f"cache directory {cache.resolve()} is inside the Wiki, which is never written to; "
-            "point the cache elsewhere"
-        )
-    run = run_key(wiki, selection, providers.llm.name, retrieval)
+    _refuse_cache_inside_wiki(cache, wiki_root, layout)
+    run = run_key(wiki, selection, providers, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
     if confirm is not None and not confirm(_estimate(wiki, retrieval, selection)):
@@ -128,6 +134,7 @@ def evaluate(
         progress=progress,
         retrieval=retrieval,
         cache_dir=cache,
+        embeddings_dir=cache,
         selection=selection,
         checkpoints=prepare_checkpoints(cache, run),
     )
@@ -153,10 +160,12 @@ def _judge(
     progress: Progress,
     retrieval: RetrievalMode,
     cache_dir: Path,
+    embeddings_dir: Path,
     selection: ArticleSelection,
     checkpoints: Path | None = None,
 ) -> FindingsDocument:
-    """The results of judging a Wiki, recorded under `name`. Writes only to the cache.
+    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches: the
+    keyword index to `cache_dir`, embeddings to `embeddings_dir`.
 
     Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
     """
@@ -164,7 +173,15 @@ def _judge(
     def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
             return FullTextRetriever(judged.raw_sources)
-        return KeywordRetriever(judged.raw_sources, judged.root, cache_dir, progress)
+        linked = [path for _, paths in articles_to_judge(judged, selection) for path in paths]
+        return HybridRetriever(
+            judged,
+            linked,
+            providers.embedder,
+            SqliteVectorStore(embeddings_dir),
+            cache_dir,
+            progress,
+        )
 
     llm = providers.llm
     started = time.monotonic()
@@ -213,7 +230,7 @@ def bench(
     layout: Layout = DEFAULT_LAYOUT,
     seed: int = 0,
     faults_per_type: int = 10,
-    retrieval: Sequence[RetrievalMode] = (RetrievalMode.KEYWORD,),
+    retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
     confirm: Callable[[Estimate], bool] | None = None,
@@ -222,7 +239,8 @@ def bench(
 
     A corrupted and a clean copy are checked for Structural Defects and judged, once per retrieval
     mode. Writes `bench.json`, `answer-key.json` and the reports on both copies, as
-    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary.
+    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
+    embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`.
     """
@@ -233,6 +251,7 @@ def bench(
                 "be copied"
             )
     wiki = _load(wiki_root, output_dir, layout)
+    _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(
@@ -272,6 +291,7 @@ def bench(
                     progress=progress,
                     retrieval=mode,
                     cache_dir=Path(temporary) / "cache",
+                    embeddings_dir=default_cache_dir(),
                     selection=ALL_ARTICLES,
                 )
                 findings = (*structural.run(copied), *judged.findings)

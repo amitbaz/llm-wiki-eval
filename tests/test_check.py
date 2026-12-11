@@ -160,7 +160,7 @@ def test_findings_file_records_its_schema_version(make_wiki: MakeWiki, tmp_path:
     check(wiki, output_dir=out)
 
     document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
-    assert document["schema_version"] == 5
+    assert document["schema_version"] == 6
     assert document["articles_checked"] == 2
 
 

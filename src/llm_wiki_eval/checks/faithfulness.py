@@ -55,6 +55,9 @@ class _Silent:
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
         pass
 
+    def embedding_started(self, chunks: int) -> None:
+        pass
+
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
         pass
 
