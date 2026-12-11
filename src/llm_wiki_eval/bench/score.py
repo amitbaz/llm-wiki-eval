@@ -1,0 +1,188 @@
+"""Scores Findings against the Answer Key."""
+
+import re
+from collections import Counter
+from collections.abc import Iterable
+from enum import StrEnum
+from typing import Literal
+
+from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
+from llm_wiki_eval.bench.sentences import line_spans
+from llm_wiki_eval.core import (
+    BlendedContradiction,
+    DefectKind,
+    Finding,
+    FindingsDocument,
+    FrozenModel,
+    RetrievalMode,
+    RunUsage,
+    StructuralDefect,
+    UnsupportedClaim,
+)
+from llm_wiki_eval.wiki import Wiki
+
+
+class Detection(StrEnum):
+    """The Findings that can report a Planted Fault. Others say nothing about faithfulness."""
+
+    LITERAL_NOT_IN_RAW = "literal_not_in_raw"
+    UNSUPPORTED_CLAIM = "unsupported_claim"
+    BLENDED_CONTRADICTION = "blended_contradiction"
+
+
+_DETECTED_BY = {
+    FaultType.SWAPPED_LITERAL: {Detection.LITERAL_NOT_IN_RAW, Detection.UNSUPPORTED_CLAIM},
+    FaultType.INVENTED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
+    FaultType.NEGATED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
+    FaultType.REMOVED_DISPUTED_BLOCK: {Detection.BLENDED_CONTRADICTION},
+}
+
+
+class FaultScore(FrozenModel):
+    """How one Planted Fault type was detected."""
+
+    planted: int
+    caught: int
+    """Faults with at least one matching Finding."""
+    recall: float | None
+    """caught / planted; None when none was planted."""
+    matching_findings: int
+    """Findings of a type that can report this fault, on a fault of this type."""
+    false_alarms: int
+    """Findings of a type that can report this fault, on text no fault changed or with no line. A
+    Finding on a fault it cannot report is neither a match nor a false alarm. A false
+    Unsupported Claim does not say which fault it took itself for, so it counts against swapped
+    literals, invented claims and negated claims alike."""
+    precision: float | None
+    """matching_findings / (matching_findings + false_alarms); None when there is neither."""
+    caught_by: dict[Detection, int]
+    """Faults caught by each type of Finding; one fault can be caught by several."""
+    missed: tuple[int, ...]
+    """The ids of the faults not caught."""
+
+
+class CleanScore(FrozenModel):
+    """What was reported on the unmodified copy, all of it taken for false alarms."""
+
+    false_alarms: dict[Detection, int]
+    claims: int
+    flagged_claims: int
+    """Claims reported as Unsupported or as a Blended Contradiction."""
+    false_alarm_rate: float | None
+    """flagged_claims / claims; None with no Claims."""
+
+
+class BenchRun(FrozenModel):
+    """The scores of one retrieval mode."""
+
+    retrieval: RetrievalMode
+    scores: dict[FaultType, FaultScore]
+    clean: CleanScore
+    usage: RunUsage
+    """What judging the corrupted and the clean copy took together."""
+
+
+class BenchResults(FrozenModel):
+    """The contents of `bench.json`. Bump `schema_version` on breaking changes."""
+
+    schema_version: Literal[1] = 1
+    wiki: str
+    model: str
+    seed: int
+    faults_per_type: int
+    runs: tuple[BenchRun, ...]
+
+
+def _detection(finding: Finding) -> Detection | None:
+    match finding:
+        case UnsupportedClaim():
+            return Detection.UNSUPPORTED_CLAIM
+        case BlendedContradiction():
+            return Detection.BLENDED_CONTRADICTION
+        case StructuralDefect(defect=DefectKind.LITERAL_NOT_IN_RAW):
+            return Detection.LITERAL_NOT_IN_RAW
+        case StructuralDefect():
+            return None
+
+
+def _span(finding: Finding, text: str) -> tuple[int, int] | None:
+    """The Article text a Finding is about, as start and end character.
+
+    None for a Claim that was not located. Its line alone would not do: a compiled Article often
+    holds a whole paragraph on one line.
+    """
+    line = finding.location.line
+    lines = line_spans(text)
+    if line is None or line > len(lines):
+        return None
+    quote = finding.evidence if isinstance(finding, StructuralDefect) else finding.article_quote
+    words = [re.escape(word) for word in (quote or "").split()]
+    match = re.compile(r"\s+".join(words)).search(text, lines[line - 1][0]) if words else None
+    return match.span() if match else lines[line - 1]
+
+
+def _ratio(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def score(
+    key: AnswerKey, corrupted: Wiki, findings: Iterable[Finding]
+) -> dict[FaultType, FaultScore]:
+    """Matches each Finding to the faults of a type it can report whose text it overlaps."""
+    texts = {article.path: article.text for article in corrupted.articles}
+    matching: Counter[FaultType] = Counter()
+    false_alarms: Counter[Detection] = Counter()
+    caught_by: dict[int, set[Detection]] = {fault.id: set() for fault in key.faults}
+    for finding in findings:
+        detection = _detection(finding)
+        if detection is None:
+            continue
+        span = _span(finding, texts.get(finding.location.path, ""))
+        touched = [
+            fault
+            for fault in key.faults
+            if fault.location.path == finding.location.path
+            and span is not None
+            and span[0] < fault.span[1]
+            and fault.span[0] < span[1]
+        ]
+        hits = [fault for fault in touched if detection in _DETECTED_BY[fault.type]]
+        # Removing a block changes no text, so other Findings there are about the Wiki as it was.
+        changed = any(fault.type is not FaultType.REMOVED_DISPUTED_BLOCK for fault in touched)
+        for fault in hits:
+            caught_by[fault.id].add(detection)
+        matching.update({fault.type for fault in hits})
+        if not hits and not changed:
+            false_alarms[detection] += 1
+
+    def of_type(fault_type: FaultType) -> FaultScore:
+        faults: list[PlantedFault] = [fault for fault in key.faults if fault.type is fault_type]
+        caught = [fault for fault in faults if caught_by[fault.id]]
+        alarms = sum(false_alarms[detection] for detection in _DETECTED_BY[fault_type])
+        detections = Counter(detection for fault in caught for detection in caught_by[fault.id])
+        return FaultScore(
+            planted=len(faults),
+            caught=len(caught),
+            recall=_ratio(len(caught), len(faults)),
+            matching_findings=matching[fault_type],
+            false_alarms=alarms,
+            precision=_ratio(matching[fault_type], matching[fault_type] + alarms),
+            caught_by=dict(sorted(detections.items())),
+            missed=tuple(fault.id for fault in faults if not caught_by[fault.id]),
+        )
+
+    return {fault_type: of_type(fault_type) for fault_type in FaultType}
+
+
+def score_clean(document: FindingsDocument) -> CleanScore:
+    detections = Counter(
+        detection for finding in document.findings if (detection := _detection(finding))
+    )
+    claims = sum(len(article.claims) for article in document.articles)
+    flagged = detections[Detection.UNSUPPORTED_CLAIM] + detections[Detection.BLENDED_CONTRADICTION]
+    return CleanScore(
+        false_alarms=dict(sorted((kind, count) for kind, count in detections.items() if count)),
+        claims=claims,
+        flagged_claims=flagged,
+        false_alarm_rate=_ratio(flagged, claims),
+    )
