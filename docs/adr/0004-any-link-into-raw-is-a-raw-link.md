@@ -13,5 +13,6 @@ The Wiki follows Karpathy's LLM Wiki idea, which fixes no page format, so we can
 - A wiki that records no sources gets findings from `check` but no faithfulness results.
 - A body link that only mentions a Raw Source counts as a claim of being built from it.
 - A broken `[[wikilink]]` cannot be told apart from a link to an Article not yet written, so only broken path links are reported as broken Raw Links.
+- A link in a `Raw:` field declares a source, so one that resolves outside the raw folder is still reported.
 - The skill's conventions (`Status: Disputed`, "no material" log entries, index dates) apply only where a wiki uses them.
 - On skill wikis, a link into raw outside the `Raw:` line now counts, which differs from upstream's checker (see ADR 0001).
