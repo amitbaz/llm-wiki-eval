@@ -7,3 +7,6 @@ dist/
 
 # default report output directory
 llm-wiki-eval-report/
+
+# default bench output directory
+llm-wiki-eval-bench/

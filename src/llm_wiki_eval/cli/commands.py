@@ -1,7 +1,9 @@
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from llm_wiki_eval.bench import BenchResults, BenchRun, copy_wiki, plant, score, score_clean
 from llm_wiki_eval.checks import (
     ALL_ARTICLES,
     SILENT,
@@ -16,7 +18,7 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.cli.providers import cost_usd
 from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUsage
-from llm_wiki_eval.report import write_report
+from llm_wiki_eval.report import write_json, write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     KeywordRetriever,
@@ -37,6 +39,7 @@ from llm_wiki_eval.wiki import (
 )
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
+DEFAULT_BENCH_DIR = Path("llm-wiki-eval-bench")
 
 
 class CheckError(Exception):
@@ -116,23 +119,54 @@ def evaluate(
     run = run_key(wiki, selection, providers.llm.name, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
-    if confirm is not None:
+    if confirm is not None and not confirm(_estimate(wiki, retrieval, selection)):
+        return None
+    document = _judge(
+        wiki,
+        name=str(wiki_root),
+        providers=providers,
+        progress=progress,
+        retrieval=retrieval,
+        cache_dir=cache,
+        selection=selection,
+        checkpoints=prepare_checkpoints(cache, run),
+    )
+    write_report(document, output_dir)
+    discard_checkpoints(cache, run)
+    return document
 
-        def passage_chars(raw: RawSource) -> int:
-            if retrieval is RetrievalMode.FULL_CONTEXT:
-                return len(raw.text)
-            return largest_passage(raw.text)
 
-        if not confirm(estimate(wiki, selection, passage_chars)):
-            return None
+def _estimate(wiki: Wiki, retrieval: RetrievalMode, selection: ArticleSelection) -> Estimate:
+    def passage_chars(raw: RawSource) -> int:
+        if retrieval is RetrievalMode.FULL_CONTEXT:
+            return len(raw.text)
+        return largest_passage(raw.text)
+
+    return estimate(wiki, selection, passage_chars)
+
+
+def _judge(
+    wiki: Wiki,
+    *,
+    name: str,
+    providers: Providers,
+    progress: Progress,
+    retrieval: RetrievalMode,
+    cache_dir: Path,
+    selection: ArticleSelection,
+    checkpoints: Path | None = None,
+) -> FindingsDocument:
+    """The results of judging a Wiki, recorded under `name`. Writes only to the cache.
+
+    Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
+    """
 
     def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
             return FullTextRetriever(judged.raw_sources)
-        return KeywordRetriever(judged.raw_sources, judged.root, cache, progress)
+        return KeywordRetriever(judged.raw_sources, judged.root, cache_dir, progress)
 
     llm = providers.llm
-    checkpoints = prepare_checkpoints(cache, run)
     started = time.monotonic()
     result = FaithfulnessCheck(providers, retriever).evaluate(
         wiki, progress, selection, checkpoints
@@ -147,8 +181,8 @@ def evaluate(
         cost_usd=cost_usd(calls, llm.name),
         duration_seconds=round(duration, 3),
     )
-    document = FindingsDocument(
-        wiki=str(wiki_root),
+    return FindingsDocument(
+        wiki=name,
         model=llm.name,
         retrieval=retrieval,
         articles_checked=len(result.articles),
@@ -157,6 +191,109 @@ def evaluate(
         articles=result.articles,
         raw_sources=result.raw_sources,
     )
-    write_report(document, output_dir)
-    discard_checkpoints(cache, run)
-    return document
+
+
+def _together(usages: Sequence[RunUsage]) -> RunUsage:
+    costs = [usage.cost_usd for usage in usages if usage.cost_usd is not None]
+    return RunUsage(
+        claims=sum(usage.claims for usage in usages),
+        llm_calls=sum(usage.llm_calls for usage in usages),
+        input_tokens=sum(usage.input_tokens for usage in usages),
+        output_tokens=sum(usage.output_tokens for usage in usages),
+        cost_usd=sum(costs) if len(costs) == len(usages) else None,
+        duration_seconds=round(sum(usage.duration_seconds for usage in usages), 3),
+    )
+
+
+def bench(
+    wiki_root: Path,
+    *,
+    providers: Providers,
+    output_dir: Path = DEFAULT_BENCH_DIR,
+    layout: Layout = DEFAULT_LAYOUT,
+    seed: int = 0,
+    faults_per_type: int = 10,
+    retrieval: Sequence[RetrievalMode] = (RetrievalMode.KEYWORD,),
+    progress: Progress = SILENT,
+    judging: Callable[[str], None] = lambda _: None,
+    confirm: Callable[[Estimate], bool] | None = None,
+) -> BenchResults | None:
+    """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
+
+    A corrupted and a clean copy are checked for Structural Defects and judged, once per retrieval
+    mode. Writes `bench.json`, `answer-key.json` and the reports on both copies, as
+    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary.
+    `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
+    in `evaluate`.
+    """
+    for folder in (layout.wiki_dir, layout.raw_dir):
+        if folder.is_absolute() or ".." in folder.parts:
+            raise CheckError(
+                f"{folder} must be a folder inside the Wiki, given relative to {wiki_root}, to "
+                "be copied"
+            )
+    wiki = _load(wiki_root, output_dir, layout)
+    corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
+    if not corruption.key.faults:
+        raise CheckError(
+            f"nowhere to plant a fault in {wiki_root}: no Article that links to a Raw Source has "
+            "a sentence or Disputed block to change"
+        )
+    with tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary:
+        copies: dict[str, Wiki] = {}
+        for copy, changed in (("corrupted", corruption.articles), ("clean", {})):
+            root = Path(temporary) / copy
+            copy_wiki(wiki_root, layout, root, changed)
+            copies[copy] = load_wiki(root, layout)
+        if confirm is not None:
+            estimates = [
+                _estimate(copied, mode, ALL_ARTICLES)
+                for mode in retrieval
+                for copied in copies.values()
+            ]
+            expected = Estimate(
+                articles=sum(each.articles for each in estimates),
+                claims=sum(each.claims for each in estimates),
+                calls=tuple(call for each in estimates for call in each.calls),
+            )
+            if not confirm(expected):
+                return None
+
+        structural: Check = StructuralCheck()
+        runs: list[BenchRun] = []
+        for mode in retrieval:
+            documents: dict[str, FindingsDocument] = {}
+            for copy, copied in copies.items():
+                judging(f"{copy} copy, {mode.value.replace('_', ' ')}")
+                judged = _judge(
+                    copied,
+                    name=f"{wiki_root} ({copy} copy)",
+                    providers=providers,
+                    progress=progress,
+                    retrieval=mode,
+                    cache_dir=Path(temporary) / "cache",
+                    selection=ALL_ARTICLES,
+                )
+                findings = (*structural.run(copied), *judged.findings)
+                documents[copy] = judged.model_copy(update={"findings": findings})
+                write_report(documents[copy], output_dir / mode.value / copy)
+            runs.append(
+                BenchRun(
+                    retrieval=mode,
+                    scores=score(
+                        corruption.key, copies["corrupted"], documents["corrupted"].findings
+                    ),
+                    clean=score_clean(documents["clean"]),
+                    usage=_together([each.usage for each in documents.values() if each.usage]),
+                )
+            )
+    results = BenchResults(
+        wiki=str(wiki_root),
+        model=providers.llm.name,
+        seed=seed,
+        faults_per_type=faults_per_type,
+        runs=tuple(runs),
+    )
+    write_json(corruption.key, output_dir / "answer-key.json")
+    write_json(results, output_dir / "bench.json")
+    return results

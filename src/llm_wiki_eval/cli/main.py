@@ -5,8 +5,16 @@ from pathlib import Path
 
 import anthropic
 
+from llm_wiki_eval.bench import BenchResults, BenchRun, FaultType
 from llm_wiki_eval.checks import ArticleSelection, Estimate
-from llm_wiki_eval.cli.commands import DEFAULT_OUTPUT_DIR, CheckError, check, evaluate
+from llm_wiki_eval.cli.commands import (
+    DEFAULT_BENCH_DIR,
+    DEFAULT_OUTPUT_DIR,
+    CheckError,
+    bench,
+    check,
+    evaluate,
+)
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
     ProviderError,
@@ -53,6 +61,10 @@ def _cost(estimate: Estimate, model: str) -> str:
     return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
 
 
+def _dollars(cost: float | None) -> str:
+    return "unknown" if cost is None else f"${cost:,.4f}"
+
+
 def _elapsed(seconds: float) -> str:
     minutes, rest = divmod(round(seconds), 60)
     return f"{minutes} min {rest} s" if minutes else f"{rest} s"
@@ -60,7 +72,6 @@ def _elapsed(seconds: float) -> str:
 
 def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
     """The measured values, each beside its estimate."""
-    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:,.4f}"
     return "\n".join(
         [
             "Actual:",
@@ -69,7 +80,7 @@ def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: 
             f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
             f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
             f"(estimated {_tokens(estimate.input_tokens)}, {_tokens(estimate.output_tokens)})",
-            f"  Cost:      {cost} (estimated {_cost(estimate, model)})",
+            f"  Cost:      {_dollars(usage.cost_usd)} (estimated {_cost(estimate, model)})",
             f"  Duration:  {_elapsed(usage.duration_seconds)} "
             f"(estimated {_duration(duration_seconds(estimate.calls))})",
         ]
@@ -142,7 +153,70 @@ class _PrintedProgress:
         )
 
 
-def _add_wiki_arguments(command: argparse.ArgumentParser) -> None:
+_FAULT_NAMES = {
+    FaultType.SWAPPED_LITERAL: "swapped literal",
+    FaultType.INVENTED_CLAIM: "invented claim",
+    FaultType.NEGATED_CLAIM: "negated claim",
+    FaultType.REMOVED_DISPUTED_BLOCK: "removed Disputed block",
+}
+
+
+def _percent(ratio: float | None) -> str:
+    return "n/a" if ratio is None else f"{ratio:.0%}"
+
+
+def _describe_bench_run(run: BenchRun) -> str:
+    """A table of the scores, then the false alarms on the clean copy."""
+    rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
+    rows += [
+        f"  {_FAULT_NAMES[fault_type]:<24}{score.planted:>8}{score.caught:>8}"
+        f"{_percent(score.recall):>8}{_percent(score.precision):>11}"
+        for fault_type, score in run.scores.items()
+    ]
+    clean = run.clean
+    alarms = ", ".join(
+        f"{count} {detection.value.replace('_', ' ')}"
+        for detection, count in clean.false_alarms.items()
+    )
+    return "\n".join(
+        [
+            f"Retrieval: {run.retrieval.value.replace('_', ' ')}",
+            *rows,
+            f"  Clean copy: {clean.flagged_claims} of {clean.claims} Claims flagged "
+            f"({_percent(clean.false_alarm_rate)}); false alarms: {alarms or 'none'}",
+        ]
+    )
+
+
+def _print_bench(results: BenchResults, output_dir: Path) -> None:
+    for run in results.runs:
+        usage = run.usage
+        print(_describe_bench_run(run))
+        print(
+            f"  LLM calls: {usage.llm_calls}; {usage.input_tokens:,} input, "
+            f"{usage.output_tokens:,} output tokens; cost {_dollars(usage.cost_usd)}; "
+            f"{_elapsed(usage.duration_seconds)}"
+        )
+    # The same faults are planted for every run.
+    short = [
+        _FAULT_NAMES[fault_type]
+        for fault_type, score in results.runs[0].scores.items()
+        if score.planted < results.faults_per_type
+    ]
+    if short:
+        print(
+            f"note: the Wiki has room for fewer than {results.faults_per_type} of: "
+            f"{', '.join(short)}",
+            file=sys.stderr,
+        )
+    print(f"Results: {output_dir / 'bench.json'}")
+
+
+def _add_wiki_arguments(
+    command: argparse.ArgumentParser,
+    output: Path = DEFAULT_OUTPUT_DIR,
+    outputs: str = "report.md and findings.json",
+) -> None:
     command.add_argument("wiki_root", type=Path, help="folder holding the raw and wiki folders")
     command.add_argument(
         "--wiki-dir",
@@ -160,9 +234,33 @@ def _add_wiki_arguments(command: argparse.ArgumentParser) -> None:
         "-o",
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help="directory for report.md and findings.json (default: ./%(default)s)",
+        default=output,
+        help=f"directory for {outputs} (default: ./%(default)s)",
     )
+
+
+def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help="Anthropic model ID that extracts and judges Claims (default: %(default)s)",
+    )
+    command.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="show the estimate of Articles, Claims, cost and duration, and make no LLM call",
+    )
+    command.add_argument(
+        "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
+    )
+
+
+_BENCH_MODES = {
+    "keyword": (RetrievalMode.KEYWORD,),
+    "full-context": (RetrievalMode.FULL_CONTEXT,),
+    "both": (RetrievalMode.KEYWORD, RetrievalMode.FULL_CONTEXT),
+}
+"""The values of `bench --retrieval`."""
 
 
 def _positive(value: str) -> int:
@@ -183,11 +281,7 @@ def _parser() -> argparse.ArgumentParser:
         "eval", help="judge each Article's Claims against its linked Raw Sources with an LLM"
     )
     _add_wiki_arguments(eval_command)
-    eval_command.add_argument(
-        "--model",
-        default=DEFAULT_MODEL,
-        help="Anthropic model ID that extracts and judges Claims (default: %(default)s)",
-    )
+    _add_judging_arguments(eval_command)
     eval_command.add_argument(
         "--full-context",
         action="store_true",
@@ -209,13 +303,27 @@ def _parser() -> argparse.ArgumentParser:
         metavar="N",
         help="judge at most N Articles that link to a Raw Source, in path order",
     )
-    eval_command.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="show the estimate of Articles, Claims, cost and duration, and make no LLM call",
+    bench_command = commands.add_parser(
+        "bench", help="measure the evaluator: plant known faults in a copy and score the Findings"
     )
-    eval_command.add_argument(
-        "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
+    _add_wiki_arguments(bench_command, DEFAULT_BENCH_DIR, "bench.json and answer-key.json")
+    _add_judging_arguments(bench_command)
+    bench_command.add_argument(
+        "--retrieval",
+        choices=list(_BENCH_MODES),
+        default="keyword",
+        help="what each Claim is judged against: the best-matching passages, the whole text of "
+        "each linked Raw Source, or one run of each to compare (default: %(default)s)",
+    )
+    bench_command.add_argument(
+        "--faults-per-type",
+        type=_positive,
+        default=10,
+        metavar="N",
+        help="Planted Faults of each type, fewer if the Wiki has no room (default: %(default)s)",
+    )
+    bench_command.add_argument(
+        "--seed", type=int, default=0, help="chooses the Planted Faults (default: %(default)s)"
     )
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
@@ -233,6 +341,14 @@ def _clear_cache() -> int:
     return 0
 
 
+def _not_judged(*, dry_run: bool) -> int:
+    """The exit status of a run that stopped at its estimate."""
+    if dry_run:
+        return 0
+    print("Not confirmed; nothing was judged. Pass --yes to skip the question.", file=sys.stderr)
+    return 1
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -241,7 +357,7 @@ def main(
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
 
-    `eval` exits 1 when its estimate is not confirmed, and 0 after a dry run.
+    `eval` and `bench` exit 1 when the estimate is not confirmed, and 0 after a dry run.
     """
     args = _parser().parse_args(argv)
     if args.command == "cache":
@@ -252,7 +368,7 @@ def main(
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
         print(_describe(estimate, args.model), flush=True)
-        if args.articles is not None and not estimate.articles:
+        if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "
                 "Source",
@@ -265,6 +381,23 @@ def main(
 
     try:
         layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
+        if args.command == "bench":
+            results = bench(
+                args.wiki_root,
+                providers=make_providers(args.model),
+                output_dir=args.output,
+                layout=layout,
+                seed=args.seed,
+                faults_per_type=args.faults_per_type,
+                retrieval=_BENCH_MODES[args.retrieval],
+                progress=_PrintedProgress(),
+                judging=lambda copy: print(f"Judging the {copy}", file=sys.stderr, flush=True),
+                confirm=confirm,
+            )
+            if results is None:
+                return _not_judged(dry_run=args.dry_run)
+            _print_bench(results, args.output)
+            return 0
         document: FindingsDocument | None
         if args.command == "eval":
             document = evaluate(
@@ -283,19 +416,14 @@ def main(
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         print(f"error: {error}", file=sys.stderr)
-        if not isinstance(error, (CheckError, OSError)):
+        if args.command == "eval" and not isinstance(error, (CheckError, OSError)):
             print(
                 "Claims judged so far are saved. Run the same command again to resume.",
                 file=sys.stderr,
             )
         return 2
     if document is None:
-        if args.dry_run:
-            return 0
-        print(
-            "Not confirmed; nothing was judged. Pass --yes to skip the question.", file=sys.stderr
-        )
-        return 1
+        return _not_judged(dry_run=args.dry_run)
     if document.usage is not None and estimates:
         print(_describe_actual(document.usage, document.articles_checked, estimates[0], args.model))
     count = len(document.findings)

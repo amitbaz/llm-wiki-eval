@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/horizontal-animated-dark.svg">
+    <img src="docs/brand/horizontal-animated.svg" alt="llm-wiki-eval logo" width="480">
+  </picture>
+</p>
+
 # llm-wiki-eval
 
 Read-only evaluator that measures whether an LLM-compiled wiki, built on
@@ -108,6 +115,44 @@ uv run llm-wiki-eval cache clear
 ```
 
 It removes only the files llm-wiki-eval made, and refuses a directory without its `CACHEDIR.TAG`.
+
+## Measure the evaluator
+
+```sh
+uv run llm-wiki-eval bench sample
+```
+
+Plants known faults in a copy of the Wiki, evaluates it, and scores the Findings against the
+Answer Key. The Wiki itself is never changed, and no LLM is used to plant. Up to
+`--faults-per-type` (10) of each Planted Fault type are placed in Articles that get judged, at
+most one per sentence, always the same ones for a given Wiki and `--seed` (0):
+
+| Planted Fault | What is done | Findings that can catch it |
+| --- | --- | --- |
+| swapped literal | a number or date the Raw Sources hold becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim, literal not in Raw Sources |
+| invented claim | a sentence naming a city the Wiki never mentions is added | Unsupported Claim |
+| negated claim | a "not" is added or removed | Unsupported Claim |
+| removed Disputed block | a `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
+
+A Finding catches a fault when it is of a type in that row and its quoted Article text overlaps the
+changed words (for a removed block, the statement it annotated).
+
+- **Recall** is the share of the faults caught.
+- **Precision** is, of the Findings of the types in that row, the share on a fault of this type;
+  Findings on text another type's fault changed are left out; all others, including those with no
+  line, are false alarms. A false
+  Unsupported Claim counts against all three types it could have reported.
+- An unmodified copy is evaluated too. All it reports is taken for a false alarm, so problems the
+  Wiki already has lower precision.
+
+- A Disputed block is removed wherever one covers a statement, without knowing whether the statement
+  on its own really contradicts a Raw Source, so not every removed block can be caught.
+
+`--retrieval full-context` judges against whole Raw Sources, and `--retrieval both` runs keyword
+and full-context judging on the same faults to compare them. `--model`, `--dry-run`, `--yes`,
+`--raw-dir` and `--wiki-dir` work as for `eval`. Results go to `./llm-wiki-eval-bench/` (or
+`--output`): `bench.json` with the scores, `answer-key.json` with each fault's type, Article, line
+and text, and the reports on both copies under `<mode>/corrupted` and `<mode>/clean`.
 
 ## Sample Wiki
 

@@ -63,11 +63,11 @@ _Avoid_: Missing detail, coverage gap
 ## Measuring the evaluator
 
 **Benchmark**:
-A run of the evaluator over the public sample wiki with planted faults, scored against the answer key. Measures the evaluator, not the wiki.
+A run of the evaluator over a copy of a wiki, normally the public sample, with planted faults, scored against the answer key. Measures the evaluator, not the wiki.
 _Avoid_: Test run, eval run
 
 **Planted Fault**:
-A deliberate, known corruption injected into a clean copy of the sample wiki: swapped literal, invented claim, negated claim, or removed `Disputed` block.
+A deliberate, known corruption injected into a copy of the wiki: swapped literal, invented claim, negated claim, or removed `Disputed` block.
 _Avoid_: Mutation, seeded bug, synthetic error
 
 **Answer Key**:
