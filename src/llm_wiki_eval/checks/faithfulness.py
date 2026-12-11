@@ -1,6 +1,7 @@
 """Unsupported Claims and Faithfulness Scores, from Claims judged against linked Raw Sources."""
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from llm_wiki_eval.checks.claims import ClaimExtractor
 from llm_wiki_eval.checks.flow import ClaimFlow, Passage, Retrieve
@@ -49,6 +50,26 @@ def _score(claims: list[JudgedClaim]) -> float | None:
     return sum(claim.supported for claim in claims) / len(claims) if claims else None
 
 
+class Progress(Protocol):
+    """Told about each Article as it is judged, for runs long enough to need it."""
+
+    def article_started(self, path: str, number: int, total: int) -> None: ...
+
+    def article_judged(self, result: ArticleResult, unsupported: int) -> None: ...
+
+
+class _Silent:
+    def article_started(self, path: str, number: int, total: int) -> None:
+        pass
+
+    def article_judged(self, result: ArticleResult, unsupported: int) -> None:
+        pass
+
+
+SILENT: Progress = _Silent()
+"""Progress nobody is told about."""
+
+
 class FaithfulnessCheck:
     """Unsupported Claims: Claims of each Article judged against its linked Raw Sources.
 
@@ -62,22 +83,26 @@ class FaithfulnessCheck:
     def run(self, wiki: Wiki) -> list[Finding]:
         return list(self.evaluate(wiki).findings)
 
-    def evaluate(self, wiki: Wiki) -> FaithfulnessResult:
+    def evaluate(self, wiki: Wiki, progress: Progress = SILENT) -> FaithfulnessResult:
         """Each judged Article's Claims and score, and the Unsupported Claims among them."""
         flow = ClaimFlow(self._judge, _full_text(wiki))
+        to_judge = [
+            (article, linked)
+            for article in wiki.articles
+            if (linked := self._linked(article, wiki))
+        ]
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
-        for article in wiki.articles:
-            linked = self._linked(article, wiki)
-            if not linked:
-                continue
+        for number, (article, linked) in enumerate(to_judge, start=1):
+            progress.article_started(article.path, number, len(to_judge))
             judged = [flow.run(claim, linked) for claim in self._extractor.extract(article)]
-            articles.append(
-                ArticleResult(
-                    path=article.path, faithfulness_score=_score(judged), claims=tuple(judged)
-                )
+            unsupported = [finding for claim in judged if (finding := _unsupported(claim))]
+            result = ArticleResult(
+                path=article.path, faithfulness_score=_score(judged), claims=tuple(judged)
             )
-            findings.extend(finding for claim in judged if (finding := _unsupported(claim)))
+            progress.article_judged(result, len(unsupported))
+            articles.append(result)
+            findings.extend(unsupported)
         return FaithfulnessResult(articles=tuple(articles), findings=tuple(findings))
 
     @staticmethod

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from llm_wiki_eval.checks import Check, FaithfulnessCheck, StructuralCheck
+from llm_wiki_eval.checks import SILENT, Check, FaithfulnessCheck, Progress, StructuralCheck
 from llm_wiki_eval.core import FindingsDocument, Providers
 from llm_wiki_eval.report import write_report
 from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout, UnreadableWikiFileError, Wiki, load_wiki
@@ -61,10 +61,11 @@ def evaluate(
     providers: Providers,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     layout: Layout = DEFAULT_LAYOUT,
+    progress: Progress = SILENT,
 ) -> FindingsDocument:
     """Judge the Claims of each Article against its linked Raw Sources and write the reports."""
     wiki = _load(wiki_root, output_dir, layout)
-    result = FaithfulnessCheck(providers).evaluate(wiki)
+    result = FaithfulnessCheck(providers).evaluate(wiki, progress)
     document = FindingsDocument(
         wiki=str(wiki_root),
         model=providers.llm.name,

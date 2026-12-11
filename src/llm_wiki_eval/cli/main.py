@@ -7,12 +7,29 @@ import anthropic
 
 from llm_wiki_eval.cli.commands import DEFAULT_OUTPUT_DIR, CheckError, check, evaluate
 from llm_wiki_eval.cli.providers import DEFAULT_MODEL, ProviderError, anthropic_providers
-from llm_wiki_eval.core import FindingsDocument, Providers
+from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout
 
 MakeProviders = Callable[[str], Providers]
 """Builds the providers bundle for a model ID."""
+
+
+class _PrintedProgress:
+    """One line per Article on stderr as it starts, one when it is judged."""
+
+    def article_started(self, path: str, number: int, total: int) -> None:
+        print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
+
+    def article_judged(self, result: ArticleResult, unsupported: int) -> None:
+        claims = len(result.claims)
+        score = result.faithfulness_score
+        print(
+            f"      {claims} Claim{'' if claims == 1 else 's'}, {unsupported} unsupported, "
+            f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def _add_wiki_arguments(command: argparse.ArgumentParser) -> None:
@@ -71,6 +88,7 @@ def main(
                 providers=make_providers(args.model),
                 output_dir=args.output,
                 layout=layout,
+                progress=_PrintedProgress(),
             )
         else:
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
