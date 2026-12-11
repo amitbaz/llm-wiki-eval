@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review labels</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root {
+    color-scheme: light dark;
+    /* The logo's colours, from docs/brand/README.md. Orange only marks an unsupported Verdict. */
+    --green: #17866b;
+    --cream: #fff1cf;
+    --orange: #ff6b3d;
+    --ink: #15181d;
+    --bg: light-dark(#fff, #15181d);
+    --surface: light-dark(#f6f7f7, #1e2329);
+    --border: light-dark(#d5dada, #3a424b);
+    --text: light-dark(#15181d, #f3f4f6);
+    --muted: light-dark(#5b646b, #a5aeb6);
+    --green-text: light-dark(#17866b, #5cc9ab);
+    --mark: light-dark(#fff1cf, #125643);
+    --note: light-dark(#fff1cf, #2b3029);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; display: grid; grid: auto 1fr / 20rem 1fr; background: var(--bg);
+    color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); padding: .5rem 1rem; }
+  :focus-visible { outline: 2px solid var(--green-text); outline-offset: 2px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 1.25rem;
+    padding: .75rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header img { display: block; height: 2.25rem; }
+  h1 { font-size: 1.05rem; }
+  #progress { flex: 1; color: var(--muted); }
+  #submit { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  nav { overflow-y: auto; border-right: 1px solid var(--border); padding: .75rem; }
+  nav h2 { font-size: .8rem; color: var(--muted); margin: .75rem .5rem .35rem; }
+  nav button { display: grid; grid-template-columns: 1.4rem 1fr; width: 100%; text-align: left;
+    border-color: transparent; background: none; padding: .45rem .5rem; font-size: .875rem;
+    line-height: 1.4; }
+  nav button:hover { background: var(--surface); }
+  nav button[aria-current] { background: var(--surface); border-color: var(--green-text); }
+  .approve-mark { color: var(--green-text); } .reject-mark { font-weight: 700; }
+  main { overflow-y: auto; display: flex; flex-direction: column; }
+  #label { flex: 1; width: 100%; max-width: 56rem; padding: 1.75rem 2rem; }
+  #label h2 { font-size: 1.45rem; line-height: 1.3; margin: .6rem 0 .75rem; text-wrap: balance; }
+  #label h3 { font-size: .95rem; margin: 1.5rem 0 .5rem; }
+  .badge { display: inline-block; border-radius: 99px; padding: .1rem .7rem; margin-right: .4rem;
+    font-size: .85rem; font-weight: 600; border: 1px solid var(--border); }
+  .supported { color: #fff; background: var(--green); border-color: var(--green); }
+  .contradicted { color: var(--ink); background: var(--orange); border-color: var(--orange); }
+  .not_found { border: 2px solid var(--orange); }
+  .muted { color: var(--muted); font-size: .875rem; }
+  .passage, details { border: 1px solid var(--border); border-radius: 6px; margin-bottom: .75rem;
+    background: var(--surface); }
+  .passage p, summary { padding: .45rem .8rem; font-size: .85rem; color: var(--muted);
+    overflow-wrap: anywhere; }
+  .passage p { border-bottom: 1px solid var(--border); }
+  summary { cursor: pointer; }
+  pre { padding: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem;
+    overflow-y: auto; font: .85rem/1.6 ui-monospace, Menlo, monospace; }
+  mark { background: var(--mark); color: inherit; border-bottom: 2px solid var(--green); }
+  .previous { padding: .7rem .9rem; border-radius: 6px; background: var(--note);
+    margin-top: 1rem; }
+  #decide { position: sticky; bottom: 0; padding: .9rem 2rem; background: var(--surface);
+    border-top: 1px solid var(--border); }
+  #decide > div { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+  #approve[aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fff;
+    font-weight: 600; }
+  #reject[aria-pressed=true] { background: var(--text); border-color: var(--text); color: var(--bg);
+    font-weight: 600; }
+  #decide .spacer { flex: 1; }
+  #why { margin-bottom: .75rem; }
+  #why label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
+  textarea { width: 100%; min-height: 4.5rem; padding: .6rem; border-radius: 6px; resize: vertical;
+    border: 1px solid var(--border); background: var(--bg); }
+  #message { font-weight: 600; font-size: .9rem; }
+  #message:not(:empty) { margin-bottom: .6rem; }
+  #done { grid-column: 1 / -1; place-self: center; text-align: center; padding: 2rem; }
+  [hidden] { display: none !important; }
+  @media (max-width: 800px) {
+    body { grid: auto 11rem 1fr / 1fr; }
+    nav { border-right: 0; border-bottom: 1px solid var(--border); }
+    header { flex-wrap: wrap; }
+    #label, #decide { padding-inline: 1rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <picture>
+    <source srcset="/horizontal-dark.svg" media="(prefers-color-scheme: dark)">
+    <img src="/horizontal.svg" alt="llm-wiki-eval">
+  </picture>
+  <h1>Review labels</h1>
+  <span id="progress" role="status"></span>
+  <button id="submit">Submit review</button>
+</header>
+<nav aria-label="Labels"></nav>
+<main>
+  <article id="label" tabindex="-1"></article>
+  <section id="decide" aria-label="Your decision">
+    <div id="message" role="alert"></div>
+    <div id="why" hidden>
+      <label for="reason">What is wrong with this label?</label>
+      <textarea id="reason" placeholder="For example: the quote is about V1, not V2"></textarea>
+    </div>
+    <div>
+      <button id="approve" title="Shortcut: A">✓ Approve</button>
+      <button id="reject" title="Shortcut: R">✕ Reject</button>
+      <span class="muted">Keys: A, R, ← →</span>
+      <span class="spacer"></span>
+      <button id="previous">← Previous</button>
+      <button id="next">Next →</button>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="data">__REVIEW_DATA__</script>
+<script>
+const { labels, entries, linked, files, labels_file } =
+  JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const VERDICTS = { supported: "Supported", contradicted: "Contradicted", not_found: "Not Found" };
+const decisions = entries.map(({ decision, reason }) => ({ decision, reason }));
+const isDone = ({ decision, reason }) =>
+  decision === "approve" || (decision === "reject" && reason.trim() !== "");
+let current = Math.max(0, decisions.findIndex((each) => !isDone(each)));
+let submitted = false;
+
+/** Everything from the Wiki goes in as text, never as HTML. */
+function element(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+}
+
+function highlighted(text, quote) {
+  const at = text.indexOf(quote);
+  return at < 0 ? [text] : [
+    text.slice(0, at), element("mark", "", quote), text.slice(at + quote.length),
+  ];
+}
+
+/** The quote with the lines around it, enough to see whether it is taken out of context. */
+function passage(path, quote) {
+  const text = files[path];
+  const at = text.indexOf(quote);
+  const lines = text.split("\n");
+  const first = text.slice(0, at).split("\n").length - 1;
+  const last = first + quote.split("\n").length - 1;
+  const around = lines.slice(Math.max(0, first - 4), last + 5).join("\n");
+  return element("div", "passage",
+    element("p", "", `${path}, line ${first + 1}`),
+    element("pre", "", ...highlighted(around, quote)));
+}
+
+function showLabel() {
+  const label = labels[current];
+  const { previous_reason } = entries[current];
+  const badges = element("div", "",
+    element("span", `badge ${label.verdict}`, VERDICTS[label.verdict]));
+  if (label.comparative) badges.append(element("span", "badge", "Comparative Claim"));
+  const parts = [badges, element("h2", "", label.claim), element("p", "", label.reason)];
+  if (previous_reason) {
+    parts.push(element("p", "previous",
+      element("strong", "", "You rejected this before: "), previous_reason));
+  }
+  parts.push(element("h3", "", "What the Article says"),
+    passage(label.article, label.article_quote),
+    element("h3", "", "Evidence from the Raw Sources"));
+  if (!label.evidence.length) {
+    parts.push(element("p", "muted",
+      "No passage is quoted: the agent found none. Search the whole Raw Sources below."));
+  }
+  parts.push(...label.evidence.map((each) => passage(each.raw_source, each.quote)));
+  parts.push(element("h3", "", "Every Raw Source this Article links to"));
+  parts.push(...linked[label.article].map((path) =>
+    element("details", "", element("summary", "", path), element("pre", "", files[path]))));
+  const { model, effort, agent } = label.proposed_by;
+  parts.push(element("p", "muted",
+    `Proposed by ${[model, effort && `${effort} effort`, agent].filter(Boolean).join(", ")}`));
+  $("label").replaceChildren(...parts);
+  $("reason").value = decisions[current].reason;
+  $("message").textContent = "";
+  document.querySelector("main").scrollTop = 0;
+  update();
+  document.querySelector("nav [aria-current]").scrollIntoView({ block: "nearest" });
+}
+
+function buildNav() {
+  let heading;
+  labels.forEach((label, index) => {
+    const group = label.verdict === "supported" && !label.comparative
+      ? "Plain Supported" : "Check closely";
+    if (group !== heading) document.querySelector("nav").append(element("h2", "", group));
+    heading = group;
+    const button = element("button", "", element("span"), element("span", "", label.claim));
+    button.addEventListener("click", () => go(index));
+    document.querySelector("nav").append(button);
+  });
+}
+
+function update() {
+  const { decision } = decisions[current];
+  $("approve").setAttribute("aria-pressed", decision === "approve");
+  $("reject").setAttribute("aria-pressed", decision === "reject");
+  $("why").hidden = decision !== "reject";
+  $("previous").disabled = current === 0;
+  $("next").disabled = current === labels.length - 1;
+  document.querySelectorAll("nav button").forEach((button, index) => {
+    const each = decisions[index];
+    const [mark, name] = !each.decision ? ["○", "Not decided"]
+      : each.decision === "approve" ? ["✓", "Approved"]
+      : isDone(each) ? ["✕", "Rejected"] : ["!", "Rejected, needs a reason"];
+    button.firstChild.textContent = mark;
+    button.firstChild.className = each.decision ? `${each.decision}-mark` : "muted";
+    button.firstChild.title = name;
+    button.firstChild.setAttribute("aria-label", name);
+    if (index === current) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+  const done = decisions.filter(isDone).length;
+  $("progress").textContent = `${done} of ${labels.length} reviewed in ${labels_file}`;
+}
+
+function go(index) {
+  if (index < 0 || index >= labels.length) return;
+  current = index;
+  showLabel();
+}
+
+async function send(path) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decisions }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+}
+
+let timer;
+let saving = Promise.resolve();
+/** One save at a time, so that an older one never lands on top of a newer one. */
+function save() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    saving = saving.then(() => send("/save")).then(
+      () => { if ($("message").dataset.kind === "save") showMessage(""); },
+      (error) => showMessage(`Not saved: ${error.message}. Is the agent still running?`, "save"));
+  }, 300);
+}
+
+function showMessage(text, kind = "") {
+  $("message").textContent = text;
+  $("message").dataset.kind = kind;
+}
+
+function approve() {
+  decisions[current].decision = "approve";
+  save();
+  const after = decisions.findIndex((each, index) => index > current && !isDone(each));
+  const next = after >= 0 ? after : decisions.findIndex((each) => !isDone(each));
+  if (next >= 0) go(next);
+  else { update(); showMessage(""); }
+}
+
+function reject() {
+  decisions[current].decision = "reject";
+  save();
+  update();
+  $("reason").focus();
+}
+
+async function submit() {
+  const open = decisions.findIndex((each) => !isDone(each));
+  if (open >= 0) {
+    go(open);
+    showMessage(decisions[open].decision === "reject"
+      ? "Say what is wrong with this label before you submit."
+      : "Approve or reject this label before you submit.");
+    if (decisions[open].decision === "reject") $("reason").focus();
+    return;
+  }
+  $("submit").disabled = true;
+  clearTimeout(timer);
+  try {
+    await saving;
+    await send("/submit");
+  } catch (error) {
+    $("submit").disabled = false;
+    showMessage(`Not submitted: ${error.message}. Is the agent still running?`);
+    return;
+  }
+  submitted = true;
+  const rejected = decisions.filter((each) => each.decision === "reject").length;
+  const done = element("div", "", element("h1", "", "Review submitted"),
+    element("p", "", `${labels.length - rejected} approved, ${rejected} rejected.`),
+    element("p", "muted", "You can close this page and go back to the agent."));
+  done.id = "done";
+  document.body.replaceChildren(done);
+}
+
+$("approve").addEventListener("click", approve);
+$("reject").addEventListener("click", reject);
+$("previous").addEventListener("click", () => go(current - 1));
+$("next").addEventListener("click", () => go(current + 1));
+$("submit").addEventListener("click", submit);
+$("reason").addEventListener("input", () => {
+  decisions[current].reason = $("reason").value;
+  save();
+  update();
+});
+document.addEventListener("keydown", (event) => {
+  if (submitted || event.target === $("reason")) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const action = { a: approve, r: reject, ArrowLeft: () => go(current - 1),
+    ArrowRight: () => go(current + 1) }[event.key];
+  if (!action) return;
+  event.preventDefault();
+  action();
+});
+buildNav();
+showLabel();
+</script>
+</body>
+</html>
