@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -28,8 +29,22 @@ class LLM(Protocol):
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
 
 
+class Embedder(Protocol):
+    """Turns texts into vectors that are close when the texts mean similar things."""
+
+    @property
+    def name(self) -> str:
+        """The embedding model's ID. Vectors are only compared with others of the same model."""
+        ...
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        """One vector per text, in order."""
+        ...
+
+
 @dataclass(frozen=True)
 class Providers:
-    """Everything that calls out of the process, injected at the entry point."""
+    """The models a run uses, injected at the entry point."""
 
     llm: LLM
+    embedder: Embedder

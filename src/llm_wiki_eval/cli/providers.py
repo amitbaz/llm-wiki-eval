@@ -1,11 +1,18 @@
 """The real providers bundle. Tests inject their own at the entry point instead."""
 
+import os
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import anthropic
 from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLMCall, Providers
+from llm_wiki_eval.retrieval import default_cache_dir, prepare_models
+
+if TYPE_CHECKING:
+    from fastembed import TextEmbedding
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 _MAX_TOKENS = 16_000
@@ -96,5 +103,38 @@ class AnthropicLLM:
         return message.parsed_output
 
 
-def anthropic_providers(model: str) -> Providers:
-    return Providers(llm=AnthropicLLM(model))
+class LocalEmbedder:
+    """A small embedding model run on the CPU. Only its files are downloaded, once; no text leaves
+    the machine. They are kept in the user cache directory."""
+
+    name = "BAAI/bge-small-en-v1.5"
+
+    def __init__(self) -> None:
+        self._model: TextEmbedding | None = None
+        """Loaded at the first use, so a run that embeds nothing needs no model."""
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        if self._model is None:
+            self._model = self._load()
+        return [vector.tolist() for vector in self._model.embed(list(texts))]
+
+    def _load(self) -> "TextEmbedding":
+        # Before Hugging Face's library is imported, which reads it once.
+        os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+        # Slow to import, so not for the commands that embed nothing.
+        from fastembed import TextEmbedding
+
+        models = prepare_models(default_cache_dir())
+        try:
+            return TextEmbedding(self.name, cache_dir=str(models), cuda=False)
+        except Exception as error:  # fastembed lets through whatever the download raised
+            raise ProviderError(
+                f"cannot load the embedding model {self.name}, which is downloaded once to "
+                f"{models}: {error} Check the connection, or judge without it: --full-context "
+                "for eval, --retrieval full-context for bench."
+            ) from error
+
+
+def default_providers(model: str) -> Providers:
+    """The Anthropic model of this ID, and the local embedder."""
+    return Providers(llm=AnthropicLLM(model), embedder=LocalEmbedder())

@@ -2,24 +2,18 @@
 
 import hashlib
 import re
-import sqlite3
-from collections.abc import Generator, Iterable
-from contextlib import closing, contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 
-from llm_wiki_eval.retrieval.base import IndexProgress, Passage
-from llm_wiki_eval.retrieval.cache import prepare_index
-from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked, chunk
-from llm_wiki_eval.wiki import RawSource
+from llm_wiki_eval.retrieval.cache import connect, prepare_index
+from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked
 
-TOP_K = 3
-"""Chunks of each linked Raw Source a Claim is judged against, best first."""
 TOP_SOURCES = 3
 """Raw Sources given by a search of all of them, best first; each costs one LLM call to judge."""
+_INDEX_VERSION = "2"
+"""Bump when what is indexed changes, so the index is rebuilt without embedding chunks again."""
 _LEAD = -1
 """The ordinal a lead is indexed under, so a search finds a Raw Source by its title too."""
-_GAP = "[…]"
-"""Marks text of the Raw Source left out of a passage."""
 _STOPWORDS = frozenset(
     [
         "a",
@@ -84,7 +78,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks
 
 
 def _digest(text: str) -> str:
-    return hashlib.sha256(f"{CHUNKER_VERSION}\0{text}".encode()).hexdigest()
+    return hashlib.sha256(f"{CHUNKER_VERSION}\0{_INDEX_VERSION}\0{text}".encode()).hexdigest()
 
 
 def _match(query: str) -> str:
@@ -95,64 +89,31 @@ def _match(query: str) -> str:
     return " OR ".join(f'"{word}"' for word in words)
 
 
-def _assemble(chunked: Chunked, best: list[tuple[int, str]]) -> str:
-    """The lead, then the chosen chunks in document order, marking where text is left out."""
-    parts = [chunked.lead] if chunked.lead else []
-    previous = -1
-    for ordinal, text in sorted(best):
-        if ordinal != previous + 1:
-            parts.append(_GAP)
-        parts.append(text)
-        previous = ordinal
-    if previous != len(chunked.chunks) - 1:
-        parts.append(_GAP)
-    return "\n\n".join(parts)
+def index_file(cache_dir: Path, wiki_root: Path) -> Path:
+    """The file for a Wiki's index, its folder created if new."""
+    key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
+    return prepare_index(cache_dir, key)
 
 
-def largest_passage(text: str) -> int:
-    """The most characters of a Raw Source with this text that a Claim is judged against.
+class KeywordIndex:
+    """Ranks Raw Sources, and the chunks of one, by the words they share with a query.
 
-    A Claim sharing no word with any chunk is judged against the whole text, which is larger.
-    """
-    chunked = chunk(text)
-    if len(chunked.chunks) <= TOP_K:
-        return len(text)
-    by_size = sorted(enumerate(chunked.chunks), key=lambda item: len(item[1]), reverse=True)
-    return len(_assemble(chunked, by_size[:TOP_K]))
-
-
-class KeywordRetriever:
-    """Finds the lead and best BM25 chunks of Raw Sources for a query.
-
-    A linked Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the query,
-    is given whole: a retrieval miss must not pass for an Unsupported Claim. One index per Wiki, so
-    ranking depends only on that Wiki's Raw Sources. A Raw Source is re-chunked only when its
-    text or the chunker changes.
+    One index per Wiki, so ranking depends only on that Wiki's Raw Sources. A Raw Source is
+    indexed again only when its text or the chunker changes.
     """
 
     def __init__(
-        self,
-        raw_sources: Iterable[RawSource],
-        wiki_root: Path,
-        cache_dir: Path,
-        progress: IndexProgress,
+        self, texts: Mapping[str, str], chunked: Mapping[str, Chunked], database: Path
     ) -> None:
-        self._texts = {raw.path: raw.text for raw in raw_sources}
-        self._chunked: dict[str, Chunked] = {}
-        key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
-        self._database = prepare_index(cache_dir, key)
-        progress.indexing_started(len(self._texts), cache_dir)
-        progress.indexing_done(len(self._texts), self._sync())
+        """The text and chunks of each Raw Source, by path."""
+        self._texts = texts
+        self._chunked = chunked
+        self._database = database
 
-    @contextmanager
-    def _connect(self) -> Generator[sqlite3.Connection]:
-        with closing(sqlite3.connect(self._database)) as connection, connection:
-            yield connection
-
-    def _sync(self) -> int:
+    def sync(self) -> int:
         """Bring the index in line with the Raw Sources; the number new or changed."""
         indexed = 0
-        with self._connect() as db:
+        with connect(self._database) as db:
             db.executescript(_SCHEMA)
             stored = dict(db.execute("SELECT path, digest FROM sources").fetchall())
             for path in stored.keys() - self._texts.keys():
@@ -163,7 +124,7 @@ class KeywordRetriever:
                 if stored.get(path) == digest:
                     continue
                 indexed += 1
-                chunked = self._chunks(path)
+                chunked = self._chunked[path]
                 chunks = chunked.chunks
                 if path in stored:
                     # Scans the whole index, so only for a Raw Source that changed.
@@ -179,21 +140,28 @@ class KeywordRetriever:
                 )
         return indexed
 
-    def _chunks(self, path: str) -> Chunked:
-        if path not in self._chunked:
-            self._chunked[path] = chunk(self._texts[path])
-        return self._chunked[path]
-
-    def retrieve(self, query: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
-        return tuple(self._passage(query, path) for path in linked)
-
-    def search(self, query: str, excluded: tuple[str, ...]) -> tuple[Passage, ...]:
-        """Raw Sources are ranked by their best chunk, or their lead when that matches better."""
+    def rank(self, query: str, path: str, limit: int) -> list[int]:
+        """The ordinals of the Raw Source's best BM25 chunks, best first. Only those sharing a word
+        with the query."""
         match = _match(query)
         if not match:
-            return ()
+            return []
+        with connect(self._database) as db:
+            rows = db.execute(
+                "SELECT ordinal FROM chunks WHERE chunks MATCH ? AND path = ? AND ordinal != ? "
+                "ORDER BY bm25(chunks) LIMIT ?",
+                (match, path, _LEAD, limit),
+            ).fetchall()
+        return [ordinal for (ordinal,) in rows]
+
+    def best_sources(self, query: str, excluded: tuple[str, ...]) -> list[str]:
+        """The `TOP_SOURCES` best Raw Sources but those `excluded`, each ranked by its best chunk,
+        or its lead when that matches better. Only those sharing a word with the query."""
+        match = _match(query)
         best: list[str] = []
-        with self._connect() as db:
+        if not match:
+            return best
+        with connect(self._database) as db:
             ranked = db.execute(
                 "SELECT path FROM chunks WHERE chunks MATCH ? ORDER BY bm25(chunks), path",
                 (match,),
@@ -203,19 +171,4 @@ class KeywordRetriever:
                     best.append(path)
                 if len(best) == TOP_SOURCES:
                     break
-        return tuple(self._passage(query, path) for path in best)
-
-    def _passage(self, query: str, path: str) -> Passage:
-        chunked = self._chunks(path)
-        match = _match(query)
-        best: list[tuple[int, str]] = []
-        if match and len(chunked.chunks) > TOP_K:
-            with self._connect() as db:
-                best = db.execute(
-                    "SELECT ordinal, text FROM chunks WHERE chunks MATCH ? AND path = ? "
-                    "AND ordinal != ? ORDER BY bm25(chunks) LIMIT ?",
-                    (match, path, _LEAD, TOP_K),
-                ).fetchall()
-        if not best:
-            return Passage(raw_source=path, text=self._texts[path], whole=True)
-        return Passage(raw_source=path, text=_assemble(chunked, best), whole=False)
+        return best

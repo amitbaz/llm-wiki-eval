@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from llm_wiki_eval.core.providers import LLM, LLMCall, Providers
+from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
 
 __all__ = [
     "LLM",
@@ -13,6 +13,7 @@ __all__ = [
     "BlendedContradiction",
     "Claim",
     "DefectKind",
+    "Embedder",
     "Finding",
     "FindingType",
     "FindingsDocument",
@@ -54,8 +55,9 @@ class DefectKind(StrEnum):
 
 
 class RetrievalMode(StrEnum):
-    KEYWORD = "keyword"
-    """Each Claim is judged against the best BM25 passages of each Raw Source."""
+    HYBRID = "hybrid"
+    """Each Claim is judged against the passages of each Raw Source that match it best, by keyword
+    and by meaning."""
     FULL_CONTEXT = "full_context"
     """Each Claim is judged against the whole text of each Raw Source."""
 
@@ -186,7 +188,7 @@ class RunUsage(FrozenModel):
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[6] = 6
+    schema_version: Literal[7] = 7
     wiki: str
     model: str | None = None
     """The LLM that extracted and judged the Claims; None when no LLM ran."""

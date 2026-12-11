@@ -19,6 +19,10 @@ class IndexProgress(Protocol):
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None: ...
 
+    def embedding_started(self, chunks: int) -> None:
+        """Told while indexing, unless the cache already has every embedding."""
+        ...
+
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
         """`indexed` counts the Raw Sources that were new or changed; the rest came from cache."""
         ...

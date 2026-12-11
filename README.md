@@ -66,12 +66,19 @@ A Claim Not Found in any linked Raw Source gets a second chance before it is rep
    Claim. Otherwise it is an Unsupported Claim.
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
-the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each) by
-BM25 keyword search in SQLite FTS5 ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)), common
-words left out. A Raw Source of 3 chunks or fewer, or with no chunk sharing a word with the Claim,
-is judged whole, so a retrieval miss is not reported as an Unsupported Claim. Pass `--full-context` to judge every Claim against the full
-text of each Raw Source instead; the keyword index then only picks which unlinked Raw Sources to
-judge a Not Found Claim against. `findings.json` records the mode under `retrieval`, and
+the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each).
+Two searches each propose 3 chunks; the best of each is taken, and Reciprocal Rank Fusion picks the
+rest ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)): BM25 keyword search in SQLite FTS5, common
+words left out, for exact terms, and cosine similarity of embeddings for paraphrases. A Raw Source
+of 3 chunks or fewer, or with no chunk sharing a word with the Claim, is judged whole, so a
+retrieval miss is not reported as an Unsupported Claim. Which unlinked Raw Sources to judge a Not
+Found Claim against is picked by keyword search alone, so that not every Raw Source has to be
+embedded.
+
+Embeddings are computed on your CPU by `BAAI/bge-small-en-v1.5`, an English model; no text is sent
+to an embedding provider. The model (about 70 MB) is downloaded from Hugging Face on first use and
+then works offline. Pass `--full-context`, which needs no model, to judge every Claim against the
+full text of each Raw Source instead. `findings.json` records the mode under `retrieval`, and
 holds the text of each Raw Source judged whole once, under `raw_sources`.
 
 The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic
@@ -100,10 +107,11 @@ input and output tokens as the provider counted them, cost and duration. `findin
 them under `usage` (`cost_usd` is null for a model with no price on record), and `report.md`
 shows them in its header.
 
-Keyword mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
+Hybrid mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
 with any chunk is judged against the whole Raw Source, which the estimate does not foresee. Nor
-does it count the second chance of Claims that are Not Found: for each, one call to reword it, up to one
-per linked Raw Source, and up to 3 for the others.
+does it count the second chance of Claims that are Not Found: for each, one call to reword it, up
+to one per linked Raw Source, and up to 3 for the others. Nor does it count embedding: free, but
+about 20 chunks a second on a laptop the first time.
 
 ### Resume an interrupted run
 
@@ -112,17 +120,19 @@ already extracted and judged are kept, and only the unfinished ones are judged. 
 covers the whole run; `usage` in `findings.json` adds up all attempts, leaving out LLM calls of the
 step that was cut short.
 
-A run is the same one if the Wiki, the selected Articles, the model, the retrieval mode and the
+A run is the same one if the Wiki, the selected Articles, the models, the retrieval mode and the
 `llm-wiki-eval` version are the same. If an Article to judge or any Raw Source changed, `eval`
 starts over. Progress is saved as LangGraph checkpoints in the cache directory, one file per run, and deleted
 once the reports are written. Checkpoints of a run never finished stay until `cache clear`.
 
 ### Cache
 
-The keyword index and the checkpoints live in the platform's user cache directory (for example
-`~/Library/Caches/llm-wiki-eval` on macOS, `~/.cache/llm-wiki-eval` on Linux), or in
-`$LLM_WIKI_EVAL_CACHE_DIR` if set; never inside the Wiki, and `eval` refuses a cache directory
-that is. A Raw Source is indexed again only when its text changes. To remove the cache:
+The keyword index, the embeddings, the embedding model and the checkpoints live in the platform's
+user cache directory (for example `~/Library/Caches/llm-wiki-eval` on macOS,
+`~/.cache/llm-wiki-eval` on Linux), or in `$LLM_WIKI_EVAL_CACHE_DIR` if set; never inside the Wiki,
+and `eval` and `bench` refuse a cache directory that is. A Raw Source is indexed again only when
+its text changes. Each chunk and Claim is embedded once, whichever Wiki it is in, and only
+the Raw Sources of the Articles judged are embedded. To remove the cache:
 
 ```sh
 uv run llm-wiki-eval cache clear
@@ -163,7 +173,7 @@ fault, since it says the Claim is true; on the unmodified copy it counts as a fa
 - A Disputed block is removed wherever one covers a statement, without knowing whether the statement
   on its own really contradicts a Raw Source, so not every removed block can be caught.
 
-`--retrieval full-context` judges against whole Raw Sources, and `--retrieval both` runs keyword
+`--retrieval full-context` judges against whole Raw Sources, and `--retrieval both` runs hybrid
 and full-context judging on the same faults to compare them. `--model`, `--dry-run`, `--yes`,
 `--raw-dir` and `--wiki-dir` work as for `eval`. Results go to `./llm-wiki-eval-bench/` (or
 `--output`): `bench.json` with the scores, `answer-key.json` with each fault's type, Article, line

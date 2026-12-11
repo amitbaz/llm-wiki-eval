@@ -1,15 +1,18 @@
-"""A scripted stand-in for the LLM in the providers bundle.
+"""Stand-ins for the providers bundle: a scripted LLM and a deterministic embedder.
 
-It answers the way a real provider would: an instance of the requested schema. Which request it is
-answering is read off the schema's fields and the prompt, as a model would.
+The LLM answers the way a real provider would: an instance of the requested schema. Which request
+it is answering is read off the schema's fields and the prompt, as a model would.
 """
 
+import re
+import zlib
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import LLM, LLMCall, Providers
 
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
@@ -80,3 +83,32 @@ class FakeLLM:
             if claim in prompt and quotes:
                 return quotes.pop(0)
         return ""
+
+
+_DIMENSIONS = 512
+
+
+@dataclass
+class FakeEmbedder:
+    """Texts are as similar as the words they share, where words of one meaning are the same."""
+
+    meanings: dict[str, str] = field(default_factory=dict[str, str])
+    """Word -> the word it means the same as."""
+    name: str = "fake-embedder"
+    embedded: list[str] = field(default_factory=list[str])
+    """Every text embedded, in order."""
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        self.embedded.extend(texts)
+        return [self._vector(text) for text in texts]
+
+    def _vector(self, text: str) -> list[float]:
+        vector = [0.0] * _DIMENSIONS
+        for match in re.finditer(r"\w+", text.lower()):
+            word = self.meanings.get(match[0], match[0])
+            vector[zlib.crc32(word.encode()) % _DIMENSIONS] += 1
+        return vector
+
+
+def providers_with(llm: LLM, embedder: FakeEmbedder | None = None) -> Providers:
+    return Providers(llm=llm, embedder=embedder or FakeEmbedder())

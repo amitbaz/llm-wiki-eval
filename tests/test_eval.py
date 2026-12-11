@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 from conftest import RAW, MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import evaluate
-from llm_wiki_eval.core import Providers, RetrievalMode
+from llm_wiki_eval.core import RetrievalMode
 
 ARTICLE = """# Widgets
 
@@ -40,7 +40,7 @@ def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_pat
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert output(out)["findings"] == [
         {
@@ -76,7 +76,7 @@ def test_a_claim_no_linked_raw_source_backs_up_is_unsupported_and_not_found(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     assert finding["verdict"] == "not_found"
@@ -109,7 +109,7 @@ def test_a_claim_one_linked_raw_source_supports_is_not_reported(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert output(out)["findings"] == []
     [article] = output(out)["articles"]
@@ -137,7 +137,7 @@ def test_a_misquoted_claim_is_located_by_asking_for_its_quote_again(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert claims_in(out) == [
         {
@@ -163,7 +163,7 @@ def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert claims_in(out) == [
         {
@@ -187,7 +187,7 @@ def test_does_not_judge_an_article_that_links_to_no_raw_source(
     llm = FakeLLM(claims={"# Widgets": [("Widgets are blue.", "Widgets are blue.")]})
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert llm.calls == 0
     assert output(out)["articles"] == []
@@ -198,7 +198,7 @@ def test_records_the_model_that_judged(make_wiki: MakeWiki, tmp_path: Path) -> N
     wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=FakeLLM(name="claude-test-1")), output_dir=out)
+    evaluate(wiki, providers=providers_with(FakeLLM(name="claude-test-1")), output_dir=out)
 
     assert output(out)["model"] == "claude-test-1"
     assert "Model: `claude-test-1`" in (out / "report.md").read_text(encoding="utf-8")
@@ -221,7 +221,7 @@ def test_report_shows_each_unsupported_claim_with_its_evidence(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "| Unsupported Claim (Contradicted) | 1 |" in report
@@ -251,7 +251,7 @@ def test_leaves_the_wiki_unchanged(make_wiki: MakeWiki, tmp_path: Path) -> None:
     )
     before = tree_hash(wiki)
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(llm), output_dir=tmp_path / "out")
 
     assert tree_hash(wiki) == before
 
@@ -264,7 +264,7 @@ def test_a_quote_also_in_the_title_is_located_in_the_body(
     llm = FakeLLM(claims={"# Widgets": [("Widgets are blue.", "Widgets are blue")]})
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert [claim["location"]["line"] for claim in claims_in(out)] == [5]
 
@@ -296,7 +296,7 @@ def test_judges_against_the_whole_raw_source_including_its_header_and_code(
     llm.claims["# Widgets"].append(("Widgets are blue.", "Widgets are blue."))
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert [(f["claim"], f["sources"][0]["reason"]) for f in output(out)["findings"]] == [
         ("Widgets are red inside.", "Painted blue."),
@@ -317,7 +317,7 @@ def test_stores_each_judged_raw_source_once(make_wiki: MakeWiki, tmp_path: Path)
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert output(out)["raw_sources"] == {"raw/widgets/here.md": CODE_RAW}
     findings_file = (out / "findings.json").read_text(encoding="utf-8")
@@ -362,7 +362,7 @@ def test_a_claim_one_linked_raw_source_supports_and_another_contradicts_is_blend
     wiki = blended_wiki(make_wiki, V1_V2)
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+    evaluate(wiki, providers=providers_with(blending_llm()), output_dir=out)
 
     assert output(out)["findings"] == [
         {
@@ -399,7 +399,7 @@ def test_a_claim_under_a_disputed_block_is_not_blended(make_wiki: MakeWiki, tmp_
     wiki = blended_wiki(make_wiki, annotated)
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+    evaluate(wiki, providers=providers_with(blending_llm()), output_dir=out)
 
     assert output(out)["findings"] == []
 
@@ -411,7 +411,7 @@ def test_a_disputed_block_elsewhere_in_the_article_does_not_cover_the_claim(
     wiki = blended_wiki(make_wiki, elsewhere)
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+    evaluate(wiki, providers=providers_with(blending_llm()), output_dir=out)
 
     assert [f["type"] for f in output(out)["findings"]] == ["blended_contradiction"]
 
@@ -422,7 +422,7 @@ def test_report_shows_a_blended_contradiction_with_both_raw_sources(
     wiki = blended_wiki(make_wiki, V1_V2)
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+    evaluate(wiki, providers=providers_with(blending_llm()), output_dir=out)
 
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "| Blended Contradiction | 1 |" in report
@@ -477,7 +477,7 @@ def test_a_claim_only_an_unlinked_raw_source_supports_is_misattributed(
     llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out, retrieval=retrieval)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out, retrieval=retrieval)
 
     assert output(out)["findings"] == [
         {
@@ -518,7 +518,7 @@ def test_a_misattributed_claim_names_the_passage_that_supports_it(
     llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     passage = finding["supported_by"]["passage"]
@@ -534,7 +534,7 @@ def test_an_unlinked_raw_source_worded_like_the_reformulated_query_is_found(
     llm.queries = {"Widgets are blue.": "gizmo azure"}
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     assert finding["type"] == "misattributed_claim"
@@ -549,7 +549,7 @@ def test_a_claim_no_raw_source_at_all_supports_is_unsupported_and_not_found(
     out = tmp_path / "out"
 
     llm = mislinked_llm(("# Colours", answer, "Not blue."))
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     assert (finding["type"], finding["verdict"]) == ("unsupported_claim", "not_found")
@@ -564,7 +564,7 @@ def test_a_claim_its_linked_raw_source_contradicts_is_unsupported_whatever_other
     llm.verdicts["Widgets are blue.", "Widgets come in boxes."] = (CONTRADICTED, "Boxes are red.")
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     assert (finding["type"], finding["verdict"]) == ("unsupported_claim", "contradicted")
@@ -577,7 +577,7 @@ def test_report_shows_a_misattributed_claim_with_the_raw_source_that_supports_it
     llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "| Misattributed Claim | 1 |" in report
@@ -600,8 +600,8 @@ def test_searching_the_other_raw_sources_judges_few_and_stops_at_the_first_that_
     nowhere = mislinked_llm(("# Other", NOT_FOUND, "Not said."))
     at_once = mislinked_llm(("# Other", SUPPORTED, "It says blue."))
 
-    evaluate(wiki, providers=Providers(llm=nowhere), output_dir=tmp_path / "nowhere")
-    evaluate(wiki, providers=Providers(llm=at_once), output_dir=tmp_path / "at-once")
+    evaluate(wiki, providers=providers_with(nowhere), output_dir=tmp_path / "nowhere")
+    evaluate(wiki, providers=providers_with(at_once), output_dir=tmp_path / "at-once")
 
     # Extraction, the linked Raw Source, and the reformulated query; its passage is the same whole
     # Raw Source, so it is not judged again. Then the others.
@@ -619,7 +619,7 @@ def test_an_unlinked_raw_source_naming_its_subject_only_in_the_title_is_found(
     )
     out = tmp_path / "out"
 
-    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     [finding] = output(out)["findings"]
     assert finding["type"] == "misattributed_claim"

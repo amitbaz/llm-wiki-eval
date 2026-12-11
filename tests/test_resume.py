@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 from conftest import RAW, MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, InterruptedRunError
+from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, InterruptedRunError, providers_with
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from llm_wiki_eval.cli import CheckError, evaluate, main
 from llm_wiki_eval.cli.providers import ProviderError
-from llm_wiki_eval.core import Providers, RetrievalMode
+from llm_wiki_eval.core import RetrievalMode
 
 ALPHA = """# Alpha
 
@@ -71,7 +71,7 @@ def findings(output_dir: Path) -> dict[str, Any]:
 
 def interrupt(wiki: Path, out: Path, fail_after: int, **options: Any) -> None:
     with pytest.raises(InterruptedRunError):
-        evaluate(wiki, providers=Providers(an_llm(fail_after)), output_dir=out, **options)
+        evaluate(wiki, providers=providers_with(an_llm(fail_after)), output_dir=out, **options)
 
 
 def checkpoints(cache_dir: Path) -> list[Path]:
@@ -86,11 +86,11 @@ def test_a_resumed_run_gives_the_findings_of_an_uninterrupted_one(
     wiki = a_wiki(make_wiki)
     whole, resumed = tmp_path / "whole", tmp_path / "resumed"
     uninterrupted = an_llm()
-    evaluate(wiki, providers=Providers(uninterrupted), output_dir=whole, retrieval=retrieval)
+    evaluate(wiki, providers=providers_with(uninterrupted), output_dir=whole, retrieval=retrieval)
     assert uninterrupted.calls == CALLS
 
     interrupt(wiki, resumed, fail_after, retrieval=retrieval)
-    evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed, retrieval=retrieval)
+    evaluate(wiki, providers=providers_with(an_llm()), output_dir=resumed, retrieval=retrieval)
 
     assert findings(resumed) == findings(whole)
     assert [finding["type"] for finding in findings(resumed)["findings"]] == [
@@ -108,7 +108,7 @@ def test_resumes_from_an_interruption_around_any_checkpoint_write(
     between the two."""
     wiki = a_wiki(make_wiki)
     whole, resumed = tmp_path / "whole", tmp_path / "resumed"
-    evaluate(wiki, providers=Providers(an_llm()), output_dir=whole)
+    evaluate(wiki, providers=providers_with(an_llm()), output_dir=whole)
     write = getattr(SqliteSaver, method)
 
     def interrupted_at(nth: int) -> bool:
@@ -126,14 +126,14 @@ def test_resumes_from_an_interruption_around_any_checkpoint_write(
         with monkeypatch.context() as patch:
             patch.setattr(SqliteSaver, method, cut_short)
             try:
-                evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed)
+                evaluate(wiki, providers=providers_with(an_llm()), output_dir=resumed)
             except InterruptedRunError:
                 return True
         return False
 
     interruptions = 0
     while interrupted_at(interruptions):
-        evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed)
+        evaluate(wiki, providers=providers_with(an_llm()), output_dir=resumed)
         assert findings(resumed) == findings(whole), f"interrupted at write {interruptions}"
         interruptions += 1
     assert interruptions > CALLS
@@ -145,7 +145,7 @@ def test_only_unfinished_claims_are_judged_again(make_wiki: MakeWiki, tmp_path: 
     interrupt(wiki, tmp_path / "out", 4)
     llm = an_llm()
 
-    evaluate(wiki, providers=Providers(llm), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(llm), output_dir=tmp_path / "out")
 
     assert llm.calls == CALLS - 3
     assert not any("# Alpha" in prompt for prompt in llm.prompts)
@@ -161,17 +161,17 @@ def test_checkpoints_are_kept_in_the_cache_until_the_run_succeeds(
     assert checkpoints(cache_dir)
     assert tree_hash(wiki) == before
 
-    evaluate(wiki, providers=Providers(an_llm()), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(an_llm()), output_dir=tmp_path / "out")
     assert checkpoints(cache_dir) == []
     assert tree_hash(wiki) == before
 
 
 def test_a_run_after_a_successful_one_starts_over(make_wiki: MakeWiki, tmp_path: Path) -> None:
     wiki = a_wiki(make_wiki)
-    evaluate(wiki, providers=Providers(an_llm()), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(an_llm()), output_dir=tmp_path / "out")
     llm = an_llm()
 
-    evaluate(wiki, providers=Providers(llm), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(llm), output_dir=tmp_path / "out")
 
     assert llm.calls == CALLS
 
@@ -186,9 +186,9 @@ def test_a_run_that_would_judge_differently_does_not_resume(
         path = wiki / changed
         path.write_text(path.read_text(encoding="utf-8") + "\nMore.\n", encoding="utf-8")
     llm = an_llm(name="other" if changed == "model" else "claude-haiku-5-5")
-    retrieval = RetrievalMode.FULL_CONTEXT if changed == "retrieval" else RetrievalMode.KEYWORD
+    retrieval = RetrievalMode.FULL_CONTEXT if changed == "retrieval" else RetrievalMode.HYBRID
 
-    evaluate(wiki, providers=Providers(llm), output_dir=tmp_path / "out", retrieval=retrieval)
+    evaluate(wiki, providers=providers_with(llm), output_dir=tmp_path / "out", retrieval=retrieval)
 
     assert llm.calls == CALLS
 
@@ -202,7 +202,7 @@ def test_refuses_a_cache_directory_inside_the_wiki_in_full_context_mode(
     with pytest.raises(CheckError, match="inside the Wiki"):
         evaluate(
             wiki,
-            providers=Providers(an_llm()),
+            providers=providers_with(an_llm()),
             output_dir=tmp_path / "out",
             retrieval=RetrievalMode.FULL_CONTEXT,
             cache_dir=wiki / ".cache",
@@ -227,7 +227,7 @@ def test_says_how_to_resume_and_that_it_resumes(
     run = ["eval", str(a_wiki(make_wiki)), "-o", str(tmp_path / "out"), "--yes"]
 
     def attempt(llm: FakeLLM) -> tuple[int, str]:
-        status = main(run, make_providers=lambda _: Providers(llm))
+        status = main(run, make_providers=lambda _: providers_with(llm))
         return status, capsys.readouterr().err
 
     cut_short = an_llm(4)
