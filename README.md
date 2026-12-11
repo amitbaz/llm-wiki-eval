@@ -47,12 +47,23 @@ Calls an LLM, so it costs money. For each Article with at least one Raw Link, th
 Article into Claims, each tied to the Article text and line it came from (a Claim whose quote
 cannot be found is kept without a line). Each Claim is judged against each linked Raw Source as
 Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source supports is
-reported as an Unsupported Claim, with the Verdict, reason and passage of each linked Raw Source.
+reported as an Unsupported Claim (unless another Raw Source supports it, see below), with the
+Verdict, reason and passage of each linked Raw Source.
 A Claim one linked Raw Source supports and another contradicts is reported as a Blended
 Contradiction, naming both, unless a `Status: Disputed` block covers it: the block itself or the
 paragraph or list directly above it, where the karpathy-llm-wiki skill places it. A Claim
 without a line cannot be shown to be covered, so it is reported. Each Article gets a
-Faithfulness Score: the share of its Claims that are supported.
+Faithfulness Score: the share of its Claims that its linked Raw Sources support.
+
+A Claim Not Found in any linked Raw Source gets a second chance before it is reported:
+
+1. The LLM rewords it as a search query, and the Claim is judged again against the passages that
+   query finds in the linked Raw Sources. A passage already judged is not judged again.
+2. If it is still Not Found, all other Raw Sources are searched, titles and metadata
+   headers included, and the Claim is judged against
+   the 3 that match best, until one supports it. If one does, the Claim is reported as a
+   Misattributed Claim, naming that Raw Source and passage: fix the Article's Raw Links, not the
+   Claim. Otherwise it is an Unsupported Claim.
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
 the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each).
@@ -60,12 +71,14 @@ Two searches each propose 3 chunks; the best of each is taken, and Reciprocal Ra
 rest ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)): BM25 keyword search in SQLite FTS5, common
 words left out, for exact terms, and cosine similarity of embeddings for paraphrases. A Raw Source
 of 3 chunks or fewer, or with no chunk sharing a word with the Claim, is judged whole, so a
-retrieval miss is not reported as an Unsupported Claim.
+retrieval miss is not reported as an Unsupported Claim. Which unlinked Raw Sources to judge a Not
+Found Claim against is picked by keyword search alone, so that not every Raw Source has to be
+embedded.
 
 Embeddings are computed on your CPU by `BAAI/bge-small-en-v1.5`, an English model; no text is sent
 to an embedding provider. The model (about 70 MB) is downloaded from Hugging Face on first use and
-then works offline. Pass `--full-context`, which needs no model, to judge every Claim against the full
-text of each linked Raw Source instead. `findings.json` records the mode under `retrieval`, and
+then works offline. Pass `--full-context`, which needs no model, to judge every Claim against the
+full text of each Raw Source instead. `findings.json` records the mode under `retrieval`, and
 holds the text of each Raw Source judged whole once, under `raw_sources`.
 
 The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic
@@ -95,8 +108,10 @@ them under `usage` (`cost_usd` is null for a model with no price on record), and
 shows them in its header.
 
 Hybrid mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
-with any chunk is judged against the whole Raw Source, which the estimate does not
-foresee. Nor does it count embedding: free, but about 20 chunks a second on a laptop the first time.
+with any chunk is judged against the whole Raw Source, which the estimate does not foresee. Nor
+does it count the second chance of Claims that are Not Found: for each, one call to reword it, up
+to one per linked Raw Source, and up to 3 for the others. Nor does it count embedding: free, but
+about 20 chunks a second on a laptop the first time.
 
 ### Resume an interrupted run
 
@@ -144,7 +159,8 @@ most one per sentence, always the same ones for a given Wiki and `--seed` (0):
 | removed Disputed block | a `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
 
 A Finding catches a fault when it is of a type in that row and its quoted Article text overlaps the
-changed words (for a removed block, the statement it annotated).
+changed words (for a removed block, the statement it annotated). A Misattributed Claim catches no
+fault, since it says the Claim is true; on the unmodified copy it counts as a false alarm.
 
 - **Recall** is the share of the faults caught.
 - **Precision** is, of the Findings of the types in that row, the share on a fault of this type;

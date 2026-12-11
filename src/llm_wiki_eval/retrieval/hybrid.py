@@ -6,9 +6,8 @@ from pathlib import Path
 
 from llm_wiki_eval.core import Embedder
 from llm_wiki_eval.retrieval.base import IndexProgress, Passage
-from llm_wiki_eval.retrieval.cache import prepare_index
 from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked, chunk
-from llm_wiki_eval.retrieval.keyword import KeywordIndex
+from llm_wiki_eval.retrieval.keyword import KeywordIndex, index_file
 from llm_wiki_eval.retrieval.vectors import VectorStore
 from llm_wiki_eval.wiki import Wiki
 
@@ -63,15 +62,18 @@ def largest_passage(text: str) -> int:
 
 
 class HybridRetriever:
-    """Finds the lead and best chunks of each linked Raw Source for a Claim.
+    """Finds the lead and best chunks of Raw Sources for a query.
 
     Keyword search finds exact terms, such as package names; vector search finds paraphrases. Each
     proposes its `TOP_K` chunks. The best of each is given, then the best of both fused, `TOP_K` in
     all.
 
-    A Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the Claim, is
-    given whole: a retrieval miss must not pass for an Unsupported Claim. Vector search cannot
+    A Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the query,
+    is given whole: a retrieval miss must not pass for an Unsupported Claim. Vector search cannot
     tell a miss, since some chunk is always the nearest.
+
+    A search picks Raw Sources by keyword alone, and embeds only those picked: embedding all of a
+    large Wiki takes many minutes.
     """
 
     def __init__(
@@ -89,10 +91,7 @@ class HybridRetriever:
         self._chunked = {path: chunk(text) for path, text in self._texts.items()}
         self._embedder = embedder
         self._vectors = vectors
-        wiki_key = hashlib.sha256(str(wiki.root.resolve()).encode()).hexdigest()[:16]
-        self._keywords = KeywordIndex(
-            self._texts, self._chunked, prepare_index(cache_dir, wiki_key)
-        )
+        self._keywords = KeywordIndex(self._texts, self._chunked, index_file(cache_dir, wiki.root))
         progress.indexing_started(len(self._texts), cache_dir)
         indexed = self._keywords.sync()
         self._embed(
@@ -129,18 +128,21 @@ class HybridRetriever:
             vectors = self._embedder.embed([by_key[key] for key in keys])
             self._vectors.add(dict(zip(keys, vectors, strict=True)))
 
-    def retrieve(self, claim: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
-        return tuple(self._passage(claim, path) for path in linked)
+    def retrieve(self, query: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
+        return tuple(self._passage(query, path) for path in linked)
 
-    def _passage(self, claim: str, path: str) -> Passage:
+    def search(self, query: str, excluded: tuple[str, ...]) -> tuple[Passage, ...]:
+        return self.retrieve(query, tuple(self._keywords.best_sources(query, excluded)))
+
+    def _passage(self, query: str, path: str) -> Passage:
         chunked = self._chunked[path]
-        by_keyword = self._keywords.rank(claim, path, TOP_K) if self._is_long(path) else []
+        by_keyword = self._keywords.rank(query, path, TOP_K) if self._is_long(path) else []
         if not by_keyword:
             return Passage(raw_source=path, text=self._texts[path], whole=True)
-        # Claims are kept like chunks, so judging the same Claim again embeds nothing.
-        self._embed([*chunked.chunks, claim])
+        # Queries are kept like chunks, so judging the same Claim again embeds nothing.
+        self._embed([*chunked.chunks, query])
         by_vector = self._vectors.rank(
-            self._key(claim), [self._key(text) for text in chunked.chunks], TOP_K
+            self._key(query), [self._key(text) for text in chunked.chunks], TOP_K
         )
         # Fusion alone drops a first place when the searches agree on enough of the others.
         best = dict.fromkeys([by_keyword[0], by_vector[0], *_fuse([by_keyword, by_vector])])

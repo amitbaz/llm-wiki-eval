@@ -20,6 +20,7 @@ from llm_wiki_eval.core import (
     BlendedContradiction,
     Claim,
     LLMCall,
+    MisattributedClaim,
     Providers,
     RetrievalMode,
     SourceVerdict,
@@ -28,22 +29,27 @@ from llm_wiki_eval.core import (
 )
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 1
+CHECKPOINT_VERSION = 2
 """Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
 
 
 @dataclass(frozen=True)
 class Took:
-    """What one step of the flow that calls the LLM took."""
+    """What the steps of the flow that call the LLM took."""
 
-    calls: tuple[LLMCall, ...]
-    seconds: float
+    calls: tuple[LLMCall, ...] = ()
+    seconds: float = 0.0
+
+    def __add__(self, other: "Took") -> "Took":
+        # Either may come from a checkpoint, which gives tuples back as lists.
+        return Took((*self.calls, *other.calls), self.seconds + other.seconds)
 
 
 _SAVED_TYPES = (
     BlendedContradiction,
     Claim,
     LLMCall,
+    MisattributedClaim,
     SourceVerdict,
     Took,
     UnsupportedClaim,

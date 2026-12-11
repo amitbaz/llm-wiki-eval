@@ -35,7 +35,7 @@ The judgment of one claim against one raw source's passages: **Supported**, **Co
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:
-One reported problem in the wiki — a structural defect, unsupported claim, or blended contradiction — with its location and evidence.
+One reported problem in the wiki — a structural defect, unsupported claim, misattributed claim, or blended contradiction — with its location and evidence.
 _Avoid_: Issue, error, warning
 
 **Faithfulness Score**:
@@ -45,7 +45,7 @@ _Avoid_: Accuracy, quality score
 ## Failure modes
 
 **Unsupported Claim**:
-A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted.
+A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted — and that is not a misattributed claim.
 _Avoid_: Hallucination (too vague), error
 
 **Misattributed Claim**:

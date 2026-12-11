@@ -1,4 +1,5 @@
-"""Extracts Claims from an Article, each anchored to the Article text it came from."""
+"""Extracts Claims from an Article, each anchored to the Article text it came from, and rewords them
+for search."""
 
 import re
 
@@ -36,6 +37,15 @@ Article:
 </article>
 """
 
+_REFORMULATE_PROMPT = """A keyword search of a wiki's raw sources (transcripts, posts, docs
+pages) found nothing that backs up the claim below. The raw sources may word it differently.
+
+Give `query`: the words to search for instead. Keep names, numbers and versions from the claim, and
+add synonyms and the words a speaker or author would likely use. No operators or quotes.
+
+Claim: {claim}
+"""
+
 EXTRACT_PROMPT_CHARS = len(_EXTRACT_PROMPT.format(article=""))
 """The extraction prompt without the Article, for cost estimates."""
 
@@ -51,6 +61,16 @@ class _ExtractedClaims(BaseModel):
 
 class _Requote(BaseModel):
     article_quote: str
+
+
+class _Reformulated(BaseModel):
+    query: str
+
+
+def reformulate(llm: LLM, claim: Claim) -> str:
+    """A search query for the Claim in other words than its own."""
+    prompt = _REFORMULATE_PROMPT.format(claim=claim.text)
+    return llm.generate(prompt, _Reformulated).query.strip() or claim.text
 
 
 def _line_of(text: str, quote: str) -> int | None:
