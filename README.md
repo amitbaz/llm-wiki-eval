@@ -16,8 +16,6 @@ contain, and claims the sources contradict or don't support. It never writes to 
   <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
 </p>
 
-This replays [a recorded run on the sample wiki](docs/results/README.md), which took 9 minutes.
-
 ## Install
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.
