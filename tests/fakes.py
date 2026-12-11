@@ -15,6 +15,10 @@ SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
 
 
+class InterruptedRunError(Exception):
+    """Stands for whatever cuts a run short: a lost connection, a crash, Ctrl-C."""
+
+
 @dataclass
 class FakeLLM:
     claims: dict[str, list[tuple[str, str]]] = field(
@@ -31,6 +35,9 @@ class FakeLLM:
     calls: int = 0
     prompts: list[str] = field(default_factory=list[str])
     """Every prompt asked, in order."""
+    fail_after: int | None = None
+    """Answers this many calls, then raises `error`."""
+    error: Exception = field(default_factory=InterruptedRunError)
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
@@ -38,6 +45,8 @@ class FakeLLM:
         return tuple(LLMCall(len(prompt.split()), 10) for prompt in self.prompts)
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        if self.fail_after is not None and self.calls >= self.fail_after:
+            raise self.error
         self.calls += 1
         self.prompts.append(prompt)
         fields = schema.model_fields

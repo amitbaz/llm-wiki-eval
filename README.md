@@ -84,9 +84,21 @@ shows them in its header.
 Keyword mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
 with any chunk is judged against the whole Raw Source, which the estimate does not foresee.
 
+### Resume an interrupted run
+
+If `eval` is interrupted (a lost connection, Ctrl-C, a crash), run the same command again. Claims
+already extracted and judged are kept, and only the unfinished ones are judged. The estimate still
+covers the whole run; `usage` in `findings.json` adds up all attempts, leaving out LLM calls of the
+step that was cut short.
+
+A run is the same one if the Wiki, the selected Articles, the model, the retrieval mode and the
+`llm-wiki-eval` version are the same. If an Article to judge or any Raw Source changed, `eval`
+starts over. Progress is saved as LangGraph checkpoints in the cache directory, one file per run, and deleted
+once the reports are written. Checkpoints of a run never finished stay until `cache clear`.
+
 ### Cache
 
-The keyword index lives in the platform's user cache directory (for example
+The keyword index and the checkpoints live in the platform's user cache directory (for example
 `~/Library/Caches/llm-wiki-eval` on macOS, `~/.cache/llm-wiki-eval` on Linux), or in
 `$LLM_WIKI_EVAL_CACHE_DIR` if set; never inside the Wiki, and `eval` refuses a cache directory
 that is. A Raw Source is indexed again only when its text changes. To remove the cache:

@@ -12,6 +12,7 @@ from llm_wiki_eval.checks import (
     Progress,
     StructuralCheck,
     estimate,
+    run_key,
 )
 from llm_wiki_eval.cli.providers import cost_usd
 from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUsage
@@ -20,8 +21,11 @@ from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     KeywordRetriever,
     Retriever,
+    checkpoint_file,
     default_cache_dir,
+    discard_checkpoints,
     largest_passage,
+    prepare_checkpoints,
 )
 from llm_wiki_eval.wiki import (
     DEFAULT_LAYOUT,
@@ -96,17 +100,22 @@ def evaluate(
 ) -> FindingsDocument | None:
     """Judge the Claims of each Article against its linked Raw Sources and write the reports.
 
-    Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory.
+    Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory. So are
+    the run's checkpoints until its reports are written: the same run, started again after an
+    interruption, goes on from them.
     Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
     declines, nothing is judged or written and the result is None.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
-    if retrieval is RetrievalMode.KEYWORD and _is_inside_wiki(cache, wiki_root, layout):
+    if _is_inside_wiki(cache, wiki_root, layout):
         raise CheckError(
             f"cache directory {cache.resolve()} is inside the Wiki, which is never written to; "
             "point the cache elsewhere"
         )
+    run = run_key(wiki, selection, providers.llm.name, retrieval)
+    if checkpoint_file(cache, run).exists():
+        progress.interrupted_run_found()
     if confirm is not None:
 
         def passage_chars(raw: RawSource) -> int:
@@ -123,11 +132,13 @@ def evaluate(
         return KeywordRetriever(judged.raw_sources, judged.root, cache, progress)
 
     llm = providers.llm
-    calls_before = len(llm.calls_made)
+    checkpoints = prepare_checkpoints(cache, run)
     started = time.monotonic()
-    result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress, selection)
-    duration = time.monotonic() - started
-    calls = llm.calls_made[calls_before:]
+    result = FaithfulnessCheck(providers, retriever).evaluate(
+        wiki, progress, selection, checkpoints
+    )
+    duration = result.earlier_seconds + time.monotonic() - started
+    calls = result.calls
     usage = RunUsage(
         claims=sum(len(article.claims) for article in result.articles),
         llm_calls=len(calls),
@@ -138,7 +149,7 @@ def evaluate(
     )
     document = FindingsDocument(
         wiki=str(wiki_root),
-        model=providers.llm.name,
+        model=llm.name,
         retrieval=retrieval,
         articles_checked=len(result.articles),
         usage=usage,
@@ -147,4 +158,5 @@ def evaluate(
         raw_sources=result.raw_sources,
     )
     write_report(document, output_dir)
+    discard_checkpoints(cache, run)
     return document

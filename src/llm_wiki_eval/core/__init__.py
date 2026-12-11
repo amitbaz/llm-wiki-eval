@@ -151,7 +151,8 @@ class ArticleResult(FrozenModel):
 
 
 class RunUsage(FrozenModel):
-    """What an LLM run took, as measured."""
+    """What an LLM run took, as measured, over all its attempts when it was resumed. LLM calls of a
+    step an interruption cut short are made again and counted once."""
 
     claims: int
     llm_calls: int
@@ -161,7 +162,8 @@ class RunUsage(FrozenModel):
     cost_usd: float | None
     """None when no price is on record for the model."""
     duration_seconds: float
-    """From the first LLM call, or indexing before it, to the last Verdict."""
+    """From the first LLM call, or indexing before it, to the last Verdict. A resumed run adds the
+    time of the steps finished before the interruption."""
 
 
 class FindingsDocument(FrozenModel):
