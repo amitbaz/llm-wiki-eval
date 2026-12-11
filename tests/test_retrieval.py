@@ -69,7 +69,7 @@ def test_full_context_mode_judges_against_the_whole_raw_source(
     out = tmp_path / "out"
 
     main(
-        ["eval", str(wiki), "-o", str(out), "--full-context"],
+        ["eval", str(wiki), "-o", str(out), "--full-context", "--yes"],
         make_providers=lambda _: Providers(llm),
     )
 
@@ -87,7 +87,7 @@ def test_keeps_its_index_in_the_cache_directory_from_the_environment(
     before = tree_hash(wiki)
 
     main(
-        ["eval", str(wiki), "-o", str(tmp_path / "out")],
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
         make_providers=lambda _: Providers(FakeLLM()),
     )
 
@@ -106,7 +106,7 @@ def test_refuses_a_cache_directory_inside_the_wiki(
     before = tree_hash(wiki)
 
     status = main(
-        ["eval", str(wiki), "-o", str(tmp_path / "out")],
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
         make_providers=lambda _: Providers(FakeLLM()),
     )
 
@@ -180,7 +180,7 @@ def test_cache_clear_removes_the_cache(
 ) -> None:
     wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": LONG_RAW})
     main(
-        ["eval", str(wiki), "-o", str(tmp_path / "out")],
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
         make_providers=lambda _: Providers(FakeLLM()),
     )
 
@@ -214,7 +214,7 @@ def test_cache_clear_keeps_files_it_did_not_make_inside_the_cache(
 ) -> None:
     wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": LONG_RAW})
     main(
-        ["eval", str(wiki), "-o", str(tmp_path / "out")],
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
         make_providers=lambda _: Providers(FakeLLM()),
     )
     (cache_dir / "retrieval" / "keep.txt").write_text("mine", encoding="utf-8")
@@ -234,7 +234,7 @@ def test_eval_reports_indexing_on_stderr(
     make_wiki: MakeWiki, tmp_path: Path, cache_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": LONG_RAW, "raw/other.md": RAW})
-    run = ["eval", str(wiki), "-o", str(tmp_path / "out")]
+    run = ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"]
 
     main(run, make_providers=lambda _: Providers(FakeLLM()))
     first = capsys.readouterr().err.splitlines()

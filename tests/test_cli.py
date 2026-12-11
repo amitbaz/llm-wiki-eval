@@ -86,9 +86,11 @@ def test_eval_judges_with_claude_haiku_unless_told_otherwise(
         models.append(model)
         return Providers(llm=FakeLLM(name=model))
 
-    default = main(["eval", str(wiki), "-o", str(tmp_path / "a")], make_providers=providers)
+    default = main(
+        ["eval", str(wiki), "-o", str(tmp_path / "a"), "--yes"], make_providers=providers
+    )
     chosen = main(
-        ["eval", str(wiki), "-o", str(tmp_path / "b"), "--model", "claude-other"],
+        ["eval", str(wiki), "-o", str(tmp_path / "b"), "--model", "claude-other", "--yes"],
         make_providers=providers,
     )
 
@@ -120,7 +122,10 @@ def test_eval_reports_progress_per_article_on_stderr(
         verdicts={("Widgets are big.", "Widgets are blue."): (NOT_FOUND, "Size not covered.")},
     )
 
-    main(["eval", str(wiki), "-o", str(tmp_path / "out")], make_providers=lambda _: Providers(llm))
+    main(
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
+        make_providers=lambda _: Providers(llm),
+    )
 
     assert capsys.readouterr().err.splitlines()[2:] == [
         "[1/2] wiki/a.md",

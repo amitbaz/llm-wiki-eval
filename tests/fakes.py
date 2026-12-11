@@ -27,9 +27,12 @@ class FakeLLM:
     """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
     name: str = "fake-llm"
     calls: int = 0
+    prompts: list[str] = field(default_factory=list[str])
+    """Every prompt asked, in order."""
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         self.calls += 1
+        self.prompts.append(prompt)
         fields = schema.model_fields
         if "verdicts" in fields:
             return schema.model_validate({"verdicts": [self._verdict(prompt)]})

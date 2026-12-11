@@ -58,6 +58,23 @@ it does not read `.env` files unless you set `DEEPEVAL_TELEMETRY_OPT_OUT` or
 `DEEPEVAL_DISABLE_DOTENV` yourself. Only the Wiki's text and the prompts are sent to the model
 provider. `--raw-dir`, `--wiki-dir` and `--output` work as for `check`.
 
+### Cost guard
+
+Before any LLM call, `eval` prints an estimate (Articles, Claims, LLM calls and tokens, cost and
+duration) and asks to go on. Claims are guessed before extraction, at about 1.5 per sentence, list
+item or table row, so the estimate is rough and errs high. Cost is shown for the models with a
+price on record (Claude Haiku, Sonnet and Opus 5.5, Fable 5.2); duration assumes one call at a time.
+
+- `--dry-run` prints the estimate and makes no LLM call; no API key is needed.
+- `--yes` (`-y`) judges without asking. Without it, a run whose question cannot be answered (no
+  terminal) judges nothing and exits 1.
+- `--articles <glob>` judges only Articles whose path from `wiki_root` matches, such as
+  `'wiki/tools/*'` (`*` also crosses folders); `--max-articles <n>` judges at most `n` Articles
+  that link to a Raw Source, in path order.
+
+Keyword mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
+with any chunk is judged against the whole Raw Source, which the estimate does not foresee.
+
 ### Cache
 
 The keyword index lives in the platform's user cache directory (for example

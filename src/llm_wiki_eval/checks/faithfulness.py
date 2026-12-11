@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 from llm_wiki_eval.checks.claims import ClaimExtractor
+from llm_wiki_eval.checks.estimate import ALL_ARTICLES, ArticleSelection, articles_to_judge
 from llm_wiki_eval.checks.flow import ClaimFlow
 from llm_wiki_eval.core import (
     ArticleResult,
@@ -17,7 +18,7 @@ from llm_wiki_eval.core import (
 )
 from llm_wiki_eval.judge import Judge
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
-from llm_wiki_eval.wiki import Article, Wiki
+from llm_wiki_eval.wiki import Wiki
 
 
 @dataclass(frozen=True)
@@ -85,14 +86,15 @@ class FaithfulnessCheck:
     def run(self, wiki: Wiki) -> list[Finding]:
         return list(self.evaluate(wiki).findings)
 
-    def evaluate(self, wiki: Wiki, progress: Progress = SILENT) -> FaithfulnessResult:
+    def evaluate(
+        self,
+        wiki: Wiki,
+        progress: Progress = SILENT,
+        selection: ArticleSelection = ALL_ARTICLES,
+    ) -> FaithfulnessResult:
         """Each judged Article's Claims and score, and the Unsupported Claims among them."""
+        to_judge = articles_to_judge(wiki, selection)
         flow = ClaimFlow(self._judge, self._retriever(wiki))
-        to_judge = [
-            (article, linked)
-            for article in wiki.articles
-            if (linked := self._linked(article, wiki))
-        ]
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
         for number, (article, linked) in enumerate(to_judge, start=1):
@@ -116,10 +118,3 @@ class FaithfulnessCheck:
         return FaithfulnessResult(
             articles=tuple(articles), findings=tuple(findings), raw_sources=texts
         )
-
-    @staticmethod
-    def _linked(article: Article, wiki: Wiki) -> tuple[str, ...]:
-        """The Raw Sources the Article links to that exist, in link order, once each."""
-        by_file = {raw.resolved: raw.path for raw in wiki.raw_sources}
-        paths = [by_file[link.resolved] for link in article.raw_links if link.resolved in by_file]
-        return tuple(dict.fromkeys(paths))
