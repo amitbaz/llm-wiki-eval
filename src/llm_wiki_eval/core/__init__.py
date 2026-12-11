@@ -1,9 +1,28 @@
-"""Pydantic models shared by every layer."""
+"""Pydantic models shared by every layer, and the providers bundle they are computed with."""
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from llm_wiki_eval.core.providers import LLM, Providers
+
+__all__ = [
+    "LLM",
+    "ArticleResult",
+    "Claim",
+    "DefectKind",
+    "Finding",
+    "FindingType",
+    "FindingsDocument",
+    "JudgedClaim",
+    "Location",
+    "Providers",
+    "SourceVerdict",
+    "StructuralDefect",
+    "UnsupportedClaim",
+    "Verdict",
+]
 
 
 class FrozenModel(BaseModel):
@@ -12,6 +31,7 @@ class FrozenModel(BaseModel):
 
 class FindingType(StrEnum):
     STRUCTURAL_DEFECT = "structural_defect"
+    UNSUPPORTED_CLAIM = "unsupported_claim"
 
 
 class DefectKind(StrEnum):
@@ -25,23 +45,83 @@ class DefectKind(StrEnum):
     ARTICLE_NOT_IN_INDEX = "article_not_in_index"
 
 
+class Verdict(StrEnum):
+    SUPPORTED = "supported"
+    CONTRADICTED = "contradicted"
+    NOT_FOUND = "not_found"
+
+
 class Location(FrozenModel):
     path: str
     """The Article, Raw Source or index the Finding is in, relative to the Wiki root."""
     line: int | None = None
 
 
-class Finding(FrozenModel):
-    type: FindingType
+class SourceVerdict(FrozenModel):
+    """The Verdict on one Claim against one linked Raw Source."""
+
+    raw_source: str
+    """Relative to the Wiki root."""
+    verdict: Verdict
+    reason: str
+    evidence: str
+    """The Raw Source text the Claim was judged against."""
+
+
+class Claim(FrozenModel):
+    text: str
+    article_quote: str
+    """The Article text the Claim was extracted from, as the extractor quoted it."""
+    location: Location
+    """The line is None when the quote could not be found in the Article."""
+
+
+class JudgedClaim(FrozenModel):
+    claim: Claim
+    verdicts: tuple[SourceVerdict, ...]
+
+    @property
+    def supported(self) -> bool:
+        return any(source.verdict is Verdict.SUPPORTED for source in self.verdicts)
+
+
+class StructuralDefect(FrozenModel):
+    type: Literal[FindingType.STRUCTURAL_DEFECT] = FindingType.STRUCTURAL_DEFECT
     defect: DefectKind
     location: Location
     evidence: str | None = None
 
 
+class UnsupportedClaim(FrozenModel):
+    """A Claim no linked Raw Source supports."""
+
+    type: Literal[FindingType.UNSUPPORTED_CLAIM] = FindingType.UNSUPPORTED_CLAIM
+    location: Location
+    claim: str
+    article_quote: str
+    verdict: Literal[Verdict.CONTRADICTED, Verdict.NOT_FOUND]
+    """Contradicted when any linked Raw Source contradicts the Claim, else Not Found."""
+    sources: tuple[SourceVerdict, ...]
+
+
+Finding = Annotated[StructuralDefect | UnsupportedClaim, Field(discriminator="type")]
+
+
+class ArticleResult(FrozenModel):
+    path: str
+    faithfulness_score: float | None
+    """The share of the Article's Claims its linked Raw Sources support; None with no Claims."""
+    claims: tuple[JudgedClaim, ...]
+
+
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[4] = 4
     wiki: str
+    model: str | None = None
+    """The LLM that extracted and judged the Claims; None when no LLM ran."""
     articles_checked: int
     findings: tuple[Finding, ...]
+    articles: tuple[ArticleResult, ...] = ()
+    """Faithfulness results, one per judged Article."""

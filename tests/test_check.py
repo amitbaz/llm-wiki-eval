@@ -1,12 +1,11 @@
 """`check` through the application entry point."""
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import RAW, MakeWiki
+from conftest import RAW, MakeWiki, tree_hash
 
 from llm_wiki_eval.cli import CheckError, check
 from llm_wiki_eval.wiki import Layout
@@ -161,17 +160,8 @@ def test_findings_file_records_its_schema_version(make_wiki: MakeWiki, tmp_path:
     check(wiki, output_dir=out)
 
     document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
-    assert document["schema_version"] == 3
+    assert document["schema_version"] == 4
     assert document["articles_checked"] == 2
-
-
-def tree_hash(root: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*")):
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
-        if path.is_file():
-            digest.update(path.read_bytes() + b"\0")
-    return digest.hexdigest()
 
 
 def test_leaves_the_wiki_unchanged(make_wiki: MakeWiki, tmp_path: Path) -> None:

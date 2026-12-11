@@ -1,0 +1,58 @@
+"""A scripted stand-in for the LLM in the providers bundle.
+
+It answers the way a real provider would: an instance of the requested schema. Which request it is
+answering is read off the schema's fields and the prompt, as a model would.
+"""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel
+
+YES, NO, BORDERLINE = "yes", "no", "borderline"
+"""The judge's answers, in the vocabulary of the prompt it is sent."""
+
+
+@dataclass
+class FakeLLM:
+    claims: dict[str, list[tuple[str, str]]] = field(
+        default_factory=dict[str, list[tuple[str, str]]]
+    )
+    """Text found only in one Article -> its (claim, article_quote) pairs."""
+    verdicts: dict[tuple[str, str], tuple[str, str]] = field(
+        default_factory=dict[tuple[str, str], tuple[str, str]]
+    )
+    """(claim, text found only in one Raw Source) -> (answer, reason). Unscripted: yes."""
+    requotes: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
+    name: str = "fake-llm"
+    calls: int = 0
+
+    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        self.calls += 1
+        fields = schema.model_fields
+        if "verdicts" in fields:
+            return schema.model_validate({"verdicts": [self._verdict(prompt)]})
+        if "claims" in fields:
+            return schema.model_validate({"claims": self._claims(prompt)})
+        if "article_quote" in fields:
+            return schema.model_validate({"article_quote": self._requote(prompt)})
+        raise AssertionError(f"unexpected request for {schema.__name__}")
+
+    def _claims(self, prompt: str) -> list[dict[str, str]]:
+        for marker, pairs in self.claims.items():
+            if marker in prompt:
+                return [{"claim": claim, "article_quote": quote} for claim, quote in pairs]
+        return []
+
+    def _verdict(self, prompt: str) -> dict[str, Any]:
+        for (claim, marker), (answer, reason) in self.verdicts.items():
+            if claim in prompt and marker in prompt:
+                return {"verdict": answer, "reason": reason}
+        return {"verdict": YES}
+
+    def _requote(self, prompt: str) -> str:
+        for claim, quotes in self.requotes.items():
+            if claim in prompt and quotes:
+                return quotes.pop(0)
+        return ""

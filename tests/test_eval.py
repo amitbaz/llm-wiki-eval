@@ -1,0 +1,248 @@
+"""`eval` through the application entry point, with a scripted LLM."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from conftest import RAW, MakeWiki, tree_hash
+from fakes import BORDERLINE, NO, FakeLLM
+
+from llm_wiki_eval.cli import evaluate
+from llm_wiki_eval.core import Providers
+
+ARTICLE = """# Widgets
+
+> Sources: Example, 2026-01-01
+> Raw: [widgets](../../raw/widgets/here.md)
+
+Widgets are blue.
+Every widget is red inside.
+"""
+
+
+def output(output_dir: Path) -> dict[str, Any]:
+    return json.loads((output_dir / "findings.json").read_text(encoding="utf-8"))
+
+
+def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    llm = FakeLLM(
+        claims={
+            "# Widgets": [
+                ("Widgets are blue.", "Widgets are blue."),
+                ("Widgets are red inside.", "Every widget is red inside."),
+            ]
+        },
+        verdicts={("Widgets are red inside.", "Widgets are blue."): (NO, "They are blue.")},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert output(out)["findings"] == [
+        {
+            "type": "unsupported_claim",
+            "location": {"path": "wiki/widgets/colour.md", "line": 7},
+            "claim": "Widgets are red inside.",
+            "article_quote": "Every widget is red inside.",
+            "verdict": "contradicted",
+            "sources": [
+                {
+                    "raw_source": "raw/widgets/here.md",
+                    "verdict": "contradicted",
+                    "reason": "They are blue.",
+                    "evidence": "Widgets are blue.",
+                }
+            ],
+        }
+    ]
+    assert [(a["path"], a["faithfulness_score"]) for a in output(out)["articles"]] == [
+        ("wiki/widgets/colour.md", 0.5)
+    ]
+
+
+def test_a_claim_no_linked_raw_source_backs_up_is_unsupported_and_not_found(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are red inside.", "Every widget is red inside.")]},
+        verdicts={
+            ("Widgets are red inside.", "Widgets are blue."): (BORDERLINE, "Insides not covered.")
+        },
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    assert finding["verdict"] == "not_found"
+    assert finding["sources"][0]["verdict"] == "not_found"
+    assert finding["sources"][0]["reason"] == "Insides not covered."
+    assert output(out)["articles"][0]["faithfulness_score"] == 0.0
+
+
+TWO_SOURCES = """# Widgets
+
+> Raw: [one](../../raw/widgets/one.md); [two](../../raw/widgets/two.md)
+
+Widgets are blue.
+"""
+
+
+def test_a_claim_one_linked_raw_source_supports_is_not_reported(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/widgets/colour.md": TWO_SOURCES,
+            "raw/widgets/one.md": "# One\n\nWidgets come in boxes.\n",
+            "raw/widgets/two.md": "# Two\n\nWidgets are blue.\n",
+        }
+    )
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are blue.", "Widgets are blue.")]},
+        verdicts={("Widgets are blue.", "Widgets come in boxes."): (BORDERLINE, "No colour.")},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert output(out)["findings"] == []
+    [article] = output(out)["articles"]
+    assert article["faithfulness_score"] == 1.0
+    [claim] = article["claims"]
+    assert [(v["raw_source"], v["verdict"]) for v in claim["verdicts"]] == [
+        ("raw/widgets/one.md", "not_found"),
+        ("raw/widgets/two.md", "supported"),
+    ]
+
+
+def claims_in(output_dir: Path) -> list[dict[str, Any]]:
+    return [
+        claim["claim"] for article in output(output_dir)["articles"] for claim in article["claims"]
+    ]
+
+
+def test_a_misquoted_claim_is_located_by_asking_for_its_quote_again(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are red inside.", "widgets are red inside")]},
+        requotes={"Widgets are red inside.": ["Every widget is red inside."]},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert claims_in(out) == [
+        {
+            "text": "Widgets are red inside.",
+            "article_quote": "Every widget is red inside.",
+            "location": {"path": "wiki/widgets/colour.md", "line": 7},
+        }
+    ]
+
+
+def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are red inside.", "widgets are red inside")]},
+        requotes={
+            "Widgets are red inside.": ["widgets: red inside", "Every widget is red inside."]
+        },
+        verdicts={("Widgets are red inside.", "Widgets are blue."): (NO, "They are blue.")},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert claims_in(out) == [
+        {
+            "text": "Widgets are red inside.",
+            "article_quote": "widgets are red inside",
+            "location": {"path": "wiki/widgets/colour.md", "line": None},
+        }
+    ]
+    [finding] = output(out)["findings"]
+    assert finding["location"] == {"path": "wiki/widgets/colour.md", "line": None}
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert (
+        "**Unsupported Claim (Contradicted)** (line not found): Widgets are red inside." in report
+    )
+
+
+def test_does_not_judge_an_article_that_links_to_no_raw_source(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": "# Widgets\n\nWidgets are blue.\n"})
+    llm = FakeLLM(claims={"# Widgets": [("Widgets are blue.", "Widgets are blue.")]})
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert llm.calls == 0
+    assert output(out)["articles"] == []
+    assert output(out)["articles_checked"] == 0
+
+
+def test_records_the_model_that_judged(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=FakeLLM(name="claude-test-1")), output_dir=out)
+
+    assert output(out)["model"] == "claude-test-1"
+    assert "Model: `claude-test-1`" in (out / "report.md").read_text(encoding="utf-8")
+
+
+def test_report_shows_each_unsupported_claim_with_its_evidence(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    llm = FakeLLM(
+        claims={
+            "# Widgets": [
+                ("Widgets are blue.", "Widgets are blue."),
+                ("Widgets are red inside.", "Every widget is red inside."),
+            ]
+        },
+        verdicts={("Widgets are red inside.", "Widgets are blue."): (NO, "They are blue.")},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| Unsupported Claim (Contradicted) | 1 |" in report
+    assert "| wiki/widgets/colour.md | 50% | 2 |" in report
+    assert (
+        "### wiki/widgets/colour.md\n\n"
+        "- **Unsupported Claim (Contradicted)** (line 7): Widgets are red inside.\n"
+        '  - Article text: "Every widget is red inside."\n'
+        "  - `raw/widgets/here.md`: **Contradicted**. They are blue.\n"
+        "    Raw evidence:\n\n"
+        "    > Widgets are blue.\n"
+    ) in report
+
+
+def test_leaves_the_wiki_unchanged(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/index.md": "# Index\n",
+            "wiki/widgets/colour.md": ARTICLE,
+            "raw/widgets/here.md": RAW,
+        }
+    )
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are red inside.", "red inside")]},
+        verdicts={("Widgets are red inside.", "Widgets are blue."): (NO, "They are blue.")},
+    )
+    before = tree_hash(wiki)
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=tmp_path / "out")
+
+    assert tree_hash(wiki) == before

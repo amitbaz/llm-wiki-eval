@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from llm_wiki_eval.cli import check
+from llm_wiki_eval.core import StructuralDefect
 
 TESTS = Path(__file__).parent
 WIKI = TESTS / "fixtures/skill-wiki"
@@ -76,4 +77,6 @@ def test_finds_what_upstream_finds(tmp_path: Path) -> None:
 def test_finds_no_index_drift_on_the_shared_wiki(tmp_path: Path) -> None:
     document = check(WIKI, output_dir=tmp_path)
 
-    assert not [f for f in document.findings if "index" in f.defect]
+    assert not [
+        f for f in document.findings if isinstance(f, StructuralDefect) and "index" in f.defect
+    ]

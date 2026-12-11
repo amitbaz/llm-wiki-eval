@@ -29,6 +29,28 @@ Reports Structural Defects in `./llm-wiki-eval-report/report.md` and `findings.j
  Use `--output` to write elsewhere. The wiki
 is never written to, so run it from outside the wiki folder or pass `--output`.
 
+## Evaluate faithfulness
+
+```sh
+export ANTHROPIC_API_KEY=...
+uv run llm-wiki-eval eval path/to/wiki-project
+```
+
+Calls an LLM, so it costs money. For each Article with at least one Raw Link, the LLM breaks the
+Article into Claims, each tied to the Article text and line it came from (a Claim whose quote
+cannot be found is kept without a line). Each Claim is judged against the full text of each linked
+Raw Source as Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source
+supports is reported as an Unsupported Claim, with the Verdict, reason and Raw Source text of each
+linked Raw Source. Each Article gets a Faithfulness Score: the share of its Claims that are
+supported.
+
+The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic
+model. Claims are judged with DeepEval's `FaithfulnessMetric`
+([ADR 0002](docs/adr/0002-deepeval-judge-via-private-hooks.md)); DeepEval's telemetry is off and
+it does not read `.env` files unless you set `DEEPEVAL_TELEMETRY_OPT_OUT` or
+`DEEPEVAL_DISABLE_DOTENV` yourself. Only the Wiki's text and the prompts are sent to the model
+provider. `--raw-dir`, `--wiki-dir` and `--output` work as for `check`.
+
 ## Credits
 
 The deterministic checks are a native port of `scripts/check_evidence.py` from
