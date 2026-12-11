@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/horizontal-dark.svg">
+  <img src="docs/brand/horizontal.svg" alt="llm-wiki-eval logo" width="480">
+</picture>
+
 # llm-wiki-eval
 
 Read-only evaluator that measures whether an LLM-compiled wiki, built on
