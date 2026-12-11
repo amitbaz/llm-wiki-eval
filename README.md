@@ -24,8 +24,8 @@ Reports Structural Defects in `./llm-wiki-eval-report/report.md` and `findings.j
   `42K`, `99.9%` or `2026`) not found verbatim in the body of the Article's linked Raw Sources
 - a Raw Source no Article links to, unless `log.md` records its ingest as "no material"
 - index drift: an Article missing from `index.md`, an entry with no Article file, or an
-  `Updated` date that differs from the Article's. A Wiki with no index, or an index listing no
-  Articles, gets none of these; dates are compared only where both sides record one.
+  `Updated` date that differs from the Article's. A Wiki with no index, or an index that links
+  to no Markdown file in the wiki folder, gets none of these; dates are compared only where both sides record one.
  Use `--output` to write elsewhere. The wiki
 is never written to, so run it from outside the wiki folder or pass `--output`.
 

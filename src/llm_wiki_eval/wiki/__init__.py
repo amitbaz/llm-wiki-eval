@@ -1,5 +1,6 @@
 """Read-only parser for a Wiki. Any link from an Article into the raw folder is a Raw Link."""
 
+from llm_wiki_eval.wiki.files import UnreadableWikiFileError
 from llm_wiki_eval.wiki.index import Index, IndexEntry
 from llm_wiki_eval.wiki.parser import (
     DEFAULT_LAYOUT,
@@ -7,7 +8,6 @@ from llm_wiki_eval.wiki.parser import (
     Layout,
     RawLink,
     RawSource,
-    UnreadableWikiFileError,
     Wiki,
     load_wiki,
 )

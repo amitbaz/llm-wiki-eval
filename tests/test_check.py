@@ -557,3 +557,47 @@ def test_an_index_that_lists_no_articles_is_not_checked(
     check(wiki, output_dir=out)
 
     assert findings_in(out) == []
+
+
+def test_an_index_whose_entries_all_point_to_missing_articles_is_still_checked(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/index.md": "# Index\n\n- [Deleted](widgets/deleted.md)\n",
+            "wiki/widgets/colour.md": dated("2026-01-05"),
+            "raw/widgets/here.md": RAW,
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert [(f["defect"], f["evidence"]) for f in findings_in(out)] == [
+        ("index_entry_without_article", "widgets/deleted.md"),
+        ("article_not_in_index", "wiki/widgets/colour.md"),
+    ]
+
+
+def test_reports_a_broken_raw_source_once_per_article(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/widgets/colour.md": article("> Raw: [gone](../../raw/widgets/gone.md)")
+            + "\nBlue, per [gone](../../raw/widgets/gone.md).\n",
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert [(f["defect"], f["location"]["line"]) for f in findings_in(out)] == [
+        ("broken_raw_link", 4)
+    ]
+
+
+def test_names_the_index_that_is_not_utf8(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({})
+    (wiki / "wiki/index.md").write_bytes(b"# Caf\xe9\n")
+
+    with pytest.raises(CheckError, match=r"index\.md is not UTF-8"):
+        check(wiki, output_dir=tmp_path / "out")

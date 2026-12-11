@@ -10,15 +10,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from llm_wiki_eval.wiki.document import (
+    Line,
     frontmatter_lines,
     header_lines,
     parse_document,
     prose_lines,
 )
+from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
 from llm_wiki_eval.wiki.index import Index, load_index
 from llm_wiki_eval.wiki.links import WIKILINK_RE, markdown_file_of, path_links, without_code
 
-_SKIP_FILES = {"index.md", "log.md"}
 _RAW_FIELD_RE = re.compile(r"^>\s*Raw:")
 _RAW_FIELD_LINK_RE = re.compile(r"\(([^)]+\.md)[^)]*\)")
 _ARCHIVED_RE = re.compile(r"^>\s*Archived:")
@@ -77,10 +78,6 @@ class Wiki:
     articles: tuple[Article, ...]
     raw_sources: tuple[RawSource, ...]
     index: Index | None
-
-
-class UnreadableWikiFileError(Exception):
-    pass
 
 
 class _RawLinkFinder:
@@ -156,9 +153,7 @@ class _RawLinkFinder:
         return links
 
 
-def _raw_field_links(
-    article: Path, header: list[tuple[int, str]], finder: _RawLinkFinder
-) -> list[RawLink]:
+def _raw_field_links(article: Path, header: list[Line], finder: _RawLinkFinder) -> list[RawLink]:
     """Links in a `Raw:` field declare a source, so they count wherever they point."""
     links: list[RawLink] = []
     for number, line in header:
@@ -181,7 +176,7 @@ def _no_material_paths(log: Path) -> set[str]:
     """Raw Sources the skill's log records as adding no material, by path from the Wiki root."""
     if not log.is_file():
         return set()
-    text = log.read_text("utf-8", errors="replace")
+    text = read_markdown(log)
     return {
         match[1].strip("`,;.")
         for _, line in prose_lines(text)
@@ -190,10 +185,7 @@ def _no_material_paths(log: Path) -> set[str]:
 
 
 def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource:
-    try:
-        text = path.read_text("utf-8")
-    except UnicodeDecodeError as error:
-        raise UnreadableWikiFileError(f"{path} is not UTF-8") from error
+    text = read_markdown(path)
     relative = path.relative_to(root.absolute()).as_posix()
     return RawSource(
         path=relative,
@@ -204,10 +196,7 @@ def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource
 
 
 def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
-    try:
-        text = path.read_text("utf-8")
-    except UnicodeDecodeError as error:
-        raise UnreadableWikiFileError(f"{path} is not UTF-8") from error
+    text = read_markdown(path)
     header = [(number, line.strip()) for number, line in header_lines(text)]
     field_links = _raw_field_links(path, header, finder)
     other_links = finder.raw_links(
@@ -222,7 +211,7 @@ def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
     )
 
 
-def _updated(header: list[tuple[int, str]]) -> str | None:
+def _updated(header: list[Line]) -> str | None:
     dates = {match[1]: match[2] for _, line in header if (match := _DATE_FIELD_RE.match(line))}
     return dates.get("Updated", dates.get("Archived"))
 
@@ -233,7 +222,7 @@ def load_wiki(root: Path, layout: Layout = DEFAULT_LAYOUT) -> Wiki:
     articles = tuple(
         _load_article(path, root, finder)
         for path in sorted(wiki_dir.rglob("*.md"))
-        if path.is_file() and path.relative_to(wiki_dir).as_posix() not in _SKIP_FILES
+        if path.is_file() and path.relative_to(wiki_dir).as_posix() not in NOT_ARTICLES
     )
     no_material = _no_material_paths(wiki_dir / "log.md")
     return Wiki(

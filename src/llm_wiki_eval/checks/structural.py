@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from llm_wiki_eval.checks.literals import appears_in, candidates_in, normalize
 from llm_wiki_eval.core import DefectKind, Finding, FindingType, Location
 from llm_wiki_eval.wiki import Article, Index, RawSource, Wiki
@@ -23,7 +25,11 @@ def _raw_link_defects(article: Article) -> list[Finding]:
         # Archived Articles are compiled from other Articles, so they link to no Raw Source.
         return [] if article.archived else [_defect(article, DefectKind.NO_RAW_LINK)]
     defects: list[Finding] = []
+    seen: set[Path] = set()
     for link in article.raw_links:
+        if link.resolved in seen:
+            continue
+        seen.add(link.resolved)
         if not link.in_raw:
             kind = DefectKind.RAW_LINK_OUTSIDE_RAW
         elif not link.resolved.is_file():
@@ -57,9 +63,9 @@ def _unreferenced_raw_sources(wiki: Wiki) -> list[Finding]:
 
 
 def _index_drift(wiki: Wiki) -> list[Finding]:
-    """Only an index that lists Articles is checked, and dates only where both sides record one."""
+    """Only an index that lists something is checked, and dates only where both sides record one."""
     index = wiki.index
-    if index is None or not any(entry.article for entry in index.entries):
+    if index is None or not index.entries:
         return []
     updated = {article.path: article.updated for article in wiki.articles}
     findings: list[Finding] = []
