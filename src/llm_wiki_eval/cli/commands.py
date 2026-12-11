@@ -83,10 +83,10 @@ def evaluate(
             "point the cache elsewhere"
         )
 
-    def retriever(wiki: Wiki) -> Retriever:
+    def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
-            return FullTextRetriever(wiki.raw_sources)
-        return KeywordRetriever(wiki.raw_sources, wiki.root, cache)
+            return FullTextRetriever(judged.raw_sources)
+        return KeywordRetriever(judged.raw_sources, judged.root, cache)
 
     result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress)
     document = FindingsDocument(

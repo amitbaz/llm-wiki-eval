@@ -98,8 +98,6 @@ def _bullet(finding: Finding) -> str:
                 verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
                 if source.passage is None:
                     parts.append(f"{verdict}{source.reason} (Judged against the whole Raw Source.)")
-                elif not source.passage:
-                    parts.append(f"{verdict}{source.reason}")
                 else:
                     parts.append(f"{verdict}{source.reason}")
                     parts.append(f"    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n")

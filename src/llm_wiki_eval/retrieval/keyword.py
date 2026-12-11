@@ -14,8 +14,59 @@ from llm_wiki_eval.wiki import RawSource
 
 TOP_K = 3
 """Chunks of each linked Raw Source a Claim is judged against, best first."""
-_GAP = "\n\n[…]\n\n"
-"""Marks text of the Raw Source left out between two parts of a passage."""
+_GAP = "[…]"
+"""Marks text of the Raw Source left out of a passage."""
+_STOPWORDS = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "been",
+        "but",
+        "by",
+        "can",
+        "do",
+        "does",
+        "for",
+        "from",
+        "has",
+        "have",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "not",
+        "of",
+        "on",
+        "or",
+        "so",
+        "than",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "were",
+        "when",
+        "which",
+        "while",
+        "who",
+        "will",
+        "with",
+    ]
+)
+"""Words so common that matching them says nothing about relevance."""
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sources (
@@ -33,23 +84,24 @@ def _digest(text: str) -> str:
 
 
 def _query(claim: str) -> str:
-    """Any word of the Claim, each quoted so FTS5 reads none of them as an operator."""
-    words = dict.fromkeys(word.lower() for word in re.findall(r"\w+", claim))
+    """Any word of the Claim but stopwords, each quoted so FTS5 reads none as an operator."""
+    words = dict.fromkeys(
+        word for word in re.findall(r"\w+", claim.lower()) if word not in _STOPWORDS
+    )
     return " OR ".join(f'"{word}"' for word in words)
 
 
 class KeywordRetriever:
-    """Judges a Claim against the lead and best BM25 chunks of each linked Raw Source.
+    """Finds the lead and best BM25 chunks of each linked Raw Source for a Claim.
 
-    One index per Wiki, so ranking depends only on that Wiki's Raw Sources. A Raw Source is
-    re-chunked only when its text or the chunker changes.
+    A Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the Claim, is
+    given whole: a retrieval miss must not pass for an Unsupported Claim. One index per Wiki, so
+    ranking depends only on that Wiki's Raw Sources. A Raw Source is re-chunked only when its
+    text or the chunker changes.
     """
 
-    def __init__(
-        self, raw_sources: Iterable[RawSource], wiki_root: Path, cache_dir: Path, top_k: int = TOP_K
-    ) -> None:
+    def __init__(self, raw_sources: Iterable[RawSource], wiki_root: Path, cache_dir: Path) -> None:
         self._texts = {raw.path: raw.text for raw in raw_sources}
-        self._top_k = top_k
         self._chunked: dict[str, Chunked] = {}
         key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
         self._database = prepare_cache(cache_dir) / f"{key}.sqlite3"
@@ -94,23 +146,22 @@ class KeywordRetriever:
         chunked = self._chunks(path)
         query = _query(claim)
         best: list[tuple[int, str]] = []
-        if query:
+        if query and len(chunked.chunks) > TOP_K:
             with self._connect() as db:
                 best = db.execute(
                     "SELECT ordinal, text FROM chunks WHERE chunks MATCH ? AND path = ? "
                     "ORDER BY bm25(chunks) LIMIT ?",
-                    (query, path, self._top_k),
+                    (query, path, TOP_K),
                 ).fetchall()
-        if len(best) == len(chunked.chunks):
-            return Passage(raw_source=path, text=self._texts[path], whole=True)
         if not best:
-            return Passage(raw_source=path, text="", whole=False)
-        text = chunked.lead
+            return Passage(raw_source=path, text=self._texts[path], whole=True)
+        parts = [chunked.lead] if chunked.lead else []
         previous = -1
-        for ordinal, chunk_text in sorted(best):
-            separator = "\n\n" if ordinal == previous + 1 else _GAP
-            text = f"{text}{separator}{chunk_text}" if text else chunk_text
+        for ordinal, text in sorted(best):
+            if ordinal != previous + 1:
+                parts.append(_GAP)
+            parts.append(text)
             previous = ordinal
         if previous != len(chunked.chunks) - 1:
-            text += _GAP.rstrip()
-        return Passage(raw_source=path, text=text, whole=False)
+            parts.append(_GAP)
+        return Passage(raw_source=path, text="\n\n".join(parts), whole=False)

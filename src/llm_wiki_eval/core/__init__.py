@@ -75,7 +75,7 @@ class SourceVerdict(FrozenModel):
     reason: str
     passage: str | None = None
     """The Raw Source text the Claim was judged against; None when it was the whole Raw Source,
-    whose text is in `FindingsDocument.raw_sources`, and empty when no part of it matched."""
+    whose text is in `FindingsDocument.raw_sources`."""
 
 
 class Claim(FrozenModel):

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from conftest import MakeWiki, tree_hash
-from fakes import FakeLLM
+from fakes import NOT_FOUND, FakeLLM
 
 from llm_wiki_eval.cli import evaluate, main
 from llm_wiki_eval.core import Providers
@@ -130,21 +130,24 @@ def test_a_raw_source_that_changed_since_the_last_run_is_searched_as_it_is_now(
     assert "The factory paints every widget green before shipping." in verdict["passage"]
 
 
-def test_a_raw_source_sharing_no_word_with_the_claim_does_not_support_it(
+def test_a_claim_matching_no_passage_is_judged_against_the_whole_raw_source(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": LONG_RAW})
-    llm = FakeLLM(claims={"# Widgets": [("Sprockets rust quickly.", "Widgets are painted")]})
+    llm = FakeLLM(
+        claims={"# Widgets": [("The sprockets of V2 rust.", "Widgets are painted")]},
+        verdicts={("The sprockets of V2 rust.", "Branch: V2"): (NOT_FOUND, "No sprockets.")},
+    )
     out = tmp_path / "out"
 
     evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
 
     [verdict] = verdicts(out)
-    assert verdict["verdict"] == "not_found"
-    assert verdict["passage"] == ""
-    assert llm.calls == 1, "only the Claims were asked for; nothing was judged"
-    report = (out / "report.md").read_text(encoding="utf-8")
-    assert "`raw/widgets.md`: **Not Found**. No passage of the Raw Source shares a word" in report
+    assert (verdict["verdict"], verdict["reason"], verdict["passage"]) == (
+        "not_found",
+        "No sprockets.",
+        None,
+    )
 
 
 TRANSCRIPT = " ".join(

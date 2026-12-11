@@ -8,11 +8,10 @@ from llm_wiki_eval.retrieval.cache import (
     default_cache_dir,
 )
 from llm_wiki_eval.retrieval.full_text import FullTextRetriever
-from llm_wiki_eval.retrieval.keyword import TOP_K, KeywordRetriever
+from llm_wiki_eval.retrieval.keyword import KeywordRetriever
 
 __all__ = [
     "CACHE_DIR_VARIABLE",
-    "TOP_K",
     "FullTextRetriever",
     "KeywordRetriever",
     "NotACacheError",

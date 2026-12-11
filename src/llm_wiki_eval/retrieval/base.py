@@ -9,7 +9,6 @@ class Passage(FrozenModel):
     raw_source: str
     """Relative to the Wiki root."""
     text: str
-    """Empty when no part of the Raw Source matched the Claim."""
     whole: bool
     """The passage is the whole Raw Source."""
 

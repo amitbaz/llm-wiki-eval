@@ -8,13 +8,9 @@ from typing import NotRequired, TypedDict
 
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 
-from llm_wiki_eval.core import Claim, JudgedClaim, SourceVerdict, Verdict
-from llm_wiki_eval.judge import Judge, Judgment
+from llm_wiki_eval.core import Claim, JudgedClaim, SourceVerdict
+from llm_wiki_eval.judge import Judge
 from llm_wiki_eval.retrieval import Passage, Retriever
-
-_NO_MATCH = Judgment(
-    verdict=Verdict.NOT_FOUND, reason="No passage of the Raw Source shares a word with the Claim."
-)
 
 
 class ClaimState(TypedDict):
@@ -49,11 +45,7 @@ class ClaimFlow:
     def _judge_node(self, state: ClaimState) -> dict[str, object]:
         verdicts: list[SourceVerdict] = []
         for passage in state.get("passages", ()):
-            judgment = (
-                self._judge.judge(state["claim"].text, passage.text)
-                if passage.text.strip()
-                else _NO_MATCH
-            )
+            judgment = self._judge.judge(state["claim"].text, passage.text)
             verdicts.append(
                 SourceVerdict(
                     raw_source=passage.raw_source,

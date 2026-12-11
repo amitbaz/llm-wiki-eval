@@ -45,9 +45,9 @@ Each Article gets a Faithfulness Score: the share of its Claims that are support
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
 the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each) by
-BM25 keyword search in SQLite FTS5 ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)). A Raw
-Source short enough to be matched whole is judged whole, and one sharing no word with the Claim is
-Not Found without asking the LLM. Pass `--full-context` to judge every Claim against the full
+BM25 keyword search in SQLite FTS5 ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)), common
+words left out. A Raw Source of 3 chunks or fewer, or with no chunk sharing a word with the Claim,
+is judged whole, so a retrieval miss is not reported as an Unsupported Claim. Pass `--full-context` to judge every Claim against the full
 text of each linked Raw Source instead. `findings.json` records the mode under `retrieval`, and
 holds the text of each Raw Source judged whole once, under `raw_sources`.
 
