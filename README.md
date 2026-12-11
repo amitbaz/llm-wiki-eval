@@ -94,3 +94,7 @@ uv run pytest
 
 CI runs without the `baselines` extra, which skips `tests/test_ragas_contract.py`. After changing the
 Ragas version or `bench/ragas.py`, run the tests with it: `uv run --extra baselines pytest`.
+
+## License
+
+[MIT](LICENSE)
