@@ -72,6 +72,11 @@ price on record (Claude Haiku, Sonnet and Opus 5.5, Fable 5.2); duration assumes
   `'wiki/tools/*'` (`*` also crosses folders); `--max-articles <n>` judges at most `n` Articles
   that link to a Raw Source, in path order.
 
+After the run, `eval` prints the actual values beside the estimate: Articles, Claims, LLM calls,
+input and output tokens as the provider counted them, cost and duration. `findings.json` records
+them under `usage` (`cost_usd` is null for a model with no price on record), and `report.md`
+shows them in its header.
+
 Keyword mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
 with any chunk is judged against the whole Raw Source, which the estimate does not foresee.
 

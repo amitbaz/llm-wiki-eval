@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
 from llm_wiki_eval.checks.claims import EXTRACT_PROMPT_CHARS
+from llm_wiki_eval.core import LLMCall
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
 from llm_wiki_eval.wiki.document import blocks, parse_document
@@ -35,14 +36,6 @@ class ArticleSelection:
 
 
 ALL_ARTICLES = ArticleSelection()
-
-
-@dataclass(frozen=True)
-class LLMCall:
-    """One expected call to the LLM, in tokens."""
-
-    input_tokens: int
-    output_tokens: int
 
 
 @dataclass(frozen=True)

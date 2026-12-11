@@ -1,16 +1,21 @@
 """`eval` shows an estimate and asks before it spends on LLM calls."""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
+import anthropic
 import pytest
 from conftest import RAW, MakeWiki
 from fakes import FakeLLM
+from pydantic import BaseModel
 
 from llm_wiki_eval.checks import ArticleSelection, Estimate
-from llm_wiki_eval.cli import evaluate, main
-from llm_wiki_eval.cli.providers import AnthropicLLM
-from llm_wiki_eval.core import Providers
+from llm_wiki_eval.cli import check, evaluate, main
+from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM
+from llm_wiki_eval.core import LLMCall, Providers
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS, Judge
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue. Widgets are round.\n"
@@ -215,3 +220,83 @@ def test_warns_when_the_articles_glob_matches_nothing(
 
     assert status == 0
     assert "matches no Article" in capsys.readouterr().err
+
+
+def test_findings_json_records_what_the_run_took(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    llm = FakeLLM(
+        name="claude-haiku-5-5",
+        claims={"# Alpha": [("Widgets are blue.", "Widgets are blue.")]},
+    )
+    out = tmp_path / "out"
+
+    evaluate(two_articles(make_wiki), providers=Providers(llm), output_dir=out)
+
+    usage = json.loads((out / "findings.json").read_text(encoding="utf-8"))["usage"]
+    made = llm.calls_made
+    assert usage["claims"] == 1
+    assert usage["llm_calls"] == llm.calls == len(made) == 3
+    assert usage["input_tokens"] == sum(call.input_tokens for call in made)
+    assert usage["output_tokens"] == sum(call.output_tokens for call in made)
+    assert usage["cost_usd"] == pytest.approx(sum(PRICES["claude-haiku-5-5"].cost(c) for c in made))
+    assert usage["duration_seconds"] >= 0
+    assert "LLM calls: 3" in (out / "report.md").read_text(encoding="utf-8")
+
+
+def test_cost_is_unknown_for_a_model_with_no_price(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+
+    evaluate(two_articles(make_wiki), providers=Providers(FakeLLM(name="other")), output_dir=out)
+
+    assert (
+        json.loads((out / "findings.json").read_text(encoding="utf-8"))["usage"]["cost_usd"] is None
+    )
+
+
+def test_check_records_no_usage(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+
+    check(two_articles(make_wiki), output_dir=out)
+
+    assert json.loads((out / "findings.json").read_text(encoding="utf-8"))["usage"] is None
+
+
+def test_prints_the_actual_values_beside_the_estimate(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM(
+        name="claude-haiku-5-5", claims={"# Alpha": [("Widgets are blue.", "Widgets are blue.")]}
+    )
+
+    main(
+        ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out"), "--yes"],
+        make_providers=lambda _: Providers(llm),
+    )
+
+    actual = capsys.readouterr().out.split("Actual")[1]
+    assert "Articles:  2 (estimated 2)" in actual
+    assert "Claims:    1 (estimated about 6)" in actual
+    assert "LLM calls: 3 (estimated about 8)" in actual
+    assert "Cost:      $0.0001 (estimated under $0.01)" in actual
+    assert "Duration:  " in actual
+
+
+def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
+    class Model(BaseModel):
+        answer: str
+
+    message = SimpleNamespace(
+        parsed_output=Model(answer="yes"),
+        stop_reason="end_turn",
+        usage=SimpleNamespace(input_tokens=120, output_tokens=7),
+    )
+
+    def parse(**_: object) -> SimpleNamespace:
+        return message
+
+    client = SimpleNamespace(messages=SimpleNamespace(parse=parse))
+    llm = AnthropicLLM("claude-haiku-5-5", client=cast(anthropic.Anthropic, client))
+
+    llm.generate("question", Model)
+    llm.generate("question", Model)
+
+    assert llm.calls_made == (LLMCall(120, 7), LLMCall(120, 7))

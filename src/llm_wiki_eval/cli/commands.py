@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,7 +13,8 @@ from llm_wiki_eval.checks import (
     StructuralCheck,
     estimate,
 )
-from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode
+from llm_wiki_eval.cli.providers import cost_usd
+from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUsage
 from llm_wiki_eval.report import write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
@@ -120,12 +122,26 @@ def evaluate(
             return FullTextRetriever(judged.raw_sources)
         return KeywordRetriever(judged.raw_sources, judged.root, cache, progress)
 
+    llm = providers.llm
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
     result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress, selection)
+    duration = time.monotonic() - started
+    calls = llm.calls_made[calls_before:]
+    usage = RunUsage(
+        claims=sum(len(article.claims) for article in result.articles),
+        llm_calls=len(calls),
+        input_tokens=sum(call.input_tokens for call in calls),
+        output_tokens=sum(call.output_tokens for call in calls),
+        cost_usd=cost_usd(calls, llm.name),
+        duration_seconds=round(duration, 3),
+    )
     document = FindingsDocument(
         wiki=str(wiki_root),
         model=providers.llm.name,
         retrieval=retrieval,
         articles_checked=len(result.articles),
+        usage=usage,
         findings=result.findings,
         articles=result.articles,
         raw_sources=result.raw_sources,

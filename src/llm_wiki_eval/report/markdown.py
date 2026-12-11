@@ -120,6 +120,13 @@ def render_markdown(document: FindingsDocument) -> str:
     if document.retrieval:
         header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
+    if usage := document.usage:
+        cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.4f}"
+        header.append(
+            f"Run: {usage.claims} Claims, LLM calls: {usage.llm_calls} "
+            f"({usage.input_tokens:,} input, {usage.output_tokens:,} output tokens), "
+            f"cost {cost}, {usage.duration_seconds:.0f} s"
+        )
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
     if not count:
         blocks.append("No findings.")

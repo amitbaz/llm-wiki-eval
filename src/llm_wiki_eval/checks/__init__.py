@@ -5,7 +5,6 @@ from llm_wiki_eval.checks.estimate import (
     ALL_ARTICLES,
     ArticleSelection,
     Estimate,
-    LLMCall,
     estimate,
 )
 from llm_wiki_eval.checks.faithfulness import (
@@ -24,7 +23,6 @@ __all__ = [
     "Estimate",
     "FaithfulnessCheck",
     "FaithfulnessResult",
-    "LLMCall",
     "Progress",
     "StructuralCheck",
     "estimate",

@@ -9,12 +9,12 @@ from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import DEFAULT_OUTPUT_DIR, CheckError, check, evaluate
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
-    PRICES,
     ProviderError,
     anthropic_providers,
+    cost_usd,
     duration_seconds,
 )
-from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode
+from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode, RunUsage
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.retrieval import (
     CACHE_DIR_VARIABLE,
@@ -47,11 +47,33 @@ def _tokens(count: int) -> str:
 
 
 def _cost(estimate: Estimate, model: str) -> str:
-    price = PRICES.get(model)
-    if price is None:
+    cost = cost_usd(estimate.calls, model)
+    if cost is None:
         return f"unknown: no price on record for {model}"
-    cost = sum(price.cost(call) for call in estimate.calls)
     return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
+
+
+def _elapsed(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes} min {rest} s" if minutes else f"{rest} s"
+
+
+def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
+    """The measured values, each beside its estimate."""
+    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:,.4f}"
+    return "\n".join(
+        [
+            "Actual:",
+            f"  Articles:  {articles} (estimated {estimate.articles})",
+            f"  Claims:    {usage.claims} (estimated about {estimate.claims})",
+            f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
+            f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
+            f"(estimated {_tokens(estimate.input_tokens)}, {_tokens(estimate.output_tokens)})",
+            f"  Cost:      {cost} (estimated {_cost(estimate, model)})",
+            f"  Duration:  {_elapsed(usage.duration_seconds)} "
+            f"(estimated {_duration(duration_seconds(estimate.calls))})",
+        ]
+    )
 
 
 def _duration(seconds: float) -> str:
@@ -215,7 +237,10 @@ def main(
     if args.command == "cache":
         return _clear_cache()
 
+    estimates: list[Estimate] = []
+
     def confirm(estimate: Estimate) -> bool:
+        estimates.append(estimate)
         print(_describe(estimate, args.model), flush=True)
         if args.articles is not None and not estimate.articles:
             print(
@@ -256,6 +281,8 @@ def main(
             "Not confirmed; nothing was judged. Pass --yes to skip the question.", file=sys.stderr
         )
         return 1
+    if document.usage is not None and estimates:
+        print(_describe_actual(document.usage, document.articles_checked, estimates[0], args.model))
     count = len(document.findings)
     noun = "finding" if count == 1 else "findings"
     print(f"{count} {noun}. Report: {args.output / 'report.md'}")

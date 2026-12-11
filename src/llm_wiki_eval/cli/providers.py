@@ -5,8 +5,7 @@ from dataclasses import dataclass
 import anthropic
 from pydantic import BaseModel
 
-from llm_wiki_eval.checks import LLMCall
-from llm_wiki_eval.core import Providers
+from llm_wiki_eval.core import LLMCall, Providers
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 _MAX_TOKENS = 16_000
@@ -46,6 +45,12 @@ OUTPUT_TOKENS_PER_SECOND = 100
 """Rough output speed, for duration estimates."""
 
 
+def cost_usd(calls: tuple[LLMCall, ...], model: str) -> float | None:
+    """None when no price is on record for the model."""
+    price = PRICES.get(model)
+    return None if price is None else sum(price.cost(call) for call in calls)
+
+
 def duration_seconds(calls: tuple[LLMCall, ...]) -> float:
     """Calls are made one after another."""
     return sum(SECONDS_PER_CALL + call.output_tokens / OUTPUT_TOKENS_PER_SECOND for call in calls)
@@ -58,10 +63,17 @@ class ProviderError(Exception):
 class AnthropicLLM:
     """A Claude model through the Anthropic API, with structured outputs."""
 
-    def __init__(self, model: str = DEFAULT_MODEL) -> None:
+    def __init__(
+        self, model: str = DEFAULT_MODEL, client: anthropic.Anthropic | None = None
+    ) -> None:
         self._model = model
-        self._client: anthropic.Anthropic | None = None
-        """Made at the first call, so a dry run needs no API key."""
+        self._client = client
+        """Made at the first call unless given, so a dry run needs no API key."""
+        self._calls: list[LLMCall] = []
+
+    @property
+    def calls_made(self) -> tuple[LLMCall, ...]:
+        return tuple(self._calls)
 
     @property
     def name(self) -> str:
@@ -76,6 +88,7 @@ class AnthropicLLM:
             messages=[{"role": "user", "content": prompt}],
             output_format=schema,
         )
+        self._calls.append(LLMCall(message.usage.input_tokens, message.usage.output_tokens))
         if message.parsed_output is None:
             raise ProviderError(
                 f"{self._model} gave no {schema.__name__} (stop reason: {message.stop_reason})"
