@@ -61,6 +61,10 @@ def _cost(estimate: Estimate, model: str) -> str:
     return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
 
 
+def _dollars(cost: float | None) -> str:
+    return "unknown" if cost is None else f"${cost:,.4f}"
+
+
 def _elapsed(seconds: float) -> str:
     minutes, rest = divmod(round(seconds), 60)
     return f"{minutes} min {rest} s" if minutes else f"{rest} s"
@@ -68,7 +72,6 @@ def _elapsed(seconds: float) -> str:
 
 def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
     """The measured values, each beside its estimate."""
-    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:,.4f}"
     return "\n".join(
         [
             "Actual:",
@@ -77,7 +80,7 @@ def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: 
             f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
             f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
             f"(estimated {_tokens(estimate.input_tokens)}, {_tokens(estimate.output_tokens)})",
-            f"  Cost:      {cost} (estimated {_cost(estimate, model)})",
+            f"  Cost:      {_dollars(usage.cost_usd)} (estimated {_cost(estimate, model)})",
             f"  Duration:  {_elapsed(usage.duration_seconds)} "
             f"(estimated {_duration(duration_seconds(estimate.calls))})",
         ]
@@ -179,11 +182,10 @@ def _describe_bench_run(run: BenchRun) -> str:
 def _print_bench(results: BenchResults, output_dir: Path) -> None:
     for run in results.runs:
         usage = run.usage
-        cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:,.4f}"
         print(_describe_bench_run(run))
         print(
             f"  LLM calls: {usage.llm_calls}; {usage.input_tokens:,} input, "
-            f"{usage.output_tokens:,} output tokens; cost {cost}; "
+            f"{usage.output_tokens:,} output tokens; cost {_dollars(usage.cost_usd)}; "
             f"{_elapsed(usage.duration_seconds)}"
         )
     # The same faults are planted for every run.

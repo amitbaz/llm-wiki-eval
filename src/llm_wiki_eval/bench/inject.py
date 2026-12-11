@@ -4,7 +4,7 @@ Only Articles that get judged are changed, at most one fault per sentence:
 - swapped literal: a number or date in the Article and a linked Raw Source becomes one that no
   Article or Raw Source holds; once those run out, inline code becomes other inline code from the
   same Article;
-- invented claim: a sentence naming a place the Wiki never mentions is added to a paragraph;
+- invented claim: a sentence naming a city the Wiki never mentions is added to a paragraph;
 - negated claim: a "not" is added after the first auxiliary verb, or the only one is removed;
 - removed Disputed block: the block is deleted, its statement left as it was.
 """
@@ -18,6 +18,7 @@ from itertools import product
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.sentences import (
     Sentence,
+    in_quotation,
     line_spans,
     mask_code,
     mask_links,
@@ -44,18 +45,18 @@ _NEGATION_RE = re.compile(
 )
 """Words that make adding or removing one "not" keep the meaning, or leave it unclear."""
 
-_PLACES = (
+_CITIES = (
     "Lisbon", "Osaka", "Tallinn", "Montevideo", "Nairobi", "Krakow", "Adelaide", "Winnipeg",
     "Bergen", "Valparaiso",
 )  # fmt: skip
 # No digits or quotes: the judge has to catch these, not the literal check.
 _INVENTIONS = (
-    "The first version of this was written by a team of seven in {place}.",
-    "A workshop in {place} later adopted this as its standard example.",
-    "An independent audit in {place} confirmed these details over nine weeks.",
-    "Most of the early users of this were based in {place}.",
-    "This was first presented at a conference in {place}.",
-    "A group in {place} spent eleven months on the original design of this.",
+    "The first version of this was written by a team of seven in {city}.",
+    "A workshop in {city} later adopted this as its standard example.",
+    "An independent audit in {city} confirmed these details over nine weeks.",
+    "Most of the early users of this were based in {city}.",
+    "This was first presented at a conference in {city}.",
+    "A group in {city} spent eleven months on the original design of this.",
 )
 
 
@@ -225,21 +226,23 @@ class _Planter:
         else:
             return None
         start = place.sentence.start
+        if in_quotation(place.article.text, place.sentence.block[0], start + match.start()):
+            return None  # The literal check would report the changed quotation instead.
         return place.edit(
             FaultType.NEGATED_CLAIM, start + match.start(), start + match.end(), planted
         )
 
     def _inventor(self) -> Callable[[_Place], _Edit | None]:
-        places = [place for place in _PLACES if place not in self._everything]
-        inventions = [
-            template.format(place=place) for template, place in product(_INVENTIONS, places)
-        ]
+        cities = [city for city in _CITIES if city not in self._everything]
+        inventions = [template.format(city=city) for template, city in product(_INVENTIONS, cities)]
         self._rng.shuffle(inventions)
 
         def invent(place: _Place) -> _Edit | None:
             sentence = place.sentence
             ends_well = place.article.text[sentence.start : sentence.end].endswith((".", "!", "?"))
             if sentence.in_list or not ends_well or not inventions:
+                return None
+            if in_quotation(place.article.text, sentence.block[0], sentence.end):
                 return None
             return place.edit(
                 FaultType.INVENTED_CLAIM, sentence.end, sentence.end, inventions.pop(), lead=" "
@@ -268,11 +271,12 @@ class _Planter:
 
 
 def _removal(article: Article, block: StatusBlock) -> _Edit:
-    """Deletes the block and the blank line after it."""
+    """Deletes the block, and the blank line after it if there is one before it too."""
     assert block.annotated is not None
     lines = line_spans(article.text)
     first, last = block.lines
-    if last < len(lines) and not article.text[slice(*lines[last])].strip():
+    blank_before = not article.text[slice(*lines[first - 2])].strip()
+    if blank_before and last < len(lines) and not article.text[slice(*lines[last])].strip():
         last += 1
     end = lines[last][0] if last < len(lines) else len(article.text)
     return _Edit(
@@ -305,8 +309,8 @@ def _apply(article: Article, edits: list[_Edit]) -> tuple[str, list[PlantedFault
         before = [done for done in edits[:index] if done.end <= edit.context[0]]
         context_start = moved(edit.context[0], before)
         if edit.type is FaultType.REMOVED_DISPUTED_BLOCK:
-            span = context_end = (context_start, moved(edit.context[1], before))
-            sentence = corrupted[slice(*context_end)]
+            span = (context_start, moved(edit.context[1], before))
+            sentence = corrupted[slice(*span)]
         else:
             start = moved(edit.start, edits[:index]) + len(edit.lead)
             span = (start, start + len(edit.planted))

@@ -7,14 +7,20 @@ from llm_wiki_eval.wiki import Article
 from llm_wiki_eval.wiki.document import frontmatter_lines, parse_document
 
 MASK = "\N{REPLACEMENT CHARACTER}"
-_LINK_RE = re.compile(r"\]\([^)\n]*\)|\[\[[^\]\n]*\]\]|<[^>\n]*>|https?://\S+")
+_LINK_RE = re.compile(
+    r"\]\([^)\n]*\)|\]\[[^\]\n]*\]|\[\^[^\]\n]*\]|\[\[[^\]\n]*\]\]|<[^>\n]*>|https?://\S+"
+)
 _CODE_RE = re.compile(r"(`+)[^\n]*?\1")
+_COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+_FENCE_RE = re.compile(r"\s*(`{3,}|~{3,})")
 _LIST_ITEM_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+")
 _NOT_PROSE_RE = re.compile(
     r"\s*(?:[>|<]|#{1,6}\s|\[[^\]]+\]:|[-=*_ ]+$)"  # quote, table, HTML, heading, reference, rule
     r"|(?: {4}|\t)"  # indented code, unless it continues a list item
 )
-_SENTENCE_END_RE = re.compile(rf"[.!?][\"\u201d\u2019)\]*_]*(?=\s+[A-Z\"\u201c(\[*_`{MASK}]|\s*$)")
+_SENTENCE_END_RE = re.compile(
+    rf"(?<!\be\.g)(?<!\bi\.e)(?<!\bvs)(?<!\bcf)[.!?][\"\u201d\u2019)\]*_]*(?=\s+[A-Z\"\u201c(\[*_`{MASK}]|\s*$)"
+)
 
 
 @dataclass(frozen=True)
@@ -28,13 +34,30 @@ class Sentence:
 
 
 def mask_links(text: str) -> str:
-    """The text, as long as before, with link targets, URLs and HTML tags masked."""
+    """The text, as long as before, with link targets, footnotes, URLs and HTML tags masked."""
     return _LINK_RE.sub(lambda match: MASK * len(match[0]), text)
 
 
 def mask_code(text: str) -> str:
     """The text, as long as before, with inline code masked."""
     return _CODE_RE.sub(lambda match: MASK * len(match[0]), text)
+
+
+def in_quotation(text: str, start: int, position: int) -> bool:
+    """Whether `position` is inside double quotes opened since `start`, the start of its block."""
+    before = text[start:position]
+    return before.count('"') % 2 == 1 or before.count("\u201c") > before.count("\u201d")
+
+
+def _commented_lines(text: str) -> set[int]:
+    """The lines an HTML comment is on."""
+    return {
+        line
+        for match in _COMMENT_RE.finditer(text)
+        for line in range(
+            text.count("\n", 0, match.start()) + 1, text.count("\n", 0, match.end()) + 2
+        )
+    }
 
 
 def line_spans(text: str) -> list[tuple[int, int]]:
@@ -54,18 +77,24 @@ def sentences(article: Article) -> list[Sentence]:
     """
     text = article.text
     spans = line_spans(text)
-    frontmatter = {number for number, _ in frontmatter_lines(text)}
+    skipped = {number for number, _ in frontmatter_lines(text)} | _commented_lines(text)
     blocks: list[tuple[int, int, bool]] = []
     previous = 0
     """The last line of the open block, 0 when none is open."""
+    in_fence = False
+    """In fenced code indented under a list item, which `parse_document` takes for prose."""
     for number, line in parse_document(text).body:
         start, end = spans[number - 1]
         continues = bool(previous) and number == previous + 1
         item = _LIST_ITEM_RE.match(line)
         previous = 0
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
         if (
-            not line.strip()
-            or number in frontmatter
+            in_fence
+            or not line.strip()
+            or number in skipped
             or any(block.covers(number) for block in article.status_blocks)
         ):
             continue

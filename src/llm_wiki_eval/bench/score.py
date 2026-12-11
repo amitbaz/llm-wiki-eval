@@ -49,7 +49,8 @@ class FaultScore(FrozenModel):
     matching_findings: int
     """Findings of a type that can report this fault, on a fault of this type."""
     false_alarms: int
-    """Findings of a type that can report this fault, on no fault they can report. A false
+    """Findings of a type that can report this fault, on text no fault changed or with no line. A
+    Finding on a fault it cannot report is neither a match nor a false alarm. A false
     Unsupported Claim does not say which fault it took itself for, so it counts against swapped
     literals, invented claims and negated claims alike."""
     precision: float | None
@@ -137,19 +138,21 @@ def score(
         if detection is None:
             continue
         span = _span(finding, texts.get(finding.location.path, ""))
-        hits = [
+        touched = [
             fault
             for fault in key.faults
-            if detection in _DETECTED_BY[fault.type]
-            and fault.location.path == finding.location.path
+            if fault.location.path == finding.location.path
             and span is not None
             and span[0] < fault.span[1]
             and fault.span[0] < span[1]
         ]
+        hits = [fault for fault in touched if detection in _DETECTED_BY[fault.type]]
+        # Removing a block changes no text, so other Findings there are about the Wiki as it was.
+        changed = any(fault.type is not FaultType.REMOVED_DISPUTED_BLOCK for fault in touched)
         for fault in hits:
             caught_by[fault.id].add(detection)
         matching.update({fault.type for fault in hits})
-        if not hits:
+        if not hits and not changed:
             false_alarms[detection] += 1
 
     def of_type(fault_type: FaultType) -> FaultScore:

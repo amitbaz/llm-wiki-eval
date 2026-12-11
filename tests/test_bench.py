@@ -14,6 +14,7 @@ from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
 from llm_wiki_eval.core import Providers, RetrievalMode
+from llm_wiki_eval.wiki import Layout
 
 ALPHA = """# Alpha press
 
@@ -78,17 +79,22 @@ def article_in(prompt: str) -> str:
 class SentenceLLM(FakeLLM):
     """Takes every sentence of an Article's prose for a Claim, as an extractor would.
 
-    Judging: Raw Source two backs up nothing and contradicts the disputed sentences; Raw Source one
-    supports every Claim but those holding a text in `wrong`.
+    Judging: Raw Source two backs up nothing and contradicts Claims holding a text in
+    `disputed`; Raw Source one supports every Claim but those holding a text in `wrong`.
     """
 
-    def __init__(self, wrong: tuple[str, ...] = (), name: str = "fake-llm") -> None:
-        super().__init__(name=name)
+    def __init__(self, wrong: tuple[str, ...] = (), disputed: tuple[str, ...] = DISPUTED) -> None:
+        super().__init__()
         self.wrong = wrong
+        self.disputed = disputed
 
     def _claims(self, prompt: str) -> list[dict[str, str]]:
         article = article_in(prompt)
-        prose = [block for block in article.split("\n\n") if not block.startswith(("#", ">"))]
+        prose = [
+            block.removeprefix("- ")
+            for block in article.split("\n\n")
+            if not block.startswith(("#", ">"))
+        ]
         sentences = [
             sentence for block in prose for sentence in re.split(r"(?<=\.)\s+", block.strip())
         ]
@@ -96,7 +102,7 @@ class SentenceLLM(FakeLLM):
 
     def _verdict(self, prompt: str) -> dict[str, Any]:
         if "handle is pine" in prompt:
-            disputed = any(sentence in prompt for sentence in DISPUTED)
+            disputed = any(sentence in prompt for sentence in self.disputed)
             answer = CONTRADICTED if disputed else NOT_FOUND
             return {"verdict": answer, "reason": "Two."}
         if any(text in prompt for text in self.wrong):
@@ -158,33 +164,25 @@ def test_plants_every_fault_type_in_linked_articles_and_leaves_the_wiki_untouche
     }
 
 
-def test_the_answer_key_gives_each_fault_as_it_stands_in_the_judged_copy(
+def test_the_answer_key_gives_each_fault_as_the_evaluator_reads_it(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     out = tmp_path / "out"
-    llm = SentenceLLM()
 
-    run(make_wiki(FILES), out, llm)
+    run(make_wiki(FILES), out)
 
-    corrupted: dict[str, str] = {}
-    for prompt in llm.prompts:
-        if "<article>" in prompt:
-            text = article_in(prompt)
-            title = text.splitlines()[0].removeprefix("# ").split()[0].lower()
-            corrupted.setdefault(f"wiki/press/{title}.md", text)
+    judged = {
+        (claim["claim"]["location"]["path"], claim["claim"]["text"]): claim["claim"]["location"]
+        for article in read(out / "keyword" / "corrupted" / "findings.json")["articles"]
+        for claim in article["claims"]
+    }
     for fault in answer_key(out):
-        text = corrupted[fault["location"]["path"]]
-        lines = text.splitlines()
-        line = lines[int(fault["location"]["line"]) - 1]
-        start, end = fault["span"]
+        assert judged[fault["location"]["path"], fault["sentence"]] == fault["location"]
         if fault["type"] == "removed_disputed_block":
-            assert line in DISPUTED
-            assert text[start:end] == line
+            assert fault["sentence"] in DISPUTED
             assert fault["original"].startswith("> **Status: Disputed**")
-            assert fault["original"] not in text
         else:
-            assert fault["planted"] in line
-            assert text[start:end] == fault["planted"]
+            assert fault["planted"] in fault["sentence"]
             assert fault["planted"] != fault["original"]
 
 
@@ -280,6 +278,103 @@ def test_types_with_nowhere_to_go_are_planted_less_and_have_no_score(
 
     removed = scored["scores"]["removed_disputed_block"]
     assert (removed["planted"], removed["recall"], removed["precision"]) == (0, None, None)
+
+
+def one_article(make_wiki: MakeWiki, body: str, raw: str = "Nothing.") -> Path:
+    links = "> Raw: [o](../raw/o.md); [p](../raw/p.md)"
+    return make_wiki(
+        {
+            "wiki/a.md": f"# A\n\n{links}\n\n{body}\n",
+            "raw/o.md": f"# O\n\n{raw}\n",
+            "raw/p.md": "# P\n\nNothing.\n",
+        }
+    )
+
+
+def test_plants_nothing_where_it_would_not_change_a_claim(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """Footnotes, link references, comments, code under a list item and quotations."""
+    wiki = one_article(
+        make_wiki,
+        """Gates open[^1] and [close][2]
+
+<!--
+The gate is 3 metres tall.
+-->
+
+- Run this
+
+    ```
+    The gate is 3 metres tall.
+    ```
+
+They wrote "the gate is always open. It was never shut" on it""",
+        raw="1 2 3",
+    )
+
+    with pytest.raises(CheckError, match="nowhere to plant"):
+        run(wiki, tmp_path / "out")
+
+
+def test_an_abbreviation_does_not_end_a_sentence(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    run(one_article(make_wiki, "Pass a name, e.g. `alpha` or John."), tmp_path / "out")
+
+    [fault] = answer_key(tmp_path / "out")
+    assert fault["type"] == "invented_claim"
+    judged = read(tmp_path / "out" / "keyword" / "corrupted" / "findings.json")["articles"][0]
+    assert fault["sentence"] == judged["claims"][-1]["claim"]["text"]
+
+
+def test_a_statement_stays_apart_from_the_next_dispute_once_its_block_is_removed(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """The blocks sit right under their statements, with no blank line between."""
+    body = "\n\n".join(f"{text}\n> **Status: Disputed**\n> Two differs." for text in DISPUTED)
+    files = {**FILES, "wiki/press/alpha.md": ALPHA.split("## Overview")[0] + body}
+    del files["wiki/press/beta.md"]
+
+    wiki = make_wiki(files)
+
+    for seed in range(4):
+        out = tmp_path / str(seed)
+        bench(
+            wiki, providers=Providers(SentenceLLM()), output_dir=out, seed=seed, faults_per_type=1
+        )
+        [scored] = read(out / "bench.json")["runs"]
+        assert scored["scores"]["removed_disputed_block"]["recall"] == 1.0
+
+
+def test_another_type_of_finding_on_changed_text_is_neither_a_catch_nor_a_false_alarm(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """Raw Source one backs the negated sentence, which Raw Source two contradicts."""
+    wiki = make_wiki(
+        {
+            "wiki/a.md": "# A\n\n> Raw: [o](../raw/one.md); [p](../raw/two.md)\n\n"
+            "- The handle is made of oak.\n",
+            "raw/one.md": ONE,
+            "raw/two.md": TWO,
+        }
+    )
+
+    [scored] = run(wiki, tmp_path / "out", SentenceLLM(disputed=("not made of oak",)))["runs"]
+
+    assert scored["scores"]["negated_claim"]["caught"] == 0
+    assert scored["scores"]["removed_disputed_block"]["false_alarms"] == 0
+
+
+@pytest.mark.parametrize("raw_dir", ["../elsewhere", "/elsewhere"])
+def test_refuses_folders_that_may_lie_outside_the_wiki(
+    make_wiki: MakeWiki, tmp_path: Path, raw_dir: str
+) -> None:
+    with pytest.raises(CheckError, match="inside the Wiki"):
+        bench(
+            make_wiki(FILES),
+            providers=Providers(FakeLLM()),
+            output_dir=tmp_path / "out",
+            layout=Layout(raw_dir=Path(raw_dir)),
+        )
 
 
 def test_refuses_a_wiki_with_nowhere_to_plant(make_wiki: MakeWiki, tmp_path: Path) -> None:

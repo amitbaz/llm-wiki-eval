@@ -111,7 +111,7 @@ most one per sentence, always the same ones for a given Wiki and `--seed` (0):
 | Planted Fault | What is done | Findings that can catch it |
 | --- | --- | --- |
 | swapped literal | a number or date the Raw Sources hold becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim, literal not in Raw Sources |
-| invented claim | a sentence naming a place the Wiki never mentions is added | Unsupported Claim |
+| invented claim | a sentence naming a city the Wiki never mentions is added | Unsupported Claim |
 | negated claim | a "not" is added or removed | Unsupported Claim |
 | removed Disputed block | a `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
 
@@ -120,10 +120,14 @@ changed words (for a removed block, the statement it annotated).
 
 - **Recall** is the share of the faults caught.
 - **Precision** is, of the Findings of the types in that row, the share on a fault of this type;
-  Findings on another type's fault are left out, and those on no fault are false alarms. A false
+  Findings on text another type's fault changed are left out; all others, including those with no
+  line, are false alarms. A false
   Unsupported Claim counts against all three types it could have reported.
 - An unmodified copy is evaluated too. All it reports is taken for a false alarm, so problems the
   Wiki already has lower precision.
+
+- A Disputed block is removed wherever one covers a statement, without knowing whether the statement
+  on its own really contradicts a Raw Source, so not every removed block can be caught.
 
 `--retrieval full-context` judges against whole Raw Sources, and `--retrieval both` runs keyword
 and full-context judging on the same faults to compare them. `--model`, `--dry-run`, `--yes`,

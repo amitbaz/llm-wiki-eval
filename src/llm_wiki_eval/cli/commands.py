@@ -210,6 +210,12 @@ def bench(
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`.
     """
+    for folder in (layout.wiki_dir, layout.raw_dir):
+        if folder.is_absolute() or ".." in folder.parts:
+            raise CheckError(
+                f"{folder} must be a folder inside the Wiki, given relative to {wiki_root}, to "
+                "be copied"
+            )
     wiki = _load(wiki_root, output_dir, layout)
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
