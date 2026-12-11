@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from conftest import RAW, MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, FakeLLM
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
 
 from llm_wiki_eval.cli import evaluate
 from llm_wiki_eval.core import Providers
@@ -322,3 +322,115 @@ def test_stores_each_judged_raw_source_once(make_wiki: MakeWiki, tmp_path: Path)
     findings_file = (out / "findings.json").read_text(encoding="utf-8")
     assert findings_file.count('widget.paint(\\"blue\\")') == 1
     assert 'widget.paint("blue")' not in (out / "report.md").read_text(encoding="utf-8")
+
+
+V1_V2 = """# Widgets
+
+> Raw: [v1](../../raw/widgets/v1.md); [v2](../../raw/widgets/v2.md)
+
+Widgets are blue.
+"""
+
+V1_RAW = "# Widgets V1\n\nWidgets are blue.\n"
+V2_RAW = "# Widgets V2\n\nWidgets are green.\n"
+
+
+def blended_wiki(make_wiki: MakeWiki, article: str) -> Path:
+    return make_wiki(
+        {
+            "wiki/widgets/colour.md": article,
+            "raw/widgets/v1.md": V1_RAW,
+            "raw/widgets/v2.md": V2_RAW,
+        }
+    )
+
+
+def blending_llm() -> FakeLLM:
+    return FakeLLM(
+        claims={"# Widgets": [("Widgets are blue.", "Widgets are blue.")]},
+        verdicts={
+            ("Widgets are blue.", "Widgets V1"): (SUPPORTED, "V1 says blue."),
+            ("Widgets are blue.", "Widgets are green."): (CONTRADICTED, "V2 says green."),
+        },
+    )
+
+
+def test_a_claim_one_linked_raw_source_supports_and_another_contradicts_is_blended(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = blended_wiki(make_wiki, V1_V2)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+
+    assert output(out)["findings"] == [
+        {
+            "type": "blended_contradiction",
+            "location": {"path": "wiki/widgets/colour.md", "line": 5},
+            "claim": "Widgets are blue.",
+            "article_quote": "Widgets are blue.",
+            "supported_by": [
+                {
+                    "raw_source": "raw/widgets/v1.md",
+                    "verdict": "supported",
+                    "reason": "V1 says blue.",
+                    "passage": None,
+                }
+            ],
+            "contradicted_by": [
+                {
+                    "raw_source": "raw/widgets/v2.md",
+                    "verdict": "contradicted",
+                    "reason": "V2 says green.",
+                    "passage": None,
+                }
+            ],
+        }
+    ]
+    assert output(out)["raw_sources"] == {
+        "raw/widgets/v1.md": V1_RAW,
+        "raw/widgets/v2.md": V2_RAW,
+    }
+
+
+def test_a_claim_under_a_disputed_block_is_not_blended(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    annotated = V1_V2 + "\n> **Status: Disputed**\n> V1 says blue; V2 says green.\n"
+    wiki = blended_wiki(make_wiki, annotated)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+
+    assert output(out)["findings"] == []
+
+
+def test_a_disputed_block_elsewhere_in_the_article_does_not_cover_the_claim(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    elsewhere = V1_V2 + "\nWidgets are round.\n\n> **Status: Disputed**\n> Round or square.\n"
+    wiki = blended_wiki(make_wiki, elsewhere)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+
+    assert [f["type"] for f in output(out)["findings"]] == ["blended_contradiction"]
+
+
+def test_report_shows_a_blended_contradiction_with_both_raw_sources(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = blended_wiki(make_wiki, V1_V2)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=blending_llm()), output_dir=out)
+
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| Blended Contradiction | 1 |" in report
+    assert (
+        "- **Blended Contradiction** (line 5): Widgets are blue.\n"
+        '  - Article text: "Widgets are blue."\n'
+        "  - `raw/widgets/v1.md`: **Supported**. V1 says blue. "
+        "(Judged against the whole Raw Source.)\n"
+        "  - `raw/widgets/v2.md`: **Contradicted**. V2 says green. "
+        "(Judged against the whole Raw Source.)\n"
+        "  - No `Status: Disputed` block marks the disagreement."
+    ) in report

@@ -2,10 +2,12 @@ from collections import Counter
 from itertools import groupby
 
 from llm_wiki_eval.core import (
+    BlendedContradiction,
     DefectKind,
     Finding,
     FindingsDocument,
     RetrievalMode,
+    SourceVerdict,
     StructuralDefect,
     UnsupportedClaim,
     Verdict,
@@ -75,6 +77,8 @@ def _title(finding: Finding) -> str:
             return _describe(finding)[0]
         case UnsupportedClaim():
             return f"Unsupported Claim ({_VERDICT_NAMES[finding.verdict]})"
+        case BlendedContradiction():
+            return "Blended Contradiction"
 
 
 def _quoted(text: str, indent: str) -> str:
@@ -89,19 +93,34 @@ def _bullet(finding: Finding) -> str:
             where = f" (line {line})" if line else ""
             return f"- **{title}**{where}: {explanation}"
         case UnsupportedClaim():
-            where = f" (line {line})" if line else " (line not found)"
-            parts = [
-                f"- **{_title(finding)}**{where}: {finding.claim}",
-                f'  - Article text: "{finding.article_quote}"',
-            ]
-            for source in finding.sources:
-                verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
-                if source.passage is None:
-                    parts.append(f"{verdict}{source.reason} (Judged against the whole Raw Source.)")
-                else:
-                    parts.append(f"{verdict}{source.reason}")
-                    parts.append(f"    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n")
-            return "\n".join(parts)
+            return "\n".join(
+                [*_claim_lines(finding), *(_source_lines(source) for source in finding.sources)]
+            )
+        case BlendedContradiction():
+            sources = (*finding.supported_by, *finding.contradicted_by)
+            return "\n".join(
+                [
+                    *_claim_lines(finding),
+                    *(_source_lines(source) for source in sources),
+                    "  - No `Status: Disputed` block marks the disagreement.",
+                ]
+            )
+
+
+def _claim_lines(finding: UnsupportedClaim | BlendedContradiction) -> list[str]:
+    line = finding.location.line
+    where = f" (line {line})" if line else " (line not found)"
+    return [
+        f"- **{_title(finding)}**{where}: {finding.claim}",
+        f'  - Article text: "{finding.article_quote}"',
+    ]
+
+
+def _source_lines(source: SourceVerdict) -> str:
+    verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
+    if source.passage is None:
+        return f"{verdict}{source.reason} (Judged against the whole Raw Source.)"
+    return f"{verdict}{source.reason}\n    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n"
 
 
 def _path_of(finding: Finding) -> str:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from conftest import RAW, MakeWiki
 
-from llm_wiki_eval.wiki import load_wiki
+from llm_wiki_eval.wiki import StatusKind, load_wiki
 
 
 def raw_sources_of(wiki: Path, article: str) -> list[str]:
@@ -94,3 +94,68 @@ def test_wikilinks_match_names_in_any_letter_case_and_ignore_block_references(
     )
 
     assert raw_sources_of(wiki, "wiki/colour.md") == ["raw/a.md", "raw/b.md"]
+
+
+STATUS_ARTICLE = """# Widgets
+
+> Raw: [w](../raw/a.md)
+
+Widgets are blue.
+Some say green.
+
+> **Status: Disputed**
+> One source says blue, another green.
+
+Widgets weigh 2 kg.
+
+> **Status: Outdated** (2026-02-01)
+> They weigh 3 kg now.
+
+## Notes
+
+> **Status: Disputed**
+> Nothing above but a heading.
+
+```
+> **Status: Disputed**
+```
+"""
+
+
+def test_exposes_status_blocks_with_their_lines_and_the_block_they_annotate(
+    make_wiki: MakeWiki,
+) -> None:
+    wiki = make_wiki({"wiki/colour.md": STATUS_ARTICLE, "raw/a.md": RAW})
+
+    [article] = load_wiki(wiki).articles
+
+    assert [(block.kind, block.lines, block.annotated) for block in article.status_blocks] == [
+        (StatusKind.DISPUTED, (8, 9), (5, 6)),
+        (StatusKind.OUTDATED, (13, 14), (11, 11)),
+        (StatusKind.DISPUTED, (18, 19), None),
+    ]
+
+
+def test_a_disputed_block_covers_itself_and_the_block_it_annotates(make_wiki: MakeWiki) -> None:
+    wiki = make_wiki({"wiki/colour.md": STATUS_ARTICLE, "raw/a.md": RAW})
+
+    [article] = load_wiki(wiki).articles
+
+    assert [line for line in range(1, 25) if article.disputed(line)] == [5, 6, 7, 8, 9, 18, 19]
+
+
+def test_a_status_block_under_the_metadata_header_or_code_annotates_nothing(
+    make_wiki: MakeWiki,
+) -> None:
+    article = (
+        "# Widgets\n\n> Raw: [w](../raw/a.md)\n\n> **Status: Disputed**\n> Blue or green.\n\n"
+        "```\ncode\n```\n> **Status: Outdated**\n> Old.\n"
+    )
+    wiki = make_wiki({"wiki/colour.md": article, "raw/a.md": RAW})
+
+    [article_read] = load_wiki(wiki).articles
+
+    assert [(block.lines, block.annotated) for block in article_read.status_blocks] == [
+        ((5, 6), None),
+        ((11, 12), None),
+    ]

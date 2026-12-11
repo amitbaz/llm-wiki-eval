@@ -129,7 +129,7 @@ def test_eval_reports_progress_per_article_on_stderr(
 
     assert capsys.readouterr().err.splitlines()[2:] == [
         "[1/2] wiki/a.md",
-        "      1 Claim, 0 unsupported, Faithfulness Score 100%",
+        "      1 Claim, 0 Findings, Faithfulness Score 100%",
         "[2/2] wiki/b.md",
-        "      2 Claims, 1 unsupported, Faithfulness Score 50%",
+        "      2 Claims, 1 Finding, Faithfulness Score 50%",
     ]

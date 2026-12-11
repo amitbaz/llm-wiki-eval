@@ -1,4 +1,5 @@
-"""Unsupported Claims and Faithfulness Scores, from Claims judged against linked Raw Sources."""
+"""Unsupported Claims, Blended Contradictions and Faithfulness Scores, from Claims judged
+against linked Raw Sources."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,17 +9,10 @@ from typing import Protocol
 from llm_wiki_eval.checks.claims import ClaimExtractor
 from llm_wiki_eval.checks.estimate import ALL_ARTICLES, ArticleSelection, articles_to_judge
 from llm_wiki_eval.checks.flow import ClaimFlow
-from llm_wiki_eval.core import (
-    ArticleResult,
-    Finding,
-    JudgedClaim,
-    Providers,
-    UnsupportedClaim,
-    Verdict,
-)
+from llm_wiki_eval.core import ArticleResult, Claim, Finding, JudgedClaim, Providers
 from llm_wiki_eval.judge import Judge
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
-from llm_wiki_eval.wiki import Wiki
+from llm_wiki_eval.wiki import Article, Wiki
 
 
 @dataclass(frozen=True)
@@ -29,16 +23,10 @@ class FaithfulnessResult:
     """The text of each Raw Source judged against as a whole, by path."""
 
 
-def _unsupported(judged: JudgedClaim) -> UnsupportedClaim | None:
-    if judged.supported:
-        return None
-    return UnsupportedClaim(
-        location=judged.claim.location,
-        claim=judged.claim.text,
-        article_quote=judged.claim.article_quote,
-        verdict=Verdict.CONTRADICTED if judged.contradicted else Verdict.NOT_FOUND,
-        sources=judged.verdicts,
-    )
+def _disputed(article: Article, claim: Claim) -> bool:
+    """A Claim whose quote was not located cannot be shown to be under a Disputed block."""
+    line = claim.location.line
+    return line is not None and article.disputed(line)
 
 
 def _score(claims: list[JudgedClaim]) -> float | None:
@@ -50,7 +38,7 @@ class Progress(IndexProgress, Protocol):
 
     def article_started(self, path: str, number: int, total: int) -> None: ...
 
-    def article_judged(self, result: ArticleResult, unsupported: int) -> None: ...
+    def article_judged(self, result: ArticleResult, finding_count: int) -> None: ...
 
 
 class _Silent:
@@ -63,7 +51,7 @@ class _Silent:
     def article_started(self, path: str, number: int, total: int) -> None:
         pass
 
-    def article_judged(self, result: ArticleResult, unsupported: int) -> None:
+    def article_judged(self, result: ArticleResult, finding_count: int) -> None:
         pass
 
 
@@ -72,7 +60,8 @@ SILENT: Progress = _Silent()
 
 
 class FaithfulnessCheck:
-    """Unsupported Claims: Claims of each Article judged against its linked Raw Sources.
+    """Unsupported Claims and Blended Contradictions: Claims of each Article judged against each
+    of its linked Raw Sources.
 
     Articles that link to no existing Raw Source are not judged (docs/adr/0004).
     """
@@ -92,21 +81,25 @@ class FaithfulnessCheck:
         progress: Progress = SILENT,
         selection: ArticleSelection = ALL_ARTICLES,
     ) -> FaithfulnessResult:
-        """Each judged Article's Claims and score, and the Unsupported Claims among them."""
+        """Each judged Article's Claims and score, and the Findings among them."""
         to_judge = articles_to_judge(wiki, selection)
         flow = ClaimFlow(self._judge, self._retriever(wiki))
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
         for number, (article, linked) in enumerate(to_judge, start=1):
             progress.article_started(article.path, number, len(to_judge))
-            judged = [flow.run(claim, linked) for claim in self._extractor.extract(article)]
-            unsupported = [finding for claim in judged if (finding := _unsupported(claim))]
+            outcomes = [
+                flow.run(claim, linked, disputed=_disputed(article, claim))
+                for claim in self._extractor.extract(article)
+            ]
+            judged = [outcome.judged for outcome in outcomes]
+            found = [outcome.finding for outcome in outcomes if outcome.finding]
             result = ArticleResult(
                 path=article.path, faithfulness_score=_score(judged), claims=tuple(judged)
             )
-            progress.article_judged(result, len(unsupported))
+            progress.article_judged(result, len(found))
             articles.append(result)
-            findings.extend(unsupported)
+            findings.extend(found)
         judged_whole = {
             verdict.raw_source
             for article in articles
