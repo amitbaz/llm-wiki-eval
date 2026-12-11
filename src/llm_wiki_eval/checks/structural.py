@@ -13,14 +13,14 @@ def _defect(
     )
 
 
-def _raw_link_defects(article: Article) -> list[Finding]:
+def _raw_field_defects(article: Article) -> list[Finding]:
     if not article.raw_links:
-        # Archive pages are built from other Articles, so they have no Raw field.
+        # Archived Articles are compiled from other Articles, so they have no Raw field.
         return [] if article.archived else [_defect(article, DefectKind.MISSING_RAW_FIELD)]
     return [
         _defect(article, DefectKind.BROKEN_RAW_LINK, line=link.line, evidence=link.target)
         for link in article.raw_links
-        if not link.path.is_file()
+        if not link.resolved.is_file()
     ]
 
 
@@ -28,4 +28,4 @@ class StructuralCheck:
     """Structural Defects: wiki-shape problems detectable without judgment."""
 
     def run(self, wiki: Wiki) -> list[Finding]:
-        return [finding for article in wiki.articles for finding in _raw_link_defects(article)]
+        return [finding for article in wiki.articles for finding in _raw_field_defects(article)]

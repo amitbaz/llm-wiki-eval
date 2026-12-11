@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from llm_wiki_eval.checks import StructuralCheck
+from llm_wiki_eval.checks import Check, StructuralCheck
 from llm_wiki_eval.core import FindingsDocument
 from llm_wiki_eval.report import write_report
-from llm_wiki_eval.wiki import load_wiki
+from llm_wiki_eval.wiki import UnreadableArticleError, load_wiki
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 
@@ -12,21 +12,38 @@ class CheckError(Exception):
     """The run cannot start. The message is meant for the user."""
 
 
+def _is_inside_wiki(path: Path, wiki_root: Path) -> bool:
+    """Compares folder identity, not spelling: letter case and symlinks do not matter."""
+    protected = [wiki_root, wiki_root / "wiki", wiki_root / "raw"]
+    resolved = path.resolve()
+    return any(
+        ancestor.samefile(folder)
+        for ancestor in (resolved, *resolved.parents)
+        if ancestor.exists()
+        for folder in protected
+        if folder.exists()
+    )
+
+
 def check(wiki_root: Path, *, output_dir: Path = DEFAULT_OUTPUT_DIR) -> FindingsDocument:
     """Run the Structural Defect checks on a Wiki and write the reports."""
     if not (wiki_root / "wiki").is_dir():
         raise CheckError(f"no wiki/ directory under {wiki_root}")
-    if output_dir.resolve().is_relative_to(wiki_root.resolve()):
+    if _is_inside_wiki(output_dir, wiki_root):
         raise CheckError(
             f"output directory {output_dir.resolve()} is inside the Wiki, which is never "
             "written to; pass --output with a directory outside it"
         )
 
-    wiki = load_wiki(wiki_root)
+    try:
+        wiki = load_wiki(wiki_root)
+    except UnreadableArticleError as error:
+        raise CheckError(str(error)) from error
+    structural: Check = StructuralCheck()
     document = FindingsDocument(
         wiki=str(wiki_root),
         articles_checked=len(wiki.articles),
-        findings=tuple(StructuralCheck().run(wiki)),
+        findings=tuple(structural.run(wiki)),
     )
     write_report(document, output_dir)
     return document

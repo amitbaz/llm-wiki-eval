@@ -52,15 +52,11 @@ exhaustive = true
 [[tool.importlinter.contracts]]
 name = "Only the judge module may import DeepEval"
 type = "forbidden"
-source_modules = [
-    "llm_wiki_eval.cli",
-    "llm_wiki_eval.bench",
-    "llm_wiki_eval.report",
-    "llm_wiki_eval.checks",
-    "llm_wiki_eval.retrieval",
-    "llm_wiki_eval.wiki",
-    "llm_wiki_eval.core",
-]
+# Every module, including ones added later; judge is excepted below.
+source_modules = ["llm_wiki_eval", "llm_wiki_eval.**"]
+as_packages = false
 forbidden_modules = ["deepeval"]
+ignore_imports = ["llm_wiki_eval.judge -> deepeval", "llm_wiki_eval.judge.** -> deepeval"]
+unmatched_ignore_imports_alerting = "none"
 # Higher layers reach DeepEval through judge; only direct imports are banned.
 allow_indirect_imports = true

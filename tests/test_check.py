@@ -78,7 +78,7 @@ def test_reports_nothing_for_a_wiki_with_working_raw_links(
     assert findings_in(out) == []
 
 
-def test_archive_pages_need_no_raw_field(make_wiki: MakeWiki, tmp_path: Path) -> None:
+def test_archived_articles_need_no_raw_field(make_wiki: MakeWiki, tmp_path: Path) -> None:
     wiki = make_wiki(
         {"wiki/widgets/answer.md": "# Answer\n\n> Archived: 2026-01-03\n\nWidgets are blue.\n"}
     )
@@ -194,3 +194,75 @@ def test_refuses_to_write_reports_inside_the_wiki(make_wiki: MakeWiki, inside: s
 def test_rejects_a_folder_that_is_not_a_wiki(tmp_path: Path) -> None:
     with pytest.raises(CheckError, match="no wiki/ directory"):
         check(tmp_path, output_dir=tmp_path.parent / "out")
+
+
+def test_refuses_an_output_directory_inside_the_target_of_a_symlinked_wiki_folder(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({})
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (wiki / "wiki").rmdir()
+    (wiki / "wiki").symlink_to(elsewhere)
+
+    with pytest.raises(CheckError, match="inside the Wiki"):
+        check(wiki, output_dir=elsewhere / "report")
+
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_refuses_the_wiki_spelled_in_another_letter_case(make_wiki: MakeWiki) -> None:
+    wiki = broken_wiki(make_wiki)
+    shouted = wiki.parent / wiki.name.upper()
+    if not shouted.exists():
+        pytest.skip("filesystem is case-sensitive")
+    before = tree_hash(wiki)
+
+    with pytest.raises(CheckError, match="inside the Wiki"):
+        check(wiki, output_dir=shouted / "report")
+
+    assert tree_hash(wiki) == before
+
+
+@pytest.mark.parametrize("name", ["report.md", "findings.json"])
+def test_never_writes_through_a_link_into_the_wiki(
+    make_wiki: MakeWiki, tmp_path: Path, name: str
+) -> None:
+    wiki = broken_wiki(make_wiki)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / name).symlink_to(wiki / "wiki/widgets/size.md")
+    before = tree_hash(wiki)
+
+    check(wiki, output_dir=out)
+
+    assert tree_hash(wiki) == before
+    assert not (out / name).is_symlink()
+
+
+def test_a_fence_inside_the_metadata_header_does_not_end_it(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    header = "> Sources: Example\n```\ncode\n```\n> Raw: [here](../../raw/widgets/here.md)\n"
+    wiki = make_wiki(
+        {"wiki/widgets/colour.md": f"# Colour\n\n{header}", "raw/widgets/here.md": RAW}
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert findings_in(out) == []
+
+
+def test_ignores_a_folder_named_like_an_article(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/folder.md/notes.txt": "not an Article"})
+
+    assert check(wiki, output_dir=tmp_path / "out").articles_checked == 0
+
+
+def test_names_the_article_that_is_not_utf8(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/latin.md": ""})
+    (wiki / "wiki/widgets/latin.md").write_bytes(b"# Caf\xe9\n")
+
+    with pytest.raises(CheckError, match=r"latin\.md is not UTF-8"):
+        check(wiki, output_dir=tmp_path / "out")

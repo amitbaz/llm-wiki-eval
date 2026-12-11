@@ -29,7 +29,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         document = check(args.wiki_root, output_dir=args.output)
-    except CheckError as error:
+    except (CheckError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     count = len(document.findings)

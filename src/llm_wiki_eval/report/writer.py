@@ -6,7 +6,11 @@ from llm_wiki_eval.report.markdown import render_markdown
 
 def write_report(document: FindingsDocument, output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "findings.json").write_text(
-        document.model_dump_json(indent=2) + "\n", encoding="utf-8"
-    )
-    (output_dir / "report.md").write_text(render_markdown(document), encoding="utf-8")
+    _replace(output_dir / "findings.json", document.model_dump_json(indent=2) + "\n")
+    _replace(output_dir / "report.md", render_markdown(document))
+
+
+def _replace(path: Path, text: str) -> None:
+    # Unlink first: writing through a link could change a file in the Wiki.
+    path.unlink(missing_ok=True)
+    path.write_text(text, encoding="utf-8")

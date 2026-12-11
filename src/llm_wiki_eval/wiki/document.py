@@ -28,8 +28,8 @@ def _closes(line: str, opener: str) -> bool:
 def header_lines(text: str) -> list[tuple[int, str]]:
     """The metadata header, as (line number, line) pairs.
 
-    It is only the contiguous blockquote immediately after the first H1 outside
-    a fence. A fence ends the header, so a later blockquote is never promoted.
+    It is the blockquote immediately after the first H1 outside a fence. A fence
+    before the blockquote starts ends the header; a fence inside it is skipped.
     """
     header: list[tuple[int, str]] = []
     seen_title = False
@@ -42,7 +42,7 @@ def header_lines(text: str) -> list[tuple[int, str]]:
             continue
         opener = _fence_opener(line)
         if opener:
-            if seen_title:
+            if seen_title and not header:
                 break
             open_fence = opener
         elif not seen_title:

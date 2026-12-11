@@ -42,3 +42,15 @@ def test_explains_a_wrong_wiki_path_and_exits_2(
     assert status == 2
     assert "no wiki/ directory" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def test_explains_an_unusable_output_directory_and_exits_2(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = make_wiki({})
+    (tmp_path / "a-file").write_text("", encoding="utf-8")
+
+    status = main(["check", str(wiki), "--output", str(tmp_path / "a-file")])
+
+    assert status == 2
+    assert "error: " in capsys.readouterr().err
