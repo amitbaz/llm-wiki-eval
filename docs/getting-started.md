@@ -35,6 +35,8 @@ Check it:
 uv run llm-wiki-eval check /tmp/my-wiki
 ```
 
+It draws a panel with the result, and prints below it:
+
 ```text
 0 findings. Report: llm-wiki-eval-report/report.md
 ```
@@ -55,6 +57,8 @@ Check it again:
 ```sh
 uv run llm-wiki-eval check /tmp/my-wiki
 ```
+
+The panel counts each kind of Finding, and below it:
 
 ```text
 3 findings. Report: llm-wiki-eval-report/report.md
@@ -104,13 +108,16 @@ uv run llm-wiki-eval eval /tmp/my-wiki --max-articles 1 --output /tmp/my-wiki-ev
 Before any LLM call, it prints an estimate and asks:
 
 ```text
-Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
-  Articles:  1
-  Claims:    about 29
-  LLM calls: about 59 (67K input, 5K output tokens)
-  Cost:      under $0.01
-  Duration:  about 2 minutes
-  Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
+╭─ Estimate for claude-haiku-5-5 ──────────────────────────────────────────────╮
+│ Articles:  1                                                                 │
+│ Claims:    about 29                                                          │
+│ LLM calls: about 59 (67K input, 5K output tokens)                            │
+│ Cost:      under $0.01                                                       │
+│ Duration:  about 2 minutes                                                   │
+│ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
+│ more LLM calls plus one per linked Raw Source.                               │
+│ Claims guessed from sentences, before extraction.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
 Judge these Articles? [y/N]
 ```
 

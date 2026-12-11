@@ -27,7 +27,7 @@ be resumed.
    uv run llm-wiki-eval bench sample
    ```
 
-It prints a table per retrieval mode, with the recall and precision of each Planted Fault type, then
+It shows a table per retrieval mode, with the recall and precision of each Planted Fault type, then
 how many Claims were flagged on the unmodified copy.
 
 - **Recall** is the share of the planted faults that were caught.

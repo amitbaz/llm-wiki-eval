@@ -13,6 +13,8 @@ dependencies = [
     "numpy>=2.5.5",
     "platformdirs>=4.14.10",
     "pydantic>=2.14.4",
+    "rich>=14.3.4",
+    "rich-argparse>=1.8.0",
 ]
 
 [project.scripts]

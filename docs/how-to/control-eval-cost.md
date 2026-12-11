@@ -9,7 +9,8 @@ the cost first, judge less, and avoid paying twice after an interruption.
 uv run llm-wiki-eval eval path/to/wiki-project --dry-run
 ```
 
-This makes no LLM call and needs no API key. For the sample wiki it prints:
+This makes no LLM call and needs no API key. For the sample wiki it prints
+this, in a panel if you run it in a terminal:
 
 ```text
 Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):

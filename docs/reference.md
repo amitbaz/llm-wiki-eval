@@ -89,6 +89,15 @@ Removes the files `llm-wiki-eval` keeps in its [cache](#cache).
 uv run llm-wiki-eval cache clear
 ```
 
+### Terminal output
+
+In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
+live. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
+with Ragas.
+
+Anywhere else, such as a pipe, a file or CI, the output is plain text. Results go to stdout; progress
+and errors go to stderr. Each is drawn or plain depending on where it goes.
+
 ### Exit status
 
 | Status | Meaning |
@@ -210,6 +219,7 @@ deleted when its reports are written; that of a run you never finish stays until
 | --- | --- |
 | `ANTHROPIC_API_KEY` | API key for `eval` and `bench`; not needed for a dry run |
 | `LLM_WIKI_EVAL_CACHE_DIR` | Cache folder to use instead of the default |
+| `NO_COLOR` | Set to any value for output without colours and the logo |
 | `DEEPEVAL_TELEMETRY_OPT_OUT` | Set to `1` by default, which turns DeepEval's telemetry off; a value you set is kept |
 | `DEEPEVAL_DISABLE_DOTENV` | Set to `1` by default, so DeepEval reads no `.env` file; a value you set is kept |
 | `RAGAS_DO_NOT_TRACK` | Ragas telemetry is off unless you set this to `false` |
