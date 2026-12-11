@@ -12,6 +12,10 @@ A Python command-line tool that checks whether an LLM-compiled wiki, built on
 what its raw sources say. It reports broken links to sources, numbers and quotes the sources don't
 contain, and claims the sources contradict or don't support. It never writes to the wiki.
 
+<p align="center">
+  <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
+</p>
+
 ## Install
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.

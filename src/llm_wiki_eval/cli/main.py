@@ -8,8 +8,6 @@ import anthropic
 from llm_wiki_eval.bench import (
     Baseline,
     BenchResults,
-    BenchRun,
-    FaultType,
     InvalidLabelsError,
     ragas_baseline,
     unverified_labels,
@@ -24,26 +22,40 @@ from llm_wiki_eval.cli.commands import (
     evaluate,
     validate_labels,
 )
+from llm_wiki_eval.cli.dashboard import (
+    LiveProgress,
+    show_bench,
+    show_check,
+    show_error,
+    show_estimate,
+    show_evaluation,
+    terminal,
+)
+from llm_wiki_eval.cli.help import Parser
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
     ProviderError,
-    cost_usd,
     default_providers,
-    duration_seconds,
+)
+from llm_wiki_eval.cli.wording import (
+    FAULT_NAMES,
+    PrintedProgress,
+    describe_actual,
+    describe_bench_run,
+    describe_estimate,
+    describe_findings,
+    describe_labels,
+    describe_llm_calls,
 )
 from llm_wiki_eval.core import (
     LLM,
-    ArticleResult,
     FindingsDocument,
-    LLMUsage,
     Providers,
     RetrievalMode,
-    RunUsage,
 )
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.retrieval import (
     CACHE_DIR_VARIABLE,
-    TOP_SOURCES,
     NotACacheError,
     clear_cache,
     default_cache_dir,
@@ -66,190 +78,39 @@ def _ask(question: str) -> bool:
     return answer.strip().lower() in {"y", "yes"}
 
 
-def _tokens(count: int) -> str:
-    if count >= 1_000_000:
-        return f"{count / 1_000_000:.1f}M"
-    if count >= 1_000:
-        return f"{count / 1_000:.0f}K"
-    return str(count)
+def _follow(title: str) -> LiveProgress | PrintedProgress:
+    """Tells the user on stderr how the run goes."""
+    console = terminal(sys.stderr)
+    return LiveProgress(console, title) if console else PrintedProgress()
 
 
-def _cost(estimate: Estimate, model: str) -> str:
-    cost = cost_usd(estimate.calls, model)
-    if cost is None:
-        return f"unknown: no price on record for {model}"
-    return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
+def _print_error(message: str) -> None:
+    if console := terminal(sys.stderr):
+        show_error(console, message)
+    else:
+        print(f"error: {message}", file=sys.stderr)
 
 
-def _dollars(cost: float | None) -> str:
-    return "unknown" if cost is None else f"${cost:,.4f}"
+def _print_estimate(estimate: Estimate, model: str) -> None:
+    if console := terminal(sys.stdout):
+        show_estimate(console, estimate, model)
+    else:
+        print(describe_estimate(estimate, model), flush=True)
 
 
-def _elapsed(seconds: float) -> str:
-    minutes, rest = divmod(round(seconds), 60)
-    return f"{minutes} min {rest} s" if minutes else f"{rest} s"
-
-
-def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
-    """The measured values, each beside its estimate."""
-    return "\n".join(
-        [
-            "Actual:",
-            f"  Articles:  {articles} (estimated {estimate.articles})",
-            f"  Claims:    {usage.claims} (estimated about {estimate.claims})",
-            f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
-            f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
-            f"(estimated {_tokens(estimate.input_tokens)}, {_tokens(estimate.output_tokens)})",
-            f"  Cost:      {_dollars(usage.cost_usd)} (estimated {_cost(estimate, model)})",
-            f"  Duration:  {_elapsed(usage.duration_seconds)} "
-            f"(estimated {_duration(duration_seconds(estimate.calls))})",
-        ]
-    )
-
-
-def _duration(seconds: float) -> str:
-    if seconds < 60:
-        return "under a minute"
-    minutes = round(seconds / 60)
-    if minutes < 60:
-        return f"about {minutes} minute{'' if minutes == 1 else 's'}"
-    return f"about {seconds / 3600:.1f} hours"
-
-
-def _describe(estimate: Estimate, model: str) -> str:
-    return "\n".join(
-        [
-            f"Estimate for {model} (Claims guessed from sentences, before extraction):",
-            f"  Articles:  {estimate.articles}",
-            f"  Claims:    about {estimate.claims}",
-            f"  LLM calls: about {len(estimate.calls)} ({_tokens(estimate.input_tokens)} input, "
-            f"{_tokens(estimate.output_tokens)} output tokens)",
-            f"  Cost:      {_cost(estimate, model)}",
-            f"  Duration:  {_duration(duration_seconds(estimate.calls))}",
-            "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
-            f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
-        ]
-    )
-
-
-def _raw_sources(count: int) -> str:
-    return f"{count} Raw Source{'' if count == 1 else 's'}"
-
-
-class _PrintedProgress:
-    """Lines on stderr: a run to resume, one per Article as it starts and one when it is judged, and
-    indexing: before the first Article, or in full-context mode when a search first needs it."""
-
-    def interrupted_run_found(self) -> None:
-        print(
-            "An interrupted run is saved. Claims it judged are not judged again, so less is left "
-            "than the estimate says.",
-            file=sys.stderr,
-            flush=True,
-        )
-
-    def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
-        print(
-            f"Indexing {_raw_sources(raw_sources)} in {cache_dir}...", file=sys.stderr, flush=True
-        )
-
-    def embedding_started(self, chunks: int) -> None:
-        print(
-            f"Embedding {chunks} new chunk{'' if chunks == 1 else 's'} on this machine...",
-            file=sys.stderr,
-            flush=True,
-        )
-
-    def indexing_done(self, raw_sources: int, indexed: int) -> None:
-        print(
-            f"Indexed {_raw_sources(raw_sources)} ({indexed} new or changed)",
-            file=sys.stderr,
-            flush=True,
-        )
-
-    def article_started(self, path: str, number: int, total: int) -> None:
-        print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
-
-    def article_judged(self, result: ArticleResult, finding_count: int) -> None:
-        claims = len(result.claims)
-        score = result.faithfulness_score
-        print(
-            f"      {claims} Claim{'' if claims == 1 else 's'}, "
-            f"{finding_count} Finding{'' if finding_count == 1 else 's'}, "
-            f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
-            file=sys.stderr,
-            flush=True,
-        )
-
-
-_FAULT_NAMES = {
-    FaultType.SWAPPED_LITERAL: "swapped literal",
-    FaultType.INVENTED_CLAIM: "invented claim",
-    FaultType.NEGATED_CLAIM: "negated claim",
-    FaultType.REMOVED_DISPUTED_BLOCK: "removed Disputed block",
-}
-
-
-def _percent(ratio: float | None) -> str:
-    return "n/a" if ratio is None else f"{ratio:.0%}"
-
-
-def _describe_bench_run(run: BenchRun) -> str:
-    """A table of the scores, then the false alarms on the clean copy."""
-    baseline = run.baseline
-    rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
-    rows += [
-        f"  {_FAULT_NAMES[fault_type]:<24}{score.planted:>8}{score.caught:>8}"
-        f"{_percent(score.recall):>8}{_percent(score.precision):>11}"
-        for fault_type, score in run.scores.items()
-    ]
-    if baseline:
-        recall, precision = f"  {baseline.name} recall", f"  {baseline.name} precision"
-        rows[0] += recall + precision
-        for number, fault_type in enumerate(run.scores, start=1):
-            score = baseline.scores.get(fault_type)
-            rows[number] += f"{_percent(score.recall if score else None):>{len(recall)}}"
-            rows[number] += f"{_percent(score.precision if score else None):>{len(precision)}}"
-    clean = run.clean
-    alarms = ", ".join(
-        f"{count} {detection.value.replace('_', ' ')}"
-        for detection, count in clean.false_alarms.items()
-    )
-    return "\n".join(
-        [
-            f"Retrieval: {run.retrieval.value.replace('_', ' ')}",
-            *rows,
-            f"  Clean copy: {clean.flagged_claims} of {clean.claims} Claims flagged "
-            f"({_percent(clean.false_alarm_rate)}); false alarms: {alarms or 'none'}",
-            *(
-                [
-                    f"  Clean copy, {baseline.name}: {baseline.clean.flagged_sentences} of "
-                    f"{baseline.clean.sentences} sentences flagged "
-                    f"({_percent(baseline.clean.false_alarm_rate)})"
-                ]
-                if baseline
-                else []
-            ),
-        ]
-    )
-
-
-def _describe_usage(usage: LLMUsage) -> str:
-    return (
-        f"{usage.llm_calls}; {usage.input_tokens:,} input, {usage.output_tokens:,} output tokens; "
-        f"cost {_dollars(usage.cost_usd)}; {_elapsed(usage.duration_seconds)}"
-    )
-
-
-def _print_bench(results: BenchResults, output_dir: Path) -> None:
-    for run in results.runs:
-        print(_describe_bench_run(run))
-        print(f"  LLM calls: {_describe_usage(run.usage)}")
-        if run.baseline:
-            print(f"  LLM calls, {run.baseline.name}: {_describe_usage(run.baseline.usage)}")
+def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
+    results_file = output_dir / "bench.json"
+    console = terminal(sys.stdout)
+    if console:
+        show_bench(console, title, results, results_file)
+    else:
+        for run in results.runs:
+            print(describe_bench_run(run))
+            for line in describe_llm_calls(run):
+                print(f"  {line}")
     # The same faults are planted for every run.
     short = [
-        _FAULT_NAMES[fault_type]
+        FAULT_NAMES[fault_type]
         for fault_type, score in results.runs[0].scores.items()
         if score.planted < results.faults_per_type
     ]
@@ -259,13 +120,27 @@ def _print_bench(results: BenchResults, output_dir: Path) -> None:
             f"{', '.join(short)}",
             file=sys.stderr,
         )
-    if results.labels:
-        verdicts = ", ".join(
-            f"{count} {verdict.value.replace('_', ' ')}"
-            for verdict, count in results.labels.verdicts.items()
-        )
-        print(f"{results.labels.claims} human-verified labels: {verdicts}")
-    print(f"Results: {output_dir / 'bench.json'}")
+    if console is None:
+        if results.labels:
+            print(describe_labels(results.labels))
+        print(f"Results: {results_file}")
+
+
+def _print_findings(
+    title: str, document: FindingsDocument, estimate: Estimate | None, model: str, report: Path
+) -> None:
+    """`estimate` is None for a run that judged nothing with an LLM."""
+    usage = document.usage
+    console = terminal(sys.stdout)
+    if usage is not None and estimate is not None:
+        if console:
+            show_evaluation(console, title, document, usage, estimate, model, report)
+            return
+        print(describe_actual(usage, document.articles_checked, estimate, model))
+    elif console:
+        show_check(console, title, document, report)
+        return
+    print(describe_findings(len(document.findings), report))
 
 
 def _add_wiki_location_arguments(command: argparse.ArgumentParser) -> None:
@@ -330,8 +205,8 @@ def _positive(value: str) -> int:
     return number
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def _parser() -> Parser:
+    parser = Parser(
         prog="llm-wiki-eval",
         description="Read-only faithfulness evaluator for LLM wikis (Karpathy's pattern).",
     )
@@ -409,7 +284,7 @@ def _clear_cache() -> int:
     try:
         cleared = clear_cache(cache_dir)
     except (NotACacheError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _print_error(str(error))
         return 2
     print(f"Cleared the cache at {cache_dir}" if cleared else f"No cache at {cache_dir}")
     return 0
@@ -419,12 +294,15 @@ def _validate_labels(wiki_root: Path, labels_file: Path, layout: Layout) -> int:
     try:
         document = validate_labels(wiki_root, labels_file, layout=layout)
     except InvalidLabelsError as error:
-        print(f"{labels_file} is not valid:", file=sys.stderr)
-        for problem in error.problems:
-            print(f"  {problem}", file=sys.stderr)
+        if console := terminal(sys.stderr):
+            show_error(console, "\n".join(error.problems), title=f"{labels_file} is not valid")
+        else:
+            print(f"{labels_file} is not valid:", file=sys.stderr)
+            for problem in error.problems:
+                print(f"  {problem}", file=sys.stderr)
         return 1
     except (CheckError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _print_error(str(error))
         return 2
     count = len(document.labels)
     waiting = len(unverified_labels(document))
@@ -460,12 +338,13 @@ def main(
     if args.command == "labels":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
 
+    title = f"{args.command} {args.wiki_root}"
     estimates: list[Estimate] = []
     baseline: Baseline | None = None
 
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
-        print(_describe(estimate, args.model), flush=True)
+        _print_estimate(estimate, args.model)
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
@@ -489,40 +368,44 @@ def main(
                     "uv sync --extra baselines",
                     file=sys.stderr,
                 )
-            results = bench(
-                args.wiki_root,
-                providers=providers,
-                output_dir=args.output,
-                layout=layout,
-                seed=args.seed,
-                faults_per_type=args.faults_per_type,
-                retrieval=_BENCH_MODES[args.retrieval],
-                labels_file=args.labels,
-                baseline=baseline,
-                progress=_PrintedProgress(),
-                judging=lambda copy: print(f"Judging the {copy}", file=sys.stderr, flush=True),
-                confirm=confirm,
-            )
+            with _follow(title) as progress:
+                results = bench(
+                    args.wiki_root,
+                    providers=providers,
+                    output_dir=args.output,
+                    layout=layout,
+                    seed=args.seed,
+                    faults_per_type=args.faults_per_type,
+                    retrieval=_BENCH_MODES[args.retrieval],
+                    labels_file=args.labels,
+                    baseline=baseline,
+                    progress=progress,
+                    judging=progress.judging,
+                    confirm=confirm,
+                )
             if results is None:
                 return _not_judged(dry_run=args.dry_run)
-            _print_bench(results, args.output)
+            _print_bench(title, results, args.output)
             return 0
         document: FindingsDocument | None
         if args.command == "eval":
-            document = evaluate(
-                args.wiki_root,
-                providers=make_providers(args.model),
-                output_dir=args.output,
-                layout=layout,
-                progress=_PrintedProgress(),
-                retrieval=RetrievalMode.FULL_CONTEXT if args.full_context else RetrievalMode.HYBRID,
-                selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
-                confirm=confirm,
-            )
+            with _follow(title) as progress:
+                document = evaluate(
+                    args.wiki_root,
+                    providers=make_providers(args.model),
+                    output_dir=args.output,
+                    layout=layout,
+                    progress=progress,
+                    retrieval=RetrievalMode.FULL_CONTEXT
+                    if args.full_context
+                    else RetrievalMode.HYBRID,
+                    selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
+                    confirm=confirm,
+                )
         else:
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        _print_error(str(error))
         if args.command == "eval" and not isinstance(error, (CheckError, OSError)):
             print(
                 "Claims judged so far are saved. Run the same command again to resume.",
@@ -531,9 +414,11 @@ def main(
         return 2
     if document is None:
         return _not_judged(dry_run=args.dry_run)
-    if document.usage is not None and estimates:
-        print(_describe_actual(document.usage, document.articles_checked, estimates[0], args.model))
-    count = len(document.findings)
-    noun = "finding" if count == 1 else "findings"
-    print(f"{count} {noun}. Report: {args.output / 'report.md'}")
+    _print_findings(
+        title,
+        document,
+        estimates[0] if estimates else None,
+        args.model if estimates else "",
+        args.output / "report.md",
+    )
     return 0

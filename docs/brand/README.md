@@ -12,7 +12,8 @@ Article half when one is not.
 | `horizontal.svg` | The same, without motion; also the `label-claims` review page |
 | `symbol.svg`, `symbol-unsupported.svg`, `symbol-animated.svg` | The face without the name |
 | `favicon.svg`, `favicon-unsupported.svg` | Browser tab of a future HTML report, by result; also the `label-claims` review page |
-| `terminal_logo.py` | The face in terminal blocks, for future CLI output |
+
+The command line draws the face in terminal blocks, from `src/llm_wiki_eval/cli/logo.py`.
 
 The `horizontal` files have a `-dark` version for dark backgrounds. The face works on both.
 

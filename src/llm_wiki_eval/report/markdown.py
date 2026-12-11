@@ -72,7 +72,7 @@ def _describe(finding: StructuralDefect) -> tuple[str, str]:
             )
 
 
-def _title(finding: Finding) -> str:
+def finding_title(finding: Finding) -> str:
     match finding:
         case StructuralDefect():
             return _describe(finding)[0]
@@ -125,7 +125,7 @@ def _claim_lines(
     line = finding.location.line
     where = f" (line {line})" if line else " (line not found)"
     return [
-        f"- **{_title(finding)}**{where}: {finding.claim}",
+        f"- **{finding_title(finding)}**{where}: {finding.claim}",
         f'  - Article text: "{finding.article_quote}"',
     ]
 
@@ -164,7 +164,7 @@ def render_markdown(document: FindingsDocument) -> str:
     if not count:
         blocks.append("No findings.")
     else:
-        totals = Counter(_title(finding) for finding in document.findings)
+        totals = Counter(finding_title(finding) for finding in document.findings)
         rows = [f"| {title} | {total} |" for title, total in sorted(totals.items())]
         blocks.append("\n".join(["| Finding | Count |", "| --- | --- |", *rows]))
     if document.articles:
