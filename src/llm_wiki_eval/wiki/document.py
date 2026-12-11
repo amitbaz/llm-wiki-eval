@@ -25,6 +25,25 @@ def _closes(line: str, opener: str) -> bool:
     return bool(match and match[1][0] == opener[0] and len(match[1]) >= len(opener))
 
 
+def prose_lines(text: str) -> list[tuple[int, str]]:
+    """The lines outside fenced code, as (line number, line) pairs."""
+    prose: list[tuple[int, str]] = []
+    open_fence: str | None = None
+
+    for number, line in enumerate(text.splitlines(), start=1):
+        if open_fence:
+            if _closes(line, open_fence):
+                open_fence = None
+            continue
+        opener = _fence_opener(line)
+        if opener:
+            open_fence = opener
+        else:
+            prose.append((number, line))
+
+    return prose
+
+
 def header_lines(text: str) -> list[tuple[int, str]]:
     """The metadata header, as (line number, line) pairs.
 

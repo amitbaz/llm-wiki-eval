@@ -7,10 +7,10 @@ from llm_wiki_eval.core import DefectKind, Finding, FindingsDocument
 def _describe(finding: Finding) -> tuple[str, str]:
     """The title and explanation of a Finding."""
     match finding.defect:
-        case DefectKind.MISSING_RAW_FIELD:
+        case DefectKind.NO_RAW_LINK:
             return (
-                "Structural Defect: missing Raw field",
-                "the Article cannot be verified against any Raw Source.",
+                "Structural Defect: no Raw Link",
+                "the Article links to no Raw Source, so its Claims cannot be judged.",
             )
         case DefectKind.BROKEN_RAW_LINK:
             return (
