@@ -23,3 +23,5 @@ jobs:
       - run: uv run pyright
       - run: uv run lint-imports
       - run: uv run pytest
+      - name: Check the sample Wiki
+        run: uv run llm-wiki-eval check sample --output "$RUNNER_TEMP/sample-report"
