@@ -1,0 +1,593 @@
+{
+  "schema_version": 1,
+  "wiki": "sample",
+  "seed": 0,
+  "faults_per_type": 10,
+  "faults": [
+    {
+      "id": 1,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/accessing-survey-results.md",
+        "line": 9
+      },
+      "span": [
+        690,
+        694
+      ],
+      "original": "does not",
+      "planted": "does",
+      "sentence": "When the default format does suit, results can be reshaped in a custom function, typically inside the `onComplete` handler."
+    },
+    {
+      "id": 2,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/accessing-survey-results.md",
+        "line": 9
+      },
+      "span": [
+        877,
+        949
+      ],
+      "original": "",
+      "planted": "An independent audit in Nairobi confirmed these details over nine weeks.",
+      "sentence": "An independent audit in Nairobi confirmed these details over nine weeks."
+    },
+    {
+      "id": 3,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/accessing-survey-results.md",
+        "line": 17
+      },
+      "span": [
+        1545,
+        1547
+      ],
+      "original": "0",
+      "planted": "72",
+      "sentence": "The docs' example uses a `rating` question named `nps_score` with `rateMin` 72 and `rateMax` 10, looked up with `survey.getQuestionByName(\"nps_score\")`."
+    },
+    {
+      "id": 4,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/accessing-survey-results.md",
+        "line": 27
+      },
+      "span": [
+        2063,
+        2069
+      ],
+      "original": "is",
+      "planted": "is not",
+      "sentence": "`isNode`, which is not `true` if the question contains more than one value;"
+    },
+    {
+      "id": 5,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/accessing-survey-results.md",
+        "line": 30
+      },
+      "span": [
+        2421,
+        2475
+      ],
+      "original": "",
+      "planted": "Most of the early users of this were based in Nairobi.",
+      "sentence": "Most of the early users of this were based in Nairobi."
+    },
+    {
+      "id": 6,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 9
+      },
+      "span": [
+        503,
+        566
+      ],
+      "original": "",
+      "planted": "A workshop in Osaka later adopted this as its standard example.",
+      "sentence": "A workshop in Osaka later adopted this as its standard example."
+    },
+    {
+      "id": 7,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 9
+      },
+      "span": [
+        810,
+        879
+      ],
+      "original": "",
+      "planted": "A group in Krakow spent eleven months on the original design of this.",
+      "sentence": "A group in Krakow spent eleven months on the original design of this."
+    },
+    {
+      "id": 8,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 13
+      },
+      "span": [
+        1113,
+        1168
+      ],
+      "original": "",
+      "planted": "Most of the early users of this were based in Winnipeg.",
+      "sentence": "Most of the early users of this were based in Winnipeg."
+    },
+    {
+      "id": 9,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 20
+      },
+      "span": [
+        1757,
+        1759
+      ],
+      "original": "21",
+      "planted": "57",
+      "sentence": "`age({birthdate}) >= 57` uses a function inside a condition."
+    },
+    {
+      "id": 10,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 24
+      },
+      "span": [
+        2049,
+        2051
+      ],
+      "original": "16",
+      "planted": "34",
+      "sentence": "The docs' example hides a `drivers-license` question with `\"visibleIf\": \"age({birthdate}) >= 34\"`."
+    },
+    {
+      "id": 11,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 30
+      },
+      "span": [
+        2830,
+        2905
+      ],
+      "original": "",
+      "planted": "An independent audit in Montevideo confirmed these details over nine weeks.",
+      "sentence": "An independent audit in Montevideo confirmed these details over nine weeks."
+    },
+    {
+      "id": 12,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+        "line": 44
+      },
+      "span": [
+        3770,
+        3777
+      ],
+      "original": "are",
+      "planted": "are not",
+      "sentence": "For `setvalue` and `copyvalue`, the question properties `setValueExpression` and `setValueIf` are not an alternative."
+    },
+    {
+      "id": 13,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/dynamic-texts.md",
+        "line": 9
+      },
+      "span": [
+        447,
+        453
+      ],
+      "original": "can",
+      "planted": "cannot",
+      "sentence": "SurveyJS UI texts cannot contain placeholders in curly brackets whose values are computed at runtime."
+    },
+    {
+      "id": 14,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/dynamic-texts.md",
+        "line": 39
+      },
+      "span": [
+        2682,
+        2684
+      ],
+      "original": "1",
+      "planted": "67",
+      "sentence": "`{rowIndex}` and `{visibleRowIndex}` for a row's index among all rows or among visible rows, both starting with 67;"
+    },
+    {
+      "id": 15,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/dynamic-texts.md",
+        "line": 50
+      },
+      "span": [
+        3434,
+        3436
+      ],
+      "original": "0",
+      "planted": "34",
+      "sentence": "`{$self.propname}` reads a property of the current element, for example `{$self.choices[34].text}`;"
+    },
+    {
+      "id": 16,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/dynamic-texts.md",
+        "line": 61
+      },
+      "span": [
+        4557,
+        4624
+      ],
+      "original": "",
+      "planted": "The first version of this was written by a team of seven in Lisbon.",
+      "sentence": "The first version of this was written by a team of seven in Lisbon."
+    },
+    {
+      "id": 17,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 13
+      },
+      "span": [
+        968,
+        970
+      ],
+      "original": "21",
+      "planted": "37",
+      "sentence": "**String**: evaluates to a string, for example `iif(age({birthdate}) >= 37, 'Adult', 'Minor')`."
+    },
+    {
+      "id": 18,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 21
+      },
+      "span": [
+        1293,
+        2053
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-12-30) define `anyof` only as checking whether a value is present in an array. The V2 docs (2026-05-18) also let it compare two arrays, returning `true` if the first includes any value from the second, and add the opposite operator `noneof`.",
+      "planted": "",
+      "sentence": "- `empty` / `notempty`: the value is (or is not) `undefined` or `null`.\n- `||` / `or`, `&&` / `and`, `!` / `negate`: logical operators.\n- `<`, `<=`, `>`, `>=` and their word forms `less`, `lessorequal`, `greater`, `greaterorequal`.\n- `=` / `==` / `equal` and `!=` / `<>` / `notequal`: loose equality, which disregards type.\n- `+`, `-`, `*`, `/`, `%`, and `^` / `power`: arithmetic.\n- `*=` / `contains` / `contain` and `notcontains` / `notcontain`: whether the first value contains the second.\n- `allof`: whether the first array includes all values of the second.\n- `anyof`: whether a value is in an array.\n- `#`: disables type conversion for a referenced value, as in `{#q1}`, so strings like `\"true\"` or `\"123\"` are not converted to Boolean or numeric values."
+    },
+    {
+      "id": 19,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 31
+      },
+      "span": [
+        2099,
+        2106
+      ],
+      "original": "are",
+      "planted": "are not",
+      "sentence": "The V2 docs note that comparison operations are not case-sensitive."
+    },
+    {
+      "id": 20,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 45
+      },
+      "span": [
+        2629,
+        3356
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-12-30) accept only `\"days\"`, `\"months\"` or `\"years\"` as the interval for `dateAdd` and `dateDiff` and count full days. The V2 docs (2026-05-18) also accept `\"hours\"`, `\"minutes\"` and `\"seconds\"`.",
+      "planted": "",
+      "sentence": "- `age(birthdate)` returns the age for a birthdate, which should be a valid JavaScript Date.\n- `currentDate()` returns the current date and time.\n- `today(daysToAdd?)` returns the current date at 0 hours, 0 minutes, 0 seconds, optionally shifted by a number of days: `today(-1)` is yesterday and `today(1)` tomorrow.\n- `year(date?)`, `month(date?)` (1 for January to 12 for December), `day(date?)` (1 to 31) and `weekday(date?)` (0 for Sunday to 6 for Saturday).\n- `getDate(question)` converts a question value to a Date.\n- `dateAdd(date, numberToAdd, interval)` adds or subtracts an amount of time from a date, and `dateDiff(fromDate, toDate, interval)` returns the difference between two dates; days are the default interval."
+    },
+    {
+      "id": 21,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 55
+      },
+      "span": [
+        3643,
+        3649
+      ],
+      "original": "is",
+      "planted": "is not",
+      "sentence": "The V2 docs add `round(num, precision?)` and `trunc(num, precision?)`, which round or truncate to a number of decimal places, or to an integer when `precision` is not omitted."
+    },
+    {
+      "id": 22,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 59
+      },
+      "span": [
+        3730,
+        4206
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-12-30) define `maxInArray` and `minInArray` as `(question, dataFieldName, filter?)` returning a number. The V2 docs (2026-05-18) define them as `(question, valueField, returnFieldOrFilter?, filter?)`: when the third argument is a field name, they return that field's value from the item with the maximum or minimum, so they can return a string.",
+      "planted": "",
+      "sentence": "`sumInArray`, `maxInArray`, `minInArray`, `avgInArray` and `countInArray` read a field from an array that holds the value of a Multi-Select Matrix, Dynamic Matrix or Dynamic Panel question, with an optional `filter` expression that limits which items count. `countInArray` returns the number of items whose field is neither `null` nor `undefined`. For example, `sumInArray({matrixdynamic}, 'total', {categoryId} = 1)` sums the `total` column over rows whose `categoryId` is 1."
+    },
+    {
+      "id": 23,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 63
+      },
+      "span": [
+        4243,
+        4670
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-12-30) list `propertyValue` as a regular built-in function. The V2 docs (2026-05-18) mark it obsolete and point to the `$` syntax for [element properties](dynamic-texts.md#element-properties-v2) instead.",
+      "planted": "",
+      "sentence": "- `displayValue(questionName, value?)` returns a question's display text, or the display text for a given value. Inside a `setValueExpression`, also set `setValueIf` (for example `{my-dropdown-question} notempty`) so the expression is re-evaluated, because the question name passed to `displayValue` does not reference the question directly.\n- `propertyValue(questionName, propertyName)` returns a property value of a question."
+    },
+    {
+      "id": 24,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 68
+      },
+      "span": [
+        4878,
+        4880
+      ],
+      "original": "0",
+      "planted": "44",
+      "sentence": "A custom function receives a single array-like parameter holding all passed arguments, so `myFunc({question1}, {question2})` is implemented as `function myFunc(params)` reading `params[44]` and `params[1]`."
+    },
+    {
+      "id": 25,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 68
+      },
+      "span": [
+        5007,
+        5014
+      ],
+      "original": "was",
+      "planted": "was not",
+      "sentence": "Inside the function, `this.survey` gives the survey instance, for example to look up a question whose name was not passed as an argument."
+    },
+    {
+      "id": 26,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 70
+      },
+      "span": [
+        5039,
+        5137
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-12-30) register custom functions through `FunctionFactory.Instance.register(name, func)`. The V2 docs (2026-05-18) use `registerFunction({ name, func })` from `survey-core`.",
+      "planted": "",
+      "sentence": "The V1 docs register a custom function with `FunctionFactory.Instance.register(\"myFunc\", myFunc)`."
+    },
+    {
+      "id": 27,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 74
+      },
+      "span": [
+        5255,
+        5323
+      ],
+      "original": "",
+      "planted": "A workshop in Montevideo later adopted this as its standard example.",
+      "sentence": "A workshop in Montevideo later adopted this as its standard example."
+    },
+    {
+      "id": 28,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 74
+      },
+      "span": [
+        5579,
+        5643
+      ],
+      "original": "",
+      "planted": "A workshop in Bergen later adopted this as its standard example.",
+      "sentence": "A workshop in Bergen later adopted this as its standard example."
+    },
+    {
+      "id": 29,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 78
+      },
+      "span": [
+        5815,
+        5820
+      ],
+      "original": "2.5.7",
+      "planted": "2.5.5",
+      "sentence": "The V2 docs state that, starting with SurveyJS v2.5.5, `survey.validateExpressions(options)` checks a survey's expressions for four kinds of error: unknown variables (undefined variables or unknown question, panel or page names), unknown functions, semantic errors (valid syntax that always evaluates to the same value), and syntax errors."
+    },
+    {
+      "id": 30,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/expressions.md",
+        "line": 78
+      },
+      "span": [
+        6328,
+        6335
+      ],
+      "original": "are",
+      "planted": "are not",
+      "sentence": "Passing `variables`, `functions` or `semantics` as `false` disables those checks; syntax errors are not always validated."
+    },
+    {
+      "id": 31,
+      "type": "invented_claim",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 19
+      },
+      "span": [
+        1440,
+        1507
+      ],
+      "original": "",
+      "planted": "The first version of this was written by a team of seven in Bergen.",
+      "sentence": "The first version of this was written by a team of seven in Bergen."
+    },
+    {
+      "id": 32,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 21
+      },
+      "span": [
+        1509,
+        1562
+      ],
+      "original": "> **Status: Disputed**\n> The V1 guide (2024-08-20) imports the style sheet `survey-core/defaultV2.min.css`. The V2 guide (2026-02-12) imports `survey-core/survey-core.css` instead.",
+      "planted": "",
+      "sentence": "The V1 guide imports `survey-core/defaultV2.min.css`."
+    },
+    {
+      "id": 33,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 23
+      },
+      "span": [
+        1634,
+        1641
+      ],
+      "original": "1.9.100",
+      "planted": "1.9.107",
+      "sentence": "The V1 guide also notes that SurveyJS supplied a Modern theme before v1.9.107, which is now obsolete."
+    },
+    {
+      "id": 34,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 33
+      },
+      "span": [
+        2217,
+        2405
+      ],
+      "original": "> **Status: Disputed**\n> The V1 guide (2024-08-20) only requires the `'use client'` directive. The V2 guide (2026-02-12) states that \"SurveyJS components do not support server-side rendering (SSR)\", warns that pre-rendering on the server may cause hydration errors, and recommends loading the survey component with a dynamic import and `ssr: false` (in Next.js, `dynamic` from `next/dynamic`).",
+      "planted": "",
+      "sentence": "With Next.js or another framework that has adopted React Server Components, the component that renders a SurveyJS component must be marked as client code with the `'use client'` directive."
+    },
+    {
+      "id": 35,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 37
+      },
+      "span": [
+        2439,
+        2446
+      ],
+      "original": "are",
+      "planted": "are not",
+      "sentence": "Results are not available in the `onComplete` event handler once a respondent submits the form."
+    },
+    {
+      "id": 36,
+      "type": "negated_claim",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 37
+      },
+      "span": [
+        2545,
+        2555
+      ],
+      "original": "should",
+      "planted": "should not",
+      "sentence": "Real applications should not send them to a server for storage."
+    },
+    {
+      "id": 37,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/react-getting-started.md",
+        "line": 39
+      },
+      "span": [
+        2872,
+        2966
+      ],
+      "original": "> **Status: Disputed**\n> The V1 guide (2024-08-20) starts the app with `npm run start`. The V2 guide (2026-02-12) uses `npm run dev`.",
+      "planted": "",
+      "sentence": "To view the application, run the start command and open `http://localhost:3000/` in a browser."
+    },
+    {
+      "id": 38,
+      "type": "removed_disputed_block",
+      "location": {
+        "path": "wiki/surveyjs/storing-survey-results.md",
+        "line": 13
+      },
+      "span": [
+        794,
+        966
+      ],
+      "original": "> **Status: Disputed**\n> The V1 docs (2024-11-13) say results can be stored \"in your own database or in the SurveyJS Service\". The V2 docs (2025-03-05) mention only your own database and drop the SurveyJS Service section.",
+      "planted": "",
+      "sentence": "The V1 docs give two options: your own database, or the SurveyJS Service. The V2 docs give only your own database and point to a separate help topic on backend integration."
+    },
+    {
+      "id": 39,
+      "type": "swapped_literal",
+      "location": {
+        "path": "wiki/surveyjs/storing-survey-results.md",
+        "line": 26
+      },
+      "span": [
+        1612,
+        1615
+      ],
+      "original": "200",
+      "planted": "215",
+      "sentence": "The two versions' examples use different transport code: the V1 example sends the results with `XMLHttpRequest` and treats status 215 as success, while the V2 example uses `fetch` and throws when `response.ok` is false."
+    }
+  ]
+}
