@@ -136,7 +136,7 @@ uv run python .agents/skills/label-claims/scripts/review_labels.py open <wiki ro
 ```
 
 It opens a browser page that shows every label without `verified_by: "human"`, one at a time, with
-its quotes marked in the surrounding text. The human approves each or rejects it with a reason, then
+its quotes marked in the surrounding text. The human approves each, with a comment if they like, or rejects it with a reason, then
 clicks **Submit review**. The command runs until then, which can take an hour, so run it in the
 background if your harness can, and read the address it prints from its output.
 
@@ -157,7 +157,7 @@ user the command instead.
 ## 7. Act on the review
 
 The review is in `<labels file name>-review.json` beside the labels file: a `decision` and a `reason`
-per label, and `status: "complete"` once submitted. Only the page writes this file. Never write or
+(the comment, if approved) per label, and `status: "complete"` once submitted. Only the page writes this file. Never write or
 edit it, or set `verified_by` yourself: that would pass your own opinion off as the human's.
 
 ```sh
@@ -165,12 +165,16 @@ uv run python .agents/skills/label-claims/scripts/review_labels.py apply <labels
 ```
 
 This sets `verified_by` to `"human"` on the approved labels and prints the rejected ones with their
-reasons. For each rejected label, read the Raw Sources again with the reason in mind:
+reasons, and any comments on approved ones. For each rejected label, read the Raw Sources again with the reason in mind:
 
 - **The reason holds**: fix the label, or remove it if the Claim is not worth labeling. If the same
   mistake is in other labels, fix those too, and set a changed label's `verified_by` back to `null`.
 - **The Raw Sources say otherwise**: keep the Verdict, and answer the objection in the label's
   `reason` and `evidence`. The human decides again, so do not give in to a reason the text refutes.
+
+Act on a comment on an approved label too, or answer it. The human approved the label as it stands, so
+leave it alone unless the comment asks for a change; a label you change needs a new review, so set its
+`verified_by` back to `null`.
 
 Then validate (step 5) and open the page again (step 6). It shows only the labels still waiting, each
 with the reason it was rejected for. Repeat until none are left, and tell the user what you changed.

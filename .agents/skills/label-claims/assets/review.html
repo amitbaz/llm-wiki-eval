@@ -55,9 +55,12 @@
   .muted { color: var(--muted); font-size: .875rem; }
   .passage, details { border: 1px solid var(--border); border-radius: 6px; margin-bottom: .75rem;
     background: var(--surface); }
-  .passage p, summary { padding: .45rem .8rem; font-size: .85rem; color: var(--muted);
+  .bar, summary { padding: .45rem .8rem; font-size: .85rem; color: var(--muted);
     overflow-wrap: anywhere; }
-  .passage p { border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; gap: .75rem; }
+  .bar > :first-child { flex: 1; }
+  .passage .bar { border-bottom: 1px solid var(--border); }
+  .copy { flex: none; padding: .15rem .6rem; font-size: .8rem; }
   summary { cursor: pointer; }
   pre { padding: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem;
     overflow-y: auto; font: .85rem/1.6 ui-monospace, Menlo, monospace; }
@@ -72,9 +75,9 @@
   #reject[aria-pressed=true] { background: var(--text); border-color: var(--text); color: var(--bg);
     font-weight: 600; }
   #decide .spacer { flex: 1; }
-  #why { margin-bottom: .75rem; }
-  #why label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
-  textarea { width: 100%; min-height: 4.5rem; padding: .6rem; border-radius: 6px; resize: vertical;
+  #decide #why { display: block; margin-bottom: .75rem; }
+  #why .bar { padding: 0; margin-bottom: .3rem; color: inherit; font-weight: 600; }
+  textarea { width: 100%; height: 3.6rem; min-height: 3.6rem; padding: .6rem; border-radius: 6px; resize: vertical;
     border: 1px solid var(--border); background: var(--bg); }
   #message { font-weight: 600; font-size: .9rem; }
   #message:not(:empty) { margin-bottom: .6rem; }
@@ -103,9 +106,9 @@
   <article id="label" tabindex="-1"></article>
   <section id="decide" aria-label="Your decision">
     <div id="message" role="alert"></div>
-    <div id="why" hidden>
-      <label for="reason">What is wrong with this label?</label>
-      <textarea id="reason" placeholder="For example: the quote is about V1, not V2"></textarea>
+    <div id="why">
+      <div class="bar"><label for="reason"></label></div>
+      <textarea id="reason"></textarea>
     </div>
     <div>
       <button id="approve" title="Shortcut: A">✓ Approve</button>
@@ -144,6 +147,21 @@ function highlighted(text, quote) {
   ];
 }
 
+function copyButton(name, text) {
+  const button = element("button", "copy", "Copy");
+  button.setAttribute("aria-label", `Copy ${name}`);
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text());
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Not copied";
+    }
+    setTimeout(() => { button.textContent = "Copy"; }, 1500);
+  });
+  return button;
+}
+
 /** The quote with the lines around it, enough to see whether it is taken out of context. */
 function passage(path, quote) {
   const text = files[path];
@@ -153,7 +171,8 @@ function passage(path, quote) {
   const last = first + quote.split("\n").length - 1;
   const around = lines.slice(Math.max(0, first - 4), last + 5).join("\n");
   return element("div", "passage",
-    element("p", "", `${path}, line ${first + 1}`),
+    element("div", "bar", element("span", "", `${path}, line ${first + 1}`),
+      copyButton(`the passage from ${path}`, () => around)),
     element("pre", "", ...highlighted(around, quote)));
 }
 
@@ -178,7 +197,9 @@ function showLabel() {
   parts.push(...label.evidence.map((each) => passage(each.raw_source, each.quote)));
   parts.push(element("h3", "", "Every Raw Source this Article links to"));
   parts.push(...linked[label.article].map((path) =>
-    element("details", "", element("summary", "", path), element("pre", "", files[path]))));
+    element("details", "", element("summary", "", path),
+      element("div", "bar", element("span"), copyButton(path, () => files[path])),
+      element("pre", "", files[path]))));
   const { model, effort, agent } = label.proposed_by;
   parts.push(element("p", "muted",
     `Proposed by ${[model, effort && `${effort} effort`, agent].filter(Boolean).join(", ")}`));
@@ -207,7 +228,8 @@ function update() {
   const { decision } = decisions[current];
   $("approve").setAttribute("aria-pressed", decision === "approve");
   $("reject").setAttribute("aria-pressed", decision === "reject");
-  $("why").hidden = decision !== "reject";
+  document.querySelector("#why label").textContent = decision === "reject"
+    ? "What is wrong with this label?" : "Comment (optional, unless you reject)";
   $("previous").disabled = current === 0;
   $("next").disabled = current === labels.length - 1;
   document.querySelectorAll("nav button").forEach((button, index) => {
@@ -322,6 +344,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   action();
 });
+document.querySelector("#why .bar").append(copyButton("your comment", () => $("reason").value));
 buildNav();
 showLabel();
 </script>

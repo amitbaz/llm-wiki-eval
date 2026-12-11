@@ -5,7 +5,8 @@
 
 `open` serves a page with one unverified label at a time, to approve or to reject with a reason. It
 saves the review beside the labels file as the human works, and exits once they submit it. `apply`
-then marks the approved labels as verified by a human and lists the rejected ones.
+then marks the approved labels as verified by a human, and lists the rejected ones and any comments
+on the approved ones.
 """
 
 import argparse
@@ -240,6 +241,7 @@ def apply_review(labels_file: Path) -> None:
     by_fingerprint = {fingerprint(label): label for label in document["labels"]}
     approved = 0
     changed: list[str] = []
+    commented: list[Json] = []
     rejected: list[Json] = []
     for entry in review["reviews"]:
         label = by_fingerprint.get(entry["fingerprint"])
@@ -250,11 +252,16 @@ def apply_review(labels_file: Path) -> None:
         else:
             label["verified_by"] = "human"
             approved += 1
+            if entry["reason"]:
+                commented.append(entry)
     write_json(labels_file, document)
     print(f"{approved} approved and now verified by a human, {len(rejected)} rejected.")
     for entry in rejected:
         print(f"\nRejected: {entry['claim']}\n  Article: {entry['article']}")
         print(f"  Reason: {entry['reason']}")
+    for entry in commented:
+        print(f"\nApproved with a comment: {entry['claim']}\n  Article: {entry['article']}")
+        print(f"  Comment: {entry['reason']}")
     for claim in changed:
         print(f"\nChanged after it was approved, so it needs another review: {claim}")
 

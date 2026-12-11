@@ -200,7 +200,7 @@ judge, and a human verifies every one:
    character for character, and the Article must link to that Raw Source. A Claim may be labeled only once. A Supported or
    Contradicted label needs at least one evidence quote.
 3. Review the labels on the web page the skill opens. It shows each label with its quotes marked in
-   the surrounding text; approve it, or reject it with a reason, and then submit. The agent marks the
+   the surrounding text; approve it, with a comment if you like, or reject it with a reason, and then submit. The agent marks the
    approved labels `verified_by: "human"`, fixes the rejected ones and asks you again about those. To
    open the page yourself:
 

@@ -112,6 +112,19 @@ def test_submitted_review_verifies_only_the_approved_labels(
     assert "Wrong press." in output
 
 
+def test_comment_on_an_approved_label_reaches_the_agent(
+    wiki: Path, labels: Labels, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = labels(proposed())
+    commented = {"decision": "approve", "reason": "Label the lid too."}
+    review_of(wiki, labels_file).save([commented], submit=True)
+
+    apply_review(labels_file)
+
+    assert verified(labels_file) == ["human"]
+    assert "Comment: Label the lid too." in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("unfinished", [UNDECIDED, rejected("  ")])
 def test_refuses_to_submit_an_unfinished_review(
     wiki: Path, labels: Labels, unfinished: dict[str, Any]
