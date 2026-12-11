@@ -10,7 +10,7 @@ human verifies them. So a wrong label costs more than a missing one, and every q
 human confirm your Verdict in seconds.
 
 Terms in capitals are defined in `GLOSSARY.md` at the root of the `llm-wiki-eval` repo. Run the
-commands below from that repo.
+commands below from that repo, with absolute paths.
 
 ## 1. Settle the inputs
 
@@ -18,10 +18,11 @@ commands below from that repo.
   have other names, pass `--wiki-dir` and `--raw-dir` to the validator.
 - **Labels file**: where the user says, otherwise `labels.json` in the current directory. If it
   exists, keep its labels as they are and add to them: a human may have verified some.
-- **How many**: about 20 unless told otherwise. Include any Claims the user names.
+- **How many**: about 20, plus any Claims the user names. If the user only names Claims, label just
+  those. Skip a Claim the file already labels, and tell the user.
 - **Who you are**: the exact model ID your provider uses (such as `claude-opus-5-5`, not "Opus"),
-  your reasoning effort setting if you have one, and your harness (`claude-code`, `codex`,
-  `antigravity`, ...). Ask the user for the model ID if you cannot tell; a guessed ID makes the
+  your reasoning effort setting if you can tell it (Claude Code sets `$CLAUDE_EFFORT`), and your
+  harness (`claude-code`, `codex`, `antigravity`, ...). Ask the user for the model ID if you cannot tell; a guessed ID makes the
   label impossible to reproduce. The judge is Claude Haiku by default; labels should come from a
   stronger model, so if you are not one, tell the user before you start.
 
@@ -37,6 +38,10 @@ A Claim is one self-contained factual assertion. It names its subject instead of
 it can be checked on its own. Take Claims from the prose, not from titles, code blocks, links or
 lines starting with `>` (metadata, `Status: Disputed` blocks). Keep an attribution such as "according
 to the team" in the Claim, since it has to hold too.
+
+Split a sentence into one Claim per fact that could be wrong on its own: "10,000 users and 42K
+repositories" is two. Never split a comparison by Raw Source: "both guides require a license" is one
+Comparative Claim, not one per guide.
 
 Spread them over the Articles and over kinds of fact: numbers, dates, behaviour, negations,
 Comparative Claims. Choose for variety, not because a Verdict is easy. Do not invent or distort
@@ -60,14 +65,17 @@ A figure that differs is a contradiction only if it is for the same thing at the
 count does not contradict a newer one; that is `not_found`, with the older passage as evidence.
 
 If one Raw Source supports the Claim and another contradicts it, the Verdict is `supported`; quote
-both and say so in `reason`.
+both, say so in `reason`, and report it in step 6: the Article may be hiding a disagreement.
 
 Set `comparative` to `true` when the Claim is about how two or more Raw Sources relate (the same,
 different, added, removed, present in both), so only the Raw Sources together can support it.
 "The V2 guide no longer mentions templates" is comparative. "In V2, the index starts at 0" is not:
 it names a version but one Raw Source settles it. Nor is "Quill 2 is faster than Quill 1" when a
 single Raw Source says so. For a Comparative Claim, judge all the linked Raw Sources together and
-quote each one the comparison rests on. An absence cannot be quoted; explain it in `reason`.
+quote each one the comparison rests on. It is `supported` only if the whole comparison holds: one
+Raw Source backing its own half is not enough, and if the other says otherwise it is `contradicted`.
+"V2 adds dark mode" is not comparative when the V2 guide itself calls dark mode new. An absence
+cannot be quoted; explain it in `reason`.
 
 ## 4. Write the labels file
 
@@ -100,7 +108,7 @@ quote each one the comparison rests on. An absence cannot be quoted; explain it 
   the shortest span that settles the Verdict; use several when it rests on separate passages. Copy both character for character from the
   file: same case, punctuation, Markdown and spacing, with a line break written as `\n`.
 - `evidence` needs at least one quote unless the Verdict is `not_found`, where `[]` is fine.
-- Leave out `effort` if you have no such setting. No other fields are allowed.
+- Leave out `effort` if you have no such setting or cannot tell it. No other fields are allowed.
 - `verified_by` stays `null`. Only a human's own check may set it to `"human"`; the benchmark relies
   on that to not grade a model against another model.
 
@@ -108,6 +116,8 @@ quote each one the comparison rests on. An absence cannot be quoted; explain it 
 
 ```sh
 uv run llm-wiki-eval labels validate <wiki root> <labels file>
+# with other folder names:
+uv run llm-wiki-eval labels validate <wiki root> <labels file> --wiki-dir pages --raw-dir sources
 ```
 
 It checks the schema and that every quote is verbatim. If a quote is rejected, go back to the file
@@ -121,4 +131,5 @@ every `contradicted` and `not_found`, every Comparative Claim, and any you were 
 user to check each label against its quotes and set `verified_by` to `"human"` on those they agree
 with. `bench --labels <labels file>` refuses the file until all are.
 
-List any mistakes you noticed in the Wiki separately.
+List separately any mistakes you noticed in the Wiki, and any linked Raw Sources that disagree where
+the Article gives only one side.

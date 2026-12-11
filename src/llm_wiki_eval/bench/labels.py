@@ -51,7 +51,8 @@ class LabeledClaim(_LabelsModel):
     comparative: bool
     """Whether this is a Comparative Claim."""
     verdict: Verdict
-    """Against the Article's linked Raw Sources together: Supported when any supports the Claim."""
+    """Over all the Article's linked Raw Sources: Supported when any supports the Claim, or for a
+    Comparative Claim when they support it together."""
     reason: _NonBlank
     evidence: tuple[Evidence, ...]
     """May be empty only for Not Found: there is no passage to quote."""

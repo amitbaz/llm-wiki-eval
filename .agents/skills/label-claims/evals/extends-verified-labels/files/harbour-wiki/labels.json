@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "claim": "The harbour opened in 1931.",
+      "article": "pages/harbour.md",
+      "article_quote": "The harbour opened in 1931.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The harbour opened in 1931."
+        }
+      ],
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The harbour's lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "article_quote": "Its lighthouse is 24 metres tall.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The lighthouse stands 24 metres tall."
+        }
+      ],
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": "human"
+    }
+  ]
+}

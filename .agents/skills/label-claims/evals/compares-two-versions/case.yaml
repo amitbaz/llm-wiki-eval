@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: compares-two-versions
+expected_outcome: |
+  labels.json validates, and the claims comparing the V1 and V2 guides, the planted wrong claims and the uncited one get the right flag and Verdict.
+context:
+  scaffold_script: place-files.sh
