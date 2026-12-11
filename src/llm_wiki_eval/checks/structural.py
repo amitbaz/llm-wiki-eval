@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from llm_wiki_eval.checks.literals import appears_in, candidates_in, normalize
-from llm_wiki_eval.core import DefectKind, Finding, FindingType, Location
+from llm_wiki_eval.core import DefectKind, Finding, Location, StructuralDefect
 from llm_wiki_eval.wiki import Article, Index, RawSource, Wiki
 
 
@@ -11,9 +11,8 @@ def _defect(
     *,
     line: int | None = None,
     evidence: str | None = None,
-) -> Finding:
-    return Finding(
-        type=FindingType.STRUCTURAL_DEFECT,
+) -> StructuralDefect:
+    return StructuralDefect(
         defect=kind,
         location=Location(path=file.path, line=line),
         evidence=evidence,

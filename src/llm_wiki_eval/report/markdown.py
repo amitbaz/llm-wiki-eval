@@ -1,11 +1,24 @@
 from collections import Counter
 from itertools import groupby
 
-from llm_wiki_eval.core import DefectKind, Finding, FindingsDocument
+from llm_wiki_eval.core import (
+    DefectKind,
+    Finding,
+    FindingsDocument,
+    StructuralDefect,
+    UnsupportedClaim,
+    Verdict,
+)
+
+_VERDICT_NAMES = {
+    Verdict.SUPPORTED: "Supported",
+    Verdict.CONTRADICTED: "Contradicted",
+    Verdict.NOT_FOUND: "Not Found",
+}
 
 
-def _describe(finding: Finding) -> tuple[str, str]:
-    """The title and explanation of a Finding."""
+def _describe(finding: StructuralDefect) -> tuple[str, str]:
+    """The title and explanation of a Structural Defect."""
     match finding.defect:
         case DefectKind.NO_RAW_LINK:
             return (
@@ -50,30 +63,82 @@ def _describe(finding: Finding) -> tuple[str, str]:
             )
 
 
+def _title(finding: Finding) -> str:
+    match finding:
+        case StructuralDefect():
+            return _describe(finding)[0]
+        case UnsupportedClaim():
+            return f"Unsupported Claim ({_VERDICT_NAMES[finding.verdict]})"
+
+
+def _quoted(text: str, indent: str) -> str:
+    return "\n".join(f"{indent}> {line}".rstrip() for line in text.splitlines())
+
+
 def _bullet(finding: Finding) -> str:
-    title, explanation = _describe(finding)
     line = finding.location.line
-    where = f" (line {line})" if line else ""
-    return f"- **{title}**{where}: {explanation}"
+    match finding:
+        case StructuralDefect():
+            title, explanation = _describe(finding)
+            where = f" (line {line})" if line else ""
+            return f"- **{title}**{where}: {explanation}"
+        case UnsupportedClaim():
+            where = f" (line {line})" if line else " (line not found)"
+            parts = [
+                f"- **{_title(finding)}**{where}: {finding.claim}",
+                f'  - Article text: "{finding.article_quote}"',
+            ]
+            for source in finding.sources:
+                verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
+                if source.passage is None:
+                    parts.append(f"{verdict}{source.reason} (Judged against the whole Raw Source.)")
+                else:
+                    parts.append(f"{verdict}{source.reason}")
+                    parts.append(f"    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n")
+            return "\n".join(parts)
 
 
 def _path_of(finding: Finding) -> str:
     return finding.location.path
 
 
+def _score(score: float | None) -> str:
+    return "n/a (no Claims)" if score is None else f"{score:.0%}"
+
+
 def render_markdown(document: FindingsDocument) -> str:
     count = len(document.findings)
-    blocks = [
-        "# Wiki evaluation report",
-        f"Wiki: `{document.wiki}`\nArticles checked: {document.articles_checked}",
-        "## Summary",
-    ]
+    header = [f"Wiki: `{document.wiki}`"]
+    if document.model:
+        header.append(f"Model: `{document.model}`")
+    header.append(f"Articles checked: {document.articles_checked}")
+    blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
     if not count:
         blocks.append("No findings.")
     else:
-        totals = Counter(_describe(finding)[0] for finding in document.findings)
+        totals = Counter(_title(finding) for finding in document.findings)
         rows = [f"| {title} | {total} |" for title, total in sorted(totals.items())]
         blocks.append("\n".join(["| Finding | Count |", "| --- | --- |", *rows]))
+    if document.articles:
+        worst_first = sorted(
+            document.articles,
+            key=lambda article: (
+                article.faithfulness_score is None,
+                article.faithfulness_score or 0.0,
+            ),
+        )
+        rows = [
+            f"| {article.path} | {_score(article.faithfulness_score)} | {len(article.claims)} |"
+            for article in worst_first
+        ]
+        blocks.append("## Faithfulness Score per Article")
+        blocks.append(
+            "Share of each Article's Claims that its linked Raw Sources support, worst first."
+        )
+        blocks.append(
+            "\n".join(["| Article | Faithfulness Score | Claims |", "| --- | --- | --- |", *rows])
+        )
+    if count:
         blocks.append("## Findings")
         for path, findings in groupby(sorted(document.findings, key=_path_of), key=_path_of):
             blocks.append(f"### {path}")

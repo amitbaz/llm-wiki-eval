@@ -3,9 +3,11 @@
 from pathlib import Path
 
 import pytest
-from conftest import MakeWiki
+from conftest import RAW, MakeWiki
+from fakes import NOT_FOUND, FakeLLM
 
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.core import Providers
 
 
 def test_writes_reports_to_a_default_directory_in_the_current_directory(
@@ -72,3 +74,57 @@ def test_raw_and_wiki_folder_names_can_be_overridden(
 
     assert status == 0
     assert "0 findings" in capsys.readouterr().out
+
+
+def test_eval_judges_with_claude_haiku_unless_told_otherwise(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": "# Colour\n\nSee [[here]].\n", "raw/here.md": RAW})
+    models: list[str] = []
+
+    def providers(model: str) -> Providers:
+        models.append(model)
+        return Providers(llm=FakeLLM(name=model))
+
+    default = main(["eval", str(wiki), "-o", str(tmp_path / "a")], make_providers=providers)
+    chosen = main(
+        ["eval", str(wiki), "-o", str(tmp_path / "b"), "--model", "claude-other"],
+        make_providers=providers,
+    )
+
+    assert (default, chosen) == (0, 0)
+    assert models == ["claude-haiku-5-5", "claude-other"]
+    assert "0 findings" in capsys.readouterr().out
+
+
+def test_eval_reports_progress_per_article_on_stderr(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    linked = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue.\n"
+    wiki = make_wiki(
+        {
+            "wiki/a.md": linked.format(title="Alpha"),
+            "wiki/b.md": linked.format(title="Beta"),
+            "wiki/unlinked.md": "# Gamma\n\nNo sources.\n",
+            "raw/here.md": RAW,
+        }
+    )
+    llm = FakeLLM(
+        claims={
+            "# Alpha": [("Widgets are blue.", "Widgets are blue.")],
+            "# Beta": [
+                ("Widgets are blue.", "Widgets are blue."),
+                ("Widgets are big.", "Widgets are blue."),
+            ],
+        },
+        verdicts={("Widgets are big.", "Widgets are blue."): (NOT_FOUND, "Size not covered.")},
+    )
+
+    main(["eval", str(wiki), "-o", str(tmp_path / "out")], make_providers=lambda _: Providers(llm))
+
+    assert capsys.readouterr().err.splitlines() == [
+        "[1/2] wiki/a.md",
+        "      1 Claim, 0 unsupported, Faithfulness Score 100%",
+        "[2/2] wiki/b.md",
+        "      2 Claims, 1 unsupported, Faithfulness Score 50%",
+    ]

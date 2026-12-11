@@ -1,5 +1,6 @@
 """Builds small hand-made fixture Wikis on disk."""
 
+import hashlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -29,3 +30,13 @@ def make_wiki(tmp_path: Path) -> MakeWiki:
         return root
 
     return build
+
+
+def tree_hash(root: Path) -> str:
+    """Changes when any file or folder under root is added, removed or edited."""
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        if path.is_file():
+            digest.update(path.read_bytes() + b"\0")
+    return digest.hexdigest()

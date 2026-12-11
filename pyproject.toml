@@ -5,6 +5,9 @@ description = "Read-only faithfulness evaluator for LLM wikis (Karpathy's patter
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.20.0",
+    "deepeval==4.3.7",
+    "langgraph>=1.3.2",
     "pydantic>=2.14.4",
 ]
 
@@ -41,6 +44,8 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# DeepEval brings pytest plugins for its own test runs; ours use neither.
+addopts = "-p no:deepeval -p no:asyncio"
 pythonpath = ["scripts"]
 
 [tool.importlinter]

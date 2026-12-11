@@ -67,7 +67,9 @@ class RawSource:
     """Relative to the Wiki root."""
     resolved: Path
     body: str
-    """The text without its title and metadata header, which are bookkeeping, not evidence."""
+    """The text without its title, metadata header and fenced code, as literal checks read it."""
+    text: str
+    """The whole file, as the judge reads it: title, metadata header and code carry facts too."""
     logged_no_material: bool
     """The log records that its ingest added no material, so no Article needs to link to it."""
 
@@ -191,6 +193,7 @@ def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource
         path=relative,
         resolved=path.resolve(),
         body="\n".join(line for _, line in parse_document(text).body),
+        text=text,
         logged_no_material=relative in no_material,
     )
 
