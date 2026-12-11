@@ -27,8 +27,17 @@ commit, and the MIT licence attribution.
 
 ## Articles
 
-`wiki/` is empty until the Raw Sources are compiled into Articles, so `check` reports every Raw
-Source as unreferenced for now.
+`wiki/surveyjs/` holds six Articles compiled from the Raw Sources with the
+[`karpathy-llm-wiki`](https://github.com/Astro-Han/karpathy-llm-wiki) skill, ingesting the Raw
+Sources one at a time in order of Published date, so each V2 doc was compiled into the Article its
+V1 doc had created. Where the versions disagree, the Article carries a `Status: Disputed` block.
+
+- Compiled by: Claude Opus 5.5 (`claude-opus-5-5`) in Claude Code
+- Compiled on: 2026-12-11
+
+The compiled sample is frozen: Planted Faults are always applied to a copy, never to these files.
+`wiki/index.md` and `wiki/log.md` are the skill's index and ingest log. `check` reports no
+findings on it.
 
 ## Licence
 
