@@ -26,6 +26,10 @@ _Avoid_: Citation, reference
 One self-contained factual assertion extracted from an article — the unit that gets judged.
 _Avoid_: Statement, fact, sentence
 
+**Comparative Claim**:
+A claim about how two or more raw sources relate (the same, different, added, removed, present in both), so only the raw sources together can support it.
+_Avoid_: Cross-source claim, multi-source claim
+
 **Verdict**:
 The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason.
 _Avoid_: Score, label, yes/no/borderline
@@ -71,7 +75,7 @@ The list of planted faults for one benchmark run — type and location — that 
 _Avoid_: Ground truth, gold set
 
 **Labeled Claim**:
-A claim from the sample wiki whose verdict and evidence quote were proposed by an agent and verified by a human. Establishes that the clean sample wiki really is clean.
+A claim from the sample wiki whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. Establishes that the clean sample wiki really is clean, and how well comparative claims are told apart.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:
