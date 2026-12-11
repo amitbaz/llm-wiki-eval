@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM, providers_with
 
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
@@ -124,11 +124,11 @@ def run(
     llm: FakeLLM | None = None,
     *,
     seed: int = 7,
-    retrieval: tuple[RetrievalMode, ...] = (RetrievalMode.KEYWORD,),
+    retrieval: tuple[RetrievalMode, ...] = (RetrievalMode.HYBRID,),
 ) -> dict[str, Any]:
     bench(
         wiki,
-        providers=Providers(llm or SentenceLLM()),
+        providers=providers_with(llm or SentenceLLM()),
         output_dir=out,
         seed=seed,
         faults_per_type=2,
@@ -173,7 +173,7 @@ def test_the_answer_key_gives_each_fault_as_the_evaluator_reads_it(
 
     judged = {
         (claim["claim"]["location"]["path"], claim["claim"]["text"]): claim["claim"]["location"]
-        for article in read(out / "keyword" / "corrupted" / "findings.json")["articles"]
+        for article in read(out / "hybrid" / "corrupted" / "findings.json")["articles"]
         for claim in article["claims"]
     }
     for fault in answer_key(out):
@@ -215,7 +215,7 @@ def test_scores_a_known_subset_of_caught_faults_exactly(
     )
 
     [scored] = results["runs"]
-    assert scored["retrieval"] == "keyword"
+    assert scored["retrieval"] == "hybrid"
     scores = scored["scores"]
     assert scores["swapped_literal"] == {
         "planted": 2,
@@ -322,7 +322,7 @@ def test_an_abbreviation_does_not_end_a_sentence(make_wiki: MakeWiki, tmp_path: 
 
     [fault] = answer_key(tmp_path / "out")
     assert fault["type"] == "invented_claim"
-    judged = read(tmp_path / "out" / "keyword" / "corrupted" / "findings.json")["articles"][0]
+    judged = read(tmp_path / "out" / "hybrid" / "corrupted" / "findings.json")["articles"][0]
     assert fault["sentence"] == judged["claims"][-1]["claim"]["text"]
 
 
@@ -339,7 +339,11 @@ def test_a_statement_stays_apart_from_the_next_dispute_once_its_block_is_removed
     for seed in range(4):
         out = tmp_path / str(seed)
         bench(
-            wiki, providers=Providers(SentenceLLM()), output_dir=out, seed=seed, faults_per_type=1
+            wiki,
+            providers=providers_with(SentenceLLM()),
+            output_dir=out,
+            seed=seed,
+            faults_per_type=1,
         )
         [scored] = read(out / "bench.json")["runs"]
         assert scored["scores"]["removed_disputed_block"]["recall"] == 1.0
@@ -371,7 +375,7 @@ def test_refuses_folders_that_may_lie_outside_the_wiki(
     with pytest.raises(CheckError, match="inside the Wiki"):
         bench(
             make_wiki(FILES),
-            providers=Providers(FakeLLM()),
+            providers=providers_with(FakeLLM()),
             output_dir=tmp_path / "out",
             layout=Layout(raw_dir=Path(raw_dir)),
         )
@@ -391,16 +395,27 @@ def test_refuses_to_write_inside_the_wiki(make_wiki: MakeWiki) -> None:
         run(wiki, wiki / "out")
 
 
+def test_refuses_a_cache_directory_inside_the_wiki(
+    make_wiki: MakeWiki, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The embedding model is kept there."""
+    wiki = make_wiki(FILES)
+    monkeypatch.setenv("LLM_WIKI_EVAL_CACHE_DIR", str(wiki / "raw" / ".cache"))
+
+    with pytest.raises(CheckError, match="inside the Wiki"):
+        run(wiki, tmp_path / "out")
+
+
 def test_compares_retrieval_with_full_context_on_the_same_faults(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     results = run(
         make_wiki(FILES),
         tmp_path / "out",
-        retrieval=(RetrievalMode.KEYWORD, RetrievalMode.FULL_CONTEXT),
+        retrieval=(RetrievalMode.HYBRID, RetrievalMode.FULL_CONTEXT),
     )
 
-    assert [scored["retrieval"] for scored in results["runs"]] == ["keyword", "full_context"]
+    assert [scored["retrieval"] for scored in results["runs"]] == ["hybrid", "full_context"]
     for scored in results["runs"]:
         assert scored["usage"]["llm_calls"] > 0
         for copy in ("corrupted", "clean"):
@@ -425,7 +440,7 @@ def command(
     def make_providers(model: str) -> Providers:
         models.append(model)
         llm.name = model
-        return Providers(llm)
+        return providers_with(llm)
 
     def never_asked(question: str) -> bool:
         raise AssertionError(f"asked {question!r}")
@@ -480,10 +495,10 @@ def test_the_estimate_covers_every_retrieval_mode(make_wiki: MakeWiki, tmp_path:
         estimates.append(estimate)
         return False
 
-    for modes in ((RetrievalMode.KEYWORD,), (RetrievalMode.KEYWORD, RetrievalMode.FULL_CONTEXT)):
+    for modes in ((RetrievalMode.HYBRID,), (RetrievalMode.HYBRID, RetrievalMode.FULL_CONTEXT)):
         bench(
             wiki,
-            providers=Providers(FakeLLM()),
+            providers=providers_with(FakeLLM()),
             output_dir=tmp_path / "out",
             retrieval=modes,
             confirm=decline,

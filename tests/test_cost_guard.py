@@ -9,13 +9,13 @@ from typing import cast
 import anthropic
 import pytest
 from conftest import RAW, MakeWiki
-from fakes import FakeLLM
+from fakes import FakeLLM, providers_with
 from pydantic import BaseModel
 
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli import check, evaluate, main
 from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM
-from llm_wiki_eval.core import LLMCall, Providers
+from llm_wiki_eval.core import LLMCall
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS, Judge
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue. Widgets are round.\n"
@@ -51,7 +51,7 @@ def test_dry_run_shows_the_estimate_and_makes_no_llm_call(
 
     status = main(
         ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out"), "--dry-run"],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
         ask=never_asked,
     )
 
@@ -74,7 +74,7 @@ def test_asks_before_judging_and_judges_nothing_when_declined(
 
     status = main(
         ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out")],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
         ask=answering(False, asked),
     )
 
@@ -91,7 +91,7 @@ def test_judges_once_confirmed(make_wiki: MakeWiki, tmp_path: Path) -> None:
 
     status = main(
         ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out")],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
         ask=answering(True, asked),
     )
 
@@ -106,7 +106,7 @@ def test_yes_skips_the_confirmation(make_wiki: MakeWiki, tmp_path: Path) -> None
 
     status = main(
         ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out"), "--yes"],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
         ask=never_asked,
     )
 
@@ -119,7 +119,7 @@ def test_does_not_ask_when_there_is_nothing_to_judge(make_wiki: MakeWiki, tmp_pa
 
     status = main(
         ["eval", str(wiki), "-o", str(tmp_path / "out")],
-        make_providers=lambda _: Providers(FakeLLM()),
+        make_providers=lambda _: providers_with(FakeLLM()),
         ask=never_asked,
     )
 
@@ -134,7 +134,7 @@ def test_articles_glob_and_max_articles_limit_the_run(
     def judged(*flags: str) -> list[str]:
         main(
             ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes", *flags],
-            make_providers=lambda _: Providers(FakeLLM()),
+            make_providers=lambda _: providers_with(FakeLLM()),
         )
         return [line for line in capsys.readouterr().err.splitlines() if line.startswith("[")]
 
@@ -173,7 +173,7 @@ def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path
 
     document = evaluate(
         wiki,
-        providers=Providers(FakeLLM()),
+        providers=providers_with(FakeLLM()),
         output_dir=tmp_path / "out",
         selection=ArticleSelection(pattern="wiki/alpha.md"),
         confirm=decline,
@@ -214,7 +214,7 @@ def test_warns_when_the_articles_glob_matches_nothing(
             *["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out")],
             *["--dry-run", "--articles", "wiki/typo*"],
         ],
-        make_providers=lambda _: Providers(FakeLLM()),
+        make_providers=lambda _: providers_with(FakeLLM()),
         ask=never_asked,
     )
 
@@ -229,7 +229,7 @@ def test_findings_json_records_what_the_run_took(make_wiki: MakeWiki, tmp_path: 
     )
     out = tmp_path / "out"
 
-    evaluate(two_articles(make_wiki), providers=Providers(llm), output_dir=out)
+    evaluate(two_articles(make_wiki), providers=providers_with(llm), output_dir=out)
 
     usage = json.loads((out / "findings.json").read_text(encoding="utf-8"))["usage"]
     made = llm.calls_made
@@ -245,7 +245,9 @@ def test_findings_json_records_what_the_run_took(make_wiki: MakeWiki, tmp_path: 
 def test_cost_is_unknown_for_a_model_with_no_price(make_wiki: MakeWiki, tmp_path: Path) -> None:
     out = tmp_path / "out"
 
-    evaluate(two_articles(make_wiki), providers=Providers(FakeLLM(name="other")), output_dir=out)
+    evaluate(
+        two_articles(make_wiki), providers=providers_with(FakeLLM(name="other")), output_dir=out
+    )
 
     assert (
         json.loads((out / "findings.json").read_text(encoding="utf-8"))["usage"]["cost_usd"] is None
@@ -269,7 +271,7 @@ def test_prints_the_actual_values_beside_the_estimate(
 
     main(
         ["eval", str(two_articles(make_wiki)), "-o", str(tmp_path / "out"), "--yes"],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
     )
 
     actual = capsys.readouterr().out.split("Actual")[1]

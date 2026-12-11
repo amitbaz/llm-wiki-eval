@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from conftest import RAW, MakeWiki
-from fakes import NOT_FOUND, FakeLLM
+from fakes import NOT_FOUND, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
 from llm_wiki_eval.core import Providers
@@ -84,7 +84,7 @@ def test_eval_judges_with_claude_haiku_unless_told_otherwise(
 
     def providers(model: str) -> Providers:
         models.append(model)
-        return Providers(llm=FakeLLM(name=model))
+        return providers_with(FakeLLM(name=model))
 
     default = main(
         ["eval", str(wiki), "-o", str(tmp_path / "a"), "--yes"], make_providers=providers
@@ -124,7 +124,7 @@ def test_eval_reports_progress_per_article_on_stderr(
 
     main(
         ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
-        make_providers=lambda _: Providers(llm),
+        make_providers=lambda _: providers_with(llm),
     )
 
     assert capsys.readouterr().err.splitlines()[2:] == [

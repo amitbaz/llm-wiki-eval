@@ -9,15 +9,16 @@ from llm_wiki_eval.retrieval.cache import (
     default_cache_dir,
     discard_checkpoints,
     prepare_checkpoints,
+    prepare_models,
 )
 from llm_wiki_eval.retrieval.full_text import FullTextRetriever
-from llm_wiki_eval.retrieval.keyword import KeywordRetriever, largest_passage
+from llm_wiki_eval.retrieval.hybrid import HybridRetriever, largest_passage
 
 __all__ = [
     "CACHE_DIR_VARIABLE",
     "FullTextRetriever",
+    "HybridRetriever",
     "IndexProgress",
-    "KeywordRetriever",
     "NotACacheError",
     "Passage",
     "Retriever",
@@ -27,4 +28,5 @@ __all__ = [
     "discard_checkpoints",
     "largest_passage",
     "prepare_checkpoints",
+    "prepare_models",
 ]

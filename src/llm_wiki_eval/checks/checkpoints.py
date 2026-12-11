@@ -20,6 +20,7 @@ from llm_wiki_eval.core import (
     BlendedContradiction,
     Claim,
     LLMCall,
+    Providers,
     RetrievalMode,
     SourceVerdict,
     UnsupportedClaim,
@@ -59,7 +60,9 @@ def measured[T](llm: LLM, step: Callable[[], T]) -> tuple[T, Took]:
     return result, Took(llm.calls_made[calls_before:], time.monotonic() - started)
 
 
-def run_key(wiki: Wiki, selection: ArticleSelection, model: str, retrieval: RetrievalMode) -> str:
+def run_key(
+    wiki: Wiki, selection: ArticleSelection, providers: Providers, retrieval: RetrievalMode
+) -> str:
     """The same for two runs only if they would judge the same text in the same way.
 
     Every Raw Source counts, linked or not, because keyword ranking depends on all of them.
@@ -68,7 +71,8 @@ def run_key(wiki: Wiki, selection: ArticleSelection, model: str, retrieval: Retr
         CHECKPOINT_VERSION,
         version("llm-wiki-eval"),
         str(wiki.root.resolve()),
-        model,
+        providers.llm.name,
+        providers.embedder.name,
         retrieval.value,
         [(article.path, article.text) for article, _ in articles_to_judge(wiki, selection)],
         [(raw.path, raw.text) for raw in wiki.raw_sources],

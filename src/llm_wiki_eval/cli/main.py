@@ -18,8 +18,8 @@ from llm_wiki_eval.cli.commands import (
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
     ProviderError,
-    anthropic_providers,
     cost_usd,
+    default_providers,
     duration_seconds,
 )
 from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode, RunUsage
@@ -129,6 +129,13 @@ class _PrintedProgress:
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
         print(
             f"Indexing {_raw_sources(raw_sources)} in {cache_dir}...", file=sys.stderr, flush=True
+        )
+
+    def embedding_started(self, chunks: int) -> None:
+        print(
+            f"Embedding {chunks} new passage{'' if chunks == 1 else 's'} on this machine...",
+            file=sys.stderr,
+            flush=True,
         )
 
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
@@ -256,9 +263,9 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
 
 
 _BENCH_MODES = {
-    "keyword": (RetrievalMode.KEYWORD,),
+    "hybrid": (RetrievalMode.HYBRID,),
     "full-context": (RetrievalMode.FULL_CONTEXT,),
-    "both": (RetrievalMode.KEYWORD, RetrievalMode.FULL_CONTEXT),
+    "both": (RetrievalMode.HYBRID, RetrievalMode.FULL_CONTEXT),
 }
 """The values of `bench --retrieval`."""
 
@@ -311,7 +318,7 @@ def _parser() -> argparse.ArgumentParser:
     bench_command.add_argument(
         "--retrieval",
         choices=list(_BENCH_MODES),
-        default="keyword",
+        default="hybrid",
         help="what each Claim is judged against: the best-matching passages, the whole text of "
         "each linked Raw Source, or one run of each to compare (default: %(default)s)",
     )
@@ -352,7 +359,7 @@ def _not_judged(*, dry_run: bool) -> int:
 def main(
     argv: Sequence[str] | None = None,
     *,
-    make_providers: MakeProviders = anthropic_providers,
+    make_providers: MakeProviders = default_providers,
     ask: Ask = _ask,
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
@@ -406,9 +413,7 @@ def main(
                 output_dir=args.output,
                 layout=layout,
                 progress=_PrintedProgress(),
-                retrieval=RetrievalMode.FULL_CONTEXT
-                if args.full_context
-                else RetrievalMode.KEYWORD,
+                retrieval=RetrievalMode.FULL_CONTEXT if args.full_context else RetrievalMode.HYBRID,
                 selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
                 confirm=confirm,
             )

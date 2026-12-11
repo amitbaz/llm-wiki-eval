@@ -1,6 +1,7 @@
 """Where caches live, and how they are removed. Never inside a Wiki."""
 
 import os
+import shutil
 from pathlib import Path
 
 from platformdirs import user_cache_path
@@ -15,6 +16,7 @@ _TAG_TEXT = (
 _OWNER_LINE = "created by llm-wiki-eval"
 _RETRIEVAL = "retrieval"
 _CHECKPOINTS = "checkpoints"
+_MODELS = "models"
 
 
 class NotACacheError(Exception):
@@ -31,6 +33,11 @@ def default_cache_dir() -> Path:
 def prepare_index(cache_dir: Path, name: str) -> Path:
     """The file for a retrieval index, its folder created and tagged as a cache if new."""
     return _prepare(cache_dir, _RETRIEVAL) / f"{name}.sqlite3"
+
+
+def prepare_models(cache_dir: Path) -> Path:
+    """The folder for downloaded models, created and tagged as a cache if new."""
+    return _prepare(cache_dir, _MODELS)
 
 
 def checkpoint_file(cache_dir: Path, run: str) -> Path:
@@ -68,6 +75,7 @@ def _is_ours(cache_dir: Path) -> bool:
 def clear_cache(cache_dir: Path) -> bool:
     """Remove the files llm-wiki-eval put in the cache directory, and nothing else.
 
+    The folder of downloaded models goes as a whole: the download library names the files in it.
     False when there was no cache. Raises NotACacheError for a directory without our tag.
     """
     if not cache_dir.exists():
@@ -85,7 +93,10 @@ def clear_cache(cache_dir: Path) -> bool:
                     path.unlink()
             if not any(folder.iterdir()):
                 folder.rmdir()
-    if not any(folder.exists() for folder in folders):
+    models = cache_dir / _MODELS
+    if models.is_dir() and not models.is_symlink():
+        shutil.rmtree(models)
+    if not any(folder.exists() for folder in (*folders, models)):
         (cache_dir / _TAG).unlink()
     if not any(cache_dir.iterdir()):
         cache_dir.rmdir()
