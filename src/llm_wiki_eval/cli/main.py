@@ -21,8 +21,24 @@ MakeProviders = Callable[[str], Providers]
 """Builds the providers bundle for a model ID."""
 
 
+def _raw_sources(count: int) -> str:
+    return f"{count} Raw Source{'' if count == 1 else 's'}"
+
+
 class _PrintedProgress:
-    """One line per Article on stderr as it starts, one when it is judged."""
+    """Lines on stderr: indexing, then one per Article as it starts and one when it is judged."""
+
+    def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
+        print(
+            f"Indexing {_raw_sources(raw_sources)} in {cache_dir}...", file=sys.stderr, flush=True
+        )
+
+    def indexing_done(self, raw_sources: int, indexed: int) -> None:
+        print(
+            f"Indexed {_raw_sources(raw_sources)} ({indexed} new or changed)",
+            file=sys.stderr,
+            flush=True,
+        )
 
     def article_started(self, path: str, number: int, total: int) -> None:
         print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)

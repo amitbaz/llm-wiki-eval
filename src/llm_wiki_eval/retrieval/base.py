@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Protocol
 
 from llm_wiki_eval.core import FrozenModel
@@ -11,6 +12,16 @@ class Passage(FrozenModel):
     text: str
     whole: bool
     """The passage is the whole Raw Source."""
+
+
+class IndexProgress(Protocol):
+    """Told when Raw Sources are indexed for search, which can take a while for large Wikis."""
+
+    def indexing_started(self, raw_sources: int, cache_dir: Path) -> None: ...
+
+    def indexing_done(self, raw_sources: int, indexed: int) -> None:
+        """`indexed` counts the Raw Sources that were new or changed; the rest came from cache."""
+        ...
 
 
 class Retriever(Protocol):

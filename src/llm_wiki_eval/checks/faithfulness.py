@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from llm_wiki_eval.checks.claims import ClaimExtractor
@@ -15,7 +16,7 @@ from llm_wiki_eval.core import (
     Verdict,
 )
 from llm_wiki_eval.judge import Judge
-from llm_wiki_eval.retrieval import Retriever
+from llm_wiki_eval.retrieval import IndexProgress, Retriever
 from llm_wiki_eval.wiki import Article, Wiki
 
 
@@ -43,8 +44,8 @@ def _score(claims: list[JudgedClaim]) -> float | None:
     return sum(claim.supported for claim in claims) / len(claims) if claims else None
 
 
-class Progress(Protocol):
-    """Told about each Article as it is judged, for runs long enough to need it."""
+class Progress(IndexProgress, Protocol):
+    """Told about indexing and each Article as it is judged, for runs long enough to need it."""
 
     def article_started(self, path: str, number: int, total: int) -> None: ...
 
@@ -52,6 +53,12 @@ class Progress(Protocol):
 
 
 class _Silent:
+    def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
+        pass
+
+    def indexing_done(self, raw_sources: int, indexed: int) -> None:
+        pass
+
     def article_started(self, path: str, number: int, total: int) -> None:
         pass
 

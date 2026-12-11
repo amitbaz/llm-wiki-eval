@@ -86,7 +86,7 @@ def evaluate(
     def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
             return FullTextRetriever(judged.raw_sources)
-        return KeywordRetriever(judged.raw_sources, judged.root, cache)
+        return KeywordRetriever(judged.raw_sources, judged.root, cache, progress)
 
     result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress)
     document = FindingsDocument(

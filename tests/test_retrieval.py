@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import MakeWiki, tree_hash
+from conftest import RAW, MakeWiki, tree_hash
 from fakes import NOT_FOUND, FakeLLM
 
 from llm_wiki_eval.cli import evaluate, main
@@ -228,3 +228,25 @@ def test_cache_clear_keeps_files_it_did_not_make_inside_the_cache(
         "retrieval",
         "retrieval/keep.txt",
     ]
+
+
+def test_eval_reports_indexing_on_stderr(
+    make_wiki: MakeWiki, tmp_path: Path, cache_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": LONG_RAW, "raw/other.md": RAW})
+    run = ["eval", str(wiki), "-o", str(tmp_path / "out")]
+
+    main(run, make_providers=lambda _: Providers(FakeLLM()))
+    first = capsys.readouterr().err.splitlines()
+    (wiki / "raw/other.md").write_text(RAW + "\nWidgets are light.\n", encoding="utf-8")
+    main(run, make_providers=lambda _: Providers(FakeLLM()))
+    second = capsys.readouterr().err.splitlines()
+    main([*run, "--full-context"], make_providers=lambda _: Providers(FakeLLM()))
+    full_context = capsys.readouterr().err
+
+    assert first[:2] == [
+        f"Indexing 2 Raw Sources in {cache_dir}...",
+        "Indexed 2 Raw Sources (2 new or changed)",
+    ]
+    assert second[1] == "Indexed 2 Raw Sources (1 new or changed)"
+    assert "Index" not in full_context

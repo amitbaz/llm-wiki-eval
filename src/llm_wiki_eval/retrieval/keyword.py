@@ -7,7 +7,7 @@ from collections.abc import Generator, Iterable
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from llm_wiki_eval.retrieval.base import Passage
+from llm_wiki_eval.retrieval.base import IndexProgress, Passage
 from llm_wiki_eval.retrieval.cache import prepare_cache
 from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked, chunk
 from llm_wiki_eval.wiki import RawSource
@@ -100,19 +100,28 @@ class KeywordRetriever:
     text or the chunker changes.
     """
 
-    def __init__(self, raw_sources: Iterable[RawSource], wiki_root: Path, cache_dir: Path) -> None:
+    def __init__(
+        self,
+        raw_sources: Iterable[RawSource],
+        wiki_root: Path,
+        cache_dir: Path,
+        progress: IndexProgress,
+    ) -> None:
         self._texts = {raw.path: raw.text for raw in raw_sources}
         self._chunked: dict[str, Chunked] = {}
         key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
         self._database = prepare_cache(cache_dir) / f"{key}.sqlite3"
-        self._sync()
+        progress.indexing_started(len(self._texts), cache_dir)
+        progress.indexing_done(len(self._texts), self._sync())
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
         with closing(sqlite3.connect(self._database)) as connection, connection:
             yield connection
 
-    def _sync(self) -> None:
+    def _sync(self) -> int:
+        """Bring the index in line with the Raw Sources; the number new or changed."""
+        indexed = 0
         with self._connect() as db:
             db.executescript(_SCHEMA)
             stored = dict(db.execute("SELECT path, digest FROM sources").fetchall())
@@ -123,8 +132,11 @@ class KeywordRetriever:
                 digest = _digest(text)
                 if stored.get(path) == digest:
                     continue
+                indexed += 1
                 chunks = self._chunks(path).chunks
-                db.execute("DELETE FROM chunks WHERE path = ?", (path,))
+                if path in stored:
+                    # Scans the whole index, so only for a Raw Source that changed.
+                    db.execute("DELETE FROM chunks WHERE path = ?", (path,))
                 db.executemany(
                     "INSERT INTO chunks (text, path, ordinal) VALUES (?, ?, ?)",
                     [(text, path, ordinal) for ordinal, text in enumerate(chunks)],
@@ -133,6 +145,7 @@ class KeywordRetriever:
                     "INSERT OR REPLACE INTO sources (path, digest, chunks) VALUES (?, ?, ?)",
                     (path, digest, len(chunks)),
                 )
+        return indexed
 
     def _chunks(self, path: str) -> Chunked:
         if path not in self._chunked:
