@@ -9,13 +9,14 @@ import pytest
 from conftest import RAW, MakeWiki
 
 from llm_wiki_eval.cli import CheckError, check
+from llm_wiki_eval.wiki import Layout
 
 
 def findings_in(output_dir: Path) -> list[dict[str, Any]]:
     return json.loads((output_dir / "findings.json").read_text(encoding="utf-8"))["findings"]
 
 
-def test_reports_an_article_with_no_raw_field(make_wiki: MakeWiki, tmp_path: Path) -> None:
+def test_reports_an_article_with_no_raw_link(make_wiki: MakeWiki, tmp_path: Path) -> None:
     wiki = make_wiki({"wiki/widgets/colour.md": "# Colour\n\nWidgets are blue.\n"})
     out = tmp_path / "out"
 
@@ -24,7 +25,7 @@ def test_reports_an_article_with_no_raw_field(make_wiki: MakeWiki, tmp_path: Pat
     assert findings_in(out) == [
         {
             "type": "structural_defect",
-            "defect": "missing_raw_field",
+            "defect": "no_raw_link",
             "location": {"article": "wiki/widgets/colour.md", "line": None},
             "evidence": None,
         }
@@ -78,7 +79,7 @@ def test_reports_nothing_for_a_wiki_with_working_raw_links(
     assert findings_in(out) == []
 
 
-def test_archived_articles_need_no_raw_field(make_wiki: MakeWiki, tmp_path: Path) -> None:
+def test_archived_articles_need_no_raw_link(make_wiki: MakeWiki, tmp_path: Path) -> None:
     wiki = make_wiki(
         {"wiki/widgets/answer.md": "# Answer\n\n> Archived: 2026-01-03\n\nWidgets are blue.\n"}
     )
@@ -92,11 +93,12 @@ def test_archived_articles_need_no_raw_field(make_wiki: MakeWiki, tmp_path: Path
 def test_a_raw_line_outside_the_metadata_header_is_not_a_raw_field(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
-    link = "> Raw: [here](../../raw/widgets/here.md)"
     wiki = make_wiki(
         {
-            "wiki/widgets/body.md": f"# Body\n\nSome text.\n\n{link}\n",
-            "wiki/widgets/fence.md": f"# Fence\n\n```\n{link}\n```\n",
+            "wiki/widgets/body.md": "# Body\n\nSome text.\n\n> Raw: [notes](../gone.md)\n",
+            "wiki/widgets/fence.md": (
+                "# Fence\n\n```\n> Raw: [here](../../raw/widgets/here.md)\n```\n"
+            ),
             "raw/widgets/here.md": RAW,
         }
     )
@@ -105,8 +107,8 @@ def test_a_raw_line_outside_the_metadata_header_is_not_a_raw_field(
     check(wiki, output_dir=out)
 
     assert [(f["location"]["article"], f["defect"]) for f in findings_in(out)] == [
-        ("wiki/widgets/body.md", "missing_raw_field"),
-        ("wiki/widgets/fence.md", "missing_raw_field"),
+        ("wiki/widgets/body.md", "no_raw_link"),
+        ("wiki/widgets/fence.md", "no_raw_link"),
     ]
 
 
@@ -129,7 +131,7 @@ def test_report_is_readable_on_its_own(make_wiki: MakeWiki, tmp_path: Path) -> N
     assert f"Wiki: `{wiki}`" in report
     assert "Articles checked: 2" in report
     assert "| Structural Defect: broken Raw Link | 1 |" in report
-    assert "| Structural Defect: missing Raw field | 1 |" in report
+    assert "| Structural Defect: no Raw Link | 1 |" in report
     assert (
         "### wiki/widgets/colour.md\n\n"
         "- **Structural Defect: broken Raw Link** (line 4): "
@@ -137,8 +139,8 @@ def test_report_is_readable_on_its_own(make_wiki: MakeWiki, tmp_path: Path) -> N
     ) in report
     assert (
         "### wiki/widgets/size.md\n\n"
-        "- **Structural Defect: missing Raw field**: "
-        "the Article cannot be verified against any Raw Source."
+        "- **Structural Defect: no Raw Link**: "
+        "the Article links to no Raw Source, so its Claims cannot be judged."
     ) in report
 
 
@@ -158,7 +160,7 @@ def test_findings_file_records_its_schema_version(make_wiki: MakeWiki, tmp_path:
     check(wiki, output_dir=out)
 
     document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2
     assert document["articles_checked"] == 2
 
 
@@ -266,3 +268,122 @@ def test_names_the_article_that_is_not_utf8(make_wiki: MakeWiki, tmp_path: Path)
 
     with pytest.raises(CheckError, match=r"latin\.md is not UTF-8"):
         check(wiki, output_dir=tmp_path / "out")
+
+
+def test_a_body_link_into_raw_is_a_raw_link(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/widgets/colour.md": (
+                "# Colour\n\nWidgets are blue ([source](../../raw/widgets/here.md)).\n"
+            ),
+            "raw/widgets/here.md": RAW,
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert findings_in(out) == []
+
+
+def test_reports_a_raw_field_link_outside_raw_that_points_to_nothing(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": article("> Raw: [notes](../notes/gone.md)")})
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert [(f["defect"], f["evidence"]) for f in findings_in(out)] == [
+        ("broken_raw_link", "../notes/gone.md")
+    ]
+
+
+def test_reports_a_broken_body_link_into_raw(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/widgets/colour.md": (
+                "# Colour\n\nBlue, per [here](../../raw/widgets/here.md#top).\n\n"
+                "Small, per [gone][1].\n\n[1]: <../../raw/widgets/gone%20away.md>\n"
+            ),
+            "raw/widgets/here.md": RAW,
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert findings_in(out) == [
+        {
+            "type": "structural_defect",
+            "defect": "broken_raw_link",
+            "location": {"article": "wiki/widgets/colour.md", "line": 7},
+            "evidence": "<../../raw/widgets/gone%20away.md>",
+        }
+    ]
+
+
+def test_a_frontmatter_wikilink_to_a_raw_source_is_a_raw_link(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/colour.md": '---\nsources: ["[[here]]"]\n---\n# Colour\n\nWidgets are blue.\n',
+            "raw/widgets/here.md": RAW,
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert findings_in(out) == []
+
+
+def test_a_broken_wikilink_is_not_reported_as_a_broken_raw_link(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/colour.md": "# Colour\n\nSee [[gone]].\n"})
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert [f["defect"] for f in findings_in(out)] == ["no_raw_link"]
+
+
+def test_reads_raw_and_wiki_folders_with_other_names(tmp_path: Path) -> None:
+    wiki = tmp_path / "my-wiki"
+    for name, content in {
+        "pages/colour.md": "# Colour\n\nBlue ([here](../sources/here.md)), see [[size]].\n",
+        "pages/size.md": "# Size\n\nSmall ([gone](../sources/gone.md)).\n",
+        "sources/here.md": RAW,
+        "sources/size.md": RAW,
+    }.items():
+        (wiki / name).parent.mkdir(parents=True, exist_ok=True)
+        (wiki / name).write_text(content, encoding="utf-8")
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out, layout=Layout(wiki_dir=Path("pages"), raw_dir=Path("sources")))
+
+    assert [(f["location"]["article"], f["defect"]) for f in findings_in(out)] == [
+        ("pages/size.md", "broken_raw_link")
+    ]
+
+
+def test_refuses_to_write_reports_inside_a_renamed_raw_folder(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"sources/here.md": RAW})
+    outside = tmp_path / "out-of-root"
+    outside.mkdir()
+    (wiki / "sources").rename(outside / "sources")
+    (wiki / "sources").symlink_to(outside / "sources")
+
+    with pytest.raises(CheckError, match="inside the Wiki"):
+        check(wiki, output_dir=outside / "sources/report", layout=Layout(raw_dir=Path("sources")))
+
+
+def test_names_the_missing_wiki_folder(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({})
+
+    with pytest.raises(CheckError, match="no pages/ directory"):
+        check(wiki, output_dir=tmp_path / "out", layout=Layout(wiki_dir=Path("pages")))

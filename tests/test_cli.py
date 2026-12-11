@@ -54,3 +54,21 @@ def test_explains_an_unusable_output_directory_and_exits_2(
 
     assert status == 2
     assert "error: " in capsys.readouterr().err
+
+
+def test_raw_and_wiki_folder_names_can_be_overridden(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = tmp_path / "my-wiki"
+    (wiki / "pages").mkdir(parents=True)
+    (wiki / "sources").mkdir()
+    (wiki / "sources/here.md").write_text("# Here\n", encoding="utf-8")
+    (wiki / "pages/colour.md").write_text("# Colour\n\nSee [[here]].\n", encoding="utf-8")
+    out = tmp_path / "out"
+
+    status = main(
+        ["check", str(wiki), "--wiki-dir", "pages", "--raw-dir", "sources", "--output", str(out)]
+    )
+
+    assert status == 0
+    assert "0 findings" in capsys.readouterr().out

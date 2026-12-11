@@ -15,7 +15,7 @@ class FindingType(StrEnum):
 
 
 class DefectKind(StrEnum):
-    MISSING_RAW_FIELD = "missing_raw_field"
+    NO_RAW_LINK = "no_raw_link"
     BROKEN_RAW_LINK = "broken_raw_link"
 
 
@@ -35,7 +35,7 @@ class Finding(FrozenModel):
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     wiki: str
     articles_checked: int
     findings: tuple[Finding, ...]

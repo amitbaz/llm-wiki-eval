@@ -25,6 +25,38 @@ def _closes(line: str, opener: str) -> bool:
     return bool(match and match[1][0] == opener[0] and len(match[1]) >= len(opener))
 
 
+def prose_lines(text: str) -> list[tuple[int, str]]:
+    """The lines outside fenced code, as (line number, line) pairs."""
+    prose: list[tuple[int, str]] = []
+    open_fence: str | None = None
+
+    for number, line in enumerate(text.splitlines(), start=1):
+        if open_fence:
+            if _closes(line, open_fence):
+                open_fence = None
+            continue
+        opener = _fence_opener(line)
+        if opener:
+            open_fence = opener
+        else:
+            prose.append((number, line))
+
+    return prose
+
+
+def frontmatter_lines(text: str) -> list[tuple[int, str]]:
+    """The YAML frontmatter between the opening `---` and the next `---` or `...`."""
+    lines = text.splitlines()
+    if not lines or lines[0].rstrip() != "---":
+        return []
+    frontmatter: list[tuple[int, str]] = []
+    for number, line in enumerate(lines[1:], start=2):
+        if line.rstrip() in {"---", "..."}:
+            return frontmatter
+        frontmatter.append((number, line))
+    return []
+
+
 def header_lines(text: str) -> list[tuple[int, str]]:
     """The metadata header, as (line number, line) pairs.
 
