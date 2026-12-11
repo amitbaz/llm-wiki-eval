@@ -235,6 +235,7 @@ def test_bench_refuses_labels_with_fabricated_evidence(
             "-y",
         ],
         make_providers=lambda _: providers_with(llm),
+        make_baseline=lambda _: None,
     )
 
     assert status == 2
@@ -256,6 +257,7 @@ def test_bench_records_the_human_verified_labels(
     status = main(
         ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(labels), "--yes"],
         make_providers=lambda _: providers_with(FakeLLM()),
+        make_baseline=lambda _: None,
     )
 
     assert status == 0

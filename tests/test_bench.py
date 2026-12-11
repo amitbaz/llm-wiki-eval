@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -9,8 +10,17 @@ from typing import Any
 
 import pytest
 from conftest import MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeEmbedder, FakeLLM, providers_with
+from fakes import (
+    CONTRADICTED,
+    NOT_FOUND,
+    SUPPORTED,
+    FakeBaseline,
+    FakeEmbedder,
+    FakeLLM,
+    providers_with,
+)
 
+from llm_wiki_eval.bench import Baseline
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
 from llm_wiki_eval.core import Providers, RetrievalMode
@@ -125,6 +135,7 @@ def run(
     *,
     seed: int = 7,
     retrieval: tuple[RetrievalMode, ...] = (RetrievalMode.HYBRID,),
+    baseline: Baseline | None = None,
 ) -> dict[str, Any]:
     bench(
         wiki,
@@ -133,6 +144,7 @@ def run(
         seed=seed,
         faults_per_type=2,
         retrieval=retrieval,
+        baseline=baseline,
     )
     return read(out / "bench.json")
 
@@ -444,7 +456,11 @@ def test_keeps_only_embeddings_in_the_user_cache_and_reuses_them(
 
 
 def command(
-    wiki: Path, out: Path, *options: str, ask: Callable[[str], bool] | None = None
+    wiki: Path,
+    out: Path,
+    *options: str,
+    ask: Callable[[str], bool] | None = None,
+    baseline: Baseline | None = None,
 ) -> tuple[int, list[str], SentenceLLM]:
     models: list[str] = []
     llm = SentenceLLM()
@@ -458,7 +474,13 @@ def command(
         raise AssertionError(f"asked {question!r}")
 
     argv = ["bench", str(wiki), "-o", str(out), "--faults-per-type", "2", *options]
-    return main(argv, make_providers=make_providers, ask=ask or never_asked), models, llm
+    status = main(
+        argv,
+        make_providers=make_providers,
+        make_baseline=lambda _: baseline,
+        ask=ask or never_asked,
+    )
+    return status, models, llm
 
 
 def test_command_prints_a_row_per_fault_type_and_judges_with_the_given_model(
@@ -535,3 +557,117 @@ def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
     [scored] = results["runs"]
     assert scored["clean"]["false_alarms"] == {"misattributed_claim": 1}
     assert scored["clean"]["flagged_claims"] == 1
+
+
+def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    """Scored low: one of two swaps, one removed block's statement and one sound sentence."""
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry")
+    swaps = planted(tmp_path / "dry", "swapped_literal")
+    removed = planted(tmp_path / "dry", "removed_disputed_block")
+    low = (swaps[0]["planted"], removed[0]["sentence"], "Apprentices must wear gloves.")
+
+    results = run(wiki, tmp_path / "out", baseline=FakeBaseline(low=low))
+
+    assert answer_key(tmp_path / "out") == answer_key(tmp_path / "dry")
+    [scored] = results["runs"]
+    baseline = scored["baseline"]
+    assert baseline["name"] == "Fake"
+    assert baseline["scores"]["swapped_literal"] == {
+        "planted": 2,
+        "caught": 1,
+        "recall": 0.5,
+        "matching_findings": 1,
+        "false_alarms": 1,
+        "precision": 0.5,
+        "caught_by": {"low_faithfulness": 1},
+        "missed": [swaps[1]["id"]],
+    }
+    assert baseline["scores"]["removed_disputed_block"]["caught"] == 1
+    assert baseline["scores"]["negated_claim"]["recall"] == 0.0
+    # Eight sentences no Disputed block covers.
+    assert baseline["clean"] == {
+        "sentences": 8,
+        "flagged_sentences": 1,
+        "false_alarm_rate": 0.125,
+    }
+
+
+def test_a_baseline_gets_the_passages_of_the_retrieval_mode(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    baseline = FakeBaseline()
+    long = "\n\n".join(f"Widget {n} is blue. {'x' * 900}{n}" for n in range(6))
+    wiki = make_wiki({**FILES, "raw/press/one.md": ONE + "\n" + long})
+
+    run(wiki, tmp_path / "hybrid", baseline=baseline)
+    hybrid = list(baseline.contexts)
+    baseline.contexts.clear()
+    run(wiki, tmp_path / "full", retrieval=(RetrievalMode.FULL_CONTEXT,), baseline=baseline)
+
+    assert all(len(contexts) == 2 for contexts in [*hybrid, *baseline.contexts])
+    assert min(len(one) for one, _ in hybrid) < len(baseline.contexts[0][0])
+    assert {one for one, _ in baseline.contexts} == {ONE + "\n" + long}
+
+
+def test_a_sentence_the_baseline_cannot_score_is_not_flagged(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    results = run(make_wiki(FILES), tmp_path / "out", baseline=FakeBaseline(score=None))
+
+    assert results["runs"][0]["baseline"]["clean"]["flagged_sentences"] == 0
+
+
+def test_the_usage_of_a_baseline_is_kept_apart(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    llm = SentenceLLM()
+    alone = run(wiki, tmp_path / "alone")["runs"][0]
+
+    both = run(wiki, tmp_path / "both", llm, baseline=FakeBaseline(llm=llm))["runs"][0]
+
+    assert alone["baseline"] is None
+    assert both["usage"]["llm_calls"] == alone["usage"]["llm_calls"]
+    # One call a sentence: 8 in the clean copy; 2 invented and 2 no longer disputed in the other.
+    assert both["baseline"]["usage"]["llm_calls"] == 8 + 12
+
+
+def test_command_adds_a_baseline_column_and_counts_it_in_the_estimate(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = make_wiki(FILES)
+
+    def calls_estimated(baseline: Baseline | None) -> int:
+        command(wiki, tmp_path / "out", "--dry-run", baseline=baseline)
+        printed = capsys.readouterr().out
+        assert ("include the Fake baseline" in printed) == (baseline is not None)
+        return int(re.findall(r"LLM calls: about (\d+)", printed)[0])
+
+    assert calls_estimated(FakeBaseline()) == calls_estimated(None) + 8 + 12
+
+    command(wiki, tmp_path / "out", "--yes", baseline=FakeBaseline(low=DISPUTED))
+
+    printed = capsys.readouterr().out
+    assert re.search(r"^ *Planted Fault .* Fake recall +Fake precision$", printed, re.M)
+    assert re.search(r"^ *removed Disputed block +2 +2 +100% +100% +100% +100%$", printed, re.M)
+    assert "Clean copy, Fake: 0 of 8 sentences flagged (0%)" in printed
+
+
+def test_command_skips_ragas_when_it_is_not_installed(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "ragas", None)
+    out = tmp_path / "out"
+
+    status = main(
+        ["bench", str(make_wiki(FILES)), "-o", str(out), "--yes"],
+        make_providers=lambda _: providers_with(SentenceLLM()),
+    )
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert read(out / "bench.json")["runs"][0]["baseline"] is None
+    assert "Ragas" not in printed.out
+    assert "Ragas is not installed" in printed.err

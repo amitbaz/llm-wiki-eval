@@ -179,6 +179,29 @@ and full-context judging on the same faults to compare them. `--model`, `--dry-r
 `--output`): `bench.json` with the scores, `answer-key.json` with each fault's type, Article, line
 and text, and the reports on both copies under `<mode>/corrupted` and `<mode>/clean`.
 
+### Compare with Ragas
+
+```sh
+uv sync --extra baselines
+```
+
+With this extra installed, `bench` also runs [Ragas](https://docs.ragas.io) Faithfulness on the same
+copies, with the same model, and adds its recall and precision to each table, and `baseline` to
+each run in `bench.json`. Without it, `bench` says so and runs the evaluator alone. The extra adds
+about 300 MB; `uv sync` removes it again. The estimate includes Ragas: two more LLM calls per
+sentence of each copy.
+
+Ragas gives one score per answer and does not say where the problem is, so each sentence a fault can
+be planted in is scored as an answer of its own. Its contexts are the passages the retrieval mode
+finds for that sentence in the Article's linked Raw Sources. A score below 1.0 flags the sentence:
+
+- A flagged sentence that overlaps a fault catches it, whatever its type. Ragas cannot tell a
+  Blended Contradiction from an unsupported sentence, so this is the generous reading.
+- Any other flagged sentence is a false alarm, and counts against all four types.
+- On the unmodified copy the false alarm rate is per sentence, not per Claim.
+
+Ragas's telemetry is off unless you set `RAGAS_DO_NOT_TRACK` yourself.
+
 ### Labeled Claims
 
 A labels file holds Claims of a Wiki with the right Verdict for each, so that the evaluator is not
@@ -227,3 +250,6 @@ uv run pyright
 uv run lint-imports
 uv run pytest
 ```
+
+CI runs without the `baselines` extra, which skips `tests/test_ragas_contract.py`. After changing the
+Ragas version or `bench/ragas.py`, run the tests with it: `uv run --extra baselines pytest`.

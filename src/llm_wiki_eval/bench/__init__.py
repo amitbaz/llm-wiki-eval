@@ -1,6 +1,12 @@
 """Plants known faults and scores the evaluator against them."""
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
+from llm_wiki_eval.bench.baseline import (
+    Baseline,
+    BaselineResult,
+    expected_baseline_calls,
+    run_baseline,
+)
 from llm_wiki_eval.bench.copy import copy_wiki
 from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.labels import (
@@ -11,18 +17,24 @@ from llm_wiki_eval.bench.labels import (
     summarize_labels,
     unverified_labels,
 )
+from llm_wiki_eval.bench.ragas import ragas_baseline
 from llm_wiki_eval.bench.score import (
+    BaselineRun,
     BenchResults,
     BenchRun,
     CleanScore,
     Detection,
     FaultScore,
     score,
+    score_baseline,
     score_clean,
 )
 
 __all__ = [
     "AnswerKey",
+    "Baseline",
+    "BaselineResult",
+    "BaselineRun",
     "BenchResults",
     "BenchRun",
     "CleanScore",
@@ -35,9 +47,13 @@ __all__ = [
     "LabelsSummary",
     "PlantedFault",
     "copy_wiki",
+    "expected_baseline_calls",
     "plant",
+    "ragas_baseline",
     "read_labels",
+    "run_baseline",
     "score",
+    "score_baseline",
     "score_clean",
     "summarize_labels",
     "unverified_labels",

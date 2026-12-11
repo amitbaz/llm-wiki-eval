@@ -6,10 +6,12 @@ from pathlib import Path
 import anthropic
 
 from llm_wiki_eval.bench import (
+    Baseline,
     BenchResults,
     BenchRun,
     FaultType,
     InvalidLabelsError,
+    ragas_baseline,
     unverified_labels,
 )
 from llm_wiki_eval.checks import ArticleSelection, Estimate
@@ -29,7 +31,14 @@ from llm_wiki_eval.cli.providers import (
     default_providers,
     duration_seconds,
 )
-from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode, RunUsage
+from llm_wiki_eval.core import (
+    LLM,
+    ArticleResult,
+    FindingsDocument,
+    Providers,
+    RetrievalMode,
+    RunUsage,
+)
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.retrieval import (
     CACHE_DIR_VARIABLE,
@@ -42,6 +51,8 @@ from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout
 
 MakeProviders = Callable[[str], Providers]
 """Builds the providers bundle for a model ID."""
+MakeBaseline = Callable[[LLM], Baseline | None]
+"""Builds the metric `bench` compares with, asking this LLM; None when it is not installed."""
 Ask = Callable[[str], bool]
 """Asks the user a yes/no question; True for yes."""
 
@@ -184,12 +195,19 @@ def _percent(ratio: float | None) -> str:
 
 def _describe_bench_run(run: BenchRun) -> str:
     """A table of the scores, then the false alarms on the clean copy."""
+    baseline = run.baseline
     rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
     rows += [
         f"  {_FAULT_NAMES[fault_type]:<24}{score.planted:>8}{score.caught:>8}"
         f"{_percent(score.recall):>8}{_percent(score.precision):>11}"
         for fault_type, score in run.scores.items()
     ]
+    if baseline:
+        recall, precision = f"  {baseline.name} recall", f"  {baseline.name} precision"
+        rows[0] += recall + precision
+        for number, score in enumerate(baseline.scores.values(), start=1):
+            rows[number] += f"{_percent(score.recall):>{len(recall)}}"
+            rows[number] += f"{_percent(score.precision):>{len(precision)}}"
     clean = run.clean
     alarms = ", ".join(
         f"{count} {detection.value.replace('_', ' ')}"
@@ -201,19 +219,32 @@ def _describe_bench_run(run: BenchRun) -> str:
             *rows,
             f"  Clean copy: {clean.flagged_claims} of {clean.claims} Claims flagged "
             f"({_percent(clean.false_alarm_rate)}); false alarms: {alarms or 'none'}",
+            *(
+                [
+                    f"  Clean copy, {baseline.name}: {baseline.clean.flagged_sentences} of "
+                    f"{baseline.clean.sentences} sentences flagged "
+                    f"({_percent(baseline.clean.false_alarm_rate)})"
+                ]
+                if baseline
+                else []
+            ),
         ]
+    )
+
+
+def _describe_usage(usage: RunUsage) -> str:
+    return (
+        f"{usage.llm_calls}; {usage.input_tokens:,} input, {usage.output_tokens:,} output tokens; "
+        f"cost {_dollars(usage.cost_usd)}; {_elapsed(usage.duration_seconds)}"
     )
 
 
 def _print_bench(results: BenchResults, output_dir: Path) -> None:
     for run in results.runs:
-        usage = run.usage
         print(_describe_bench_run(run))
-        print(
-            f"  LLM calls: {usage.llm_calls}; {usage.input_tokens:,} input, "
-            f"{usage.output_tokens:,} output tokens; cost {_dollars(usage.cost_usd)}; "
-            f"{_elapsed(usage.duration_seconds)}"
-        )
+        print(f"  LLM calls: {_describe_usage(run.usage)}")
+        if run.baseline:
+            print(f"  LLM calls, {run.baseline.name}: {_describe_usage(run.baseline.usage)}")
     # The same faults are planted for every run.
     short = [
         _FAULT_NAMES[fault_type]
@@ -411,6 +442,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     make_providers: MakeProviders = default_providers,
+    make_baseline: MakeBaseline = ragas_baseline,
     ask: Ask = _ask,
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
@@ -427,10 +459,13 @@ def main(
         return _validate_labels(args.wiki_root, args.labels_file, layout)
 
     estimates: list[Estimate] = []
+    baseline: Baseline | None = None
 
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
         print(_describe(estimate, args.model), flush=True)
+        if baseline:
+            print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "
@@ -444,15 +479,24 @@ def main(
 
     try:
         if args.command == "bench":
+            providers = make_providers(args.model)
+            baseline = make_baseline(providers.llm)
+            if baseline is None:
+                print(
+                    "Ragas is not installed, so there is no baseline to compare with. To add it: "
+                    "uv sync --extra baselines",
+                    file=sys.stderr,
+                )
             results = bench(
                 args.wiki_root,
-                providers=make_providers(args.model),
+                providers=providers,
                 output_dir=args.output,
                 layout=layout,
                 seed=args.seed,
                 faults_per_type=args.faults_per_type,
                 retrieval=_BENCH_MODES[args.retrieval],
                 labels_file=args.labels,
+                baseline=baseline,
                 progress=_PrintedProgress(),
                 judging=lambda copy: print(f"Judging the {copy}", file=sys.stderr, flush=True),
                 confirm=confirm,

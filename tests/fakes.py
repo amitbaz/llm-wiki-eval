@@ -110,5 +110,32 @@ class FakeEmbedder:
         return vector
 
 
+@dataclass
+class FakeBaseline:
+    """Scores every answer 1.0 but those holding a text in `low`."""
+
+    low: tuple[str, ...] = ()
+    score: float | None = 1.0
+    llm: LLM | None = None
+    """Asked once per answer when given."""
+    name: str = "Fake"
+    contexts: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
+    """The contexts of every answer, in order."""
+
+    def faithfulness(self, question: str, answer: str, contexts: Sequence[str]) -> float | None:
+        assert question
+        self.contexts.append(tuple(contexts))
+        if self.llm:
+            self.llm.generate(answer, _Query)
+        return 0.5 if any(text in answer for text in self.low) else self.score
+
+    def expected_calls(self, answer_chars: int, context_chars: int) -> tuple[LLMCall, ...]:
+        return (LLMCall(answer_chars + context_chars, 1),)
+
+
+class _Query(BaseModel):
+    query: str
+
+
 def providers_with(llm: LLM, embedder: FakeEmbedder | None = None) -> Providers:
     return Providers(llm=llm, embedder=embedder or FakeEmbedder())

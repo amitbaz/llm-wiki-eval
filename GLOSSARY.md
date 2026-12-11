@@ -74,6 +74,10 @@ _Avoid_: Mutation, seeded bug, synthetic error
 The list of planted faults for one benchmark run — type and location — that findings are scored against.
 _Avoid_: Ground truth, gold set
 
+**Baseline**:
+An off-the-shelf metric, such as Ragas Faithfulness, scored against the same answer key as the evaluator, to compare with.
+_Avoid_: Competitor, reference
+
 **Labeled Claim**:
 A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, and how well comparative claims are told apart.
 _Avoid_: Gold label, annotation
