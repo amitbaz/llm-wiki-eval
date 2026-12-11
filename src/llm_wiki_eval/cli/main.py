@@ -115,7 +115,16 @@ def _raw_sources(count: int) -> str:
 
 
 class _PrintedProgress:
-    """Lines on stderr: indexing, then one per Article as it starts and one when it is judged."""
+    """Lines on stderr: a run to resume, indexing, then one per Article as it starts and one when
+    it is judged."""
+
+    def interrupted_run_found(self) -> None:
+        print(
+            "An interrupted run is saved. Claims it judged are not judged again, so less is left "
+            "than the estimate says.",
+            file=sys.stderr,
+            flush=True,
+        )
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
         print(
@@ -407,6 +416,11 @@ def main(
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         print(f"error: {error}", file=sys.stderr)
+        if args.command == "eval" and not isinstance(error, (CheckError, OSError)):
+            print(
+                "Claims judged so far are saved. Run the same command again to resume.",
+                file=sys.stderr,
+            )
         return 2
     if document is None:
         return _not_judged(dry_run=args.dry_run)

@@ -8,7 +8,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from llm_wiki_eval.retrieval.base import IndexProgress, Passage
-from llm_wiki_eval.retrieval.cache import prepare_cache
+from llm_wiki_eval.retrieval.cache import prepare_index
 from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked, chunk
 from llm_wiki_eval.wiki import RawSource
 
@@ -136,7 +136,7 @@ class KeywordRetriever:
         self._texts = {raw.path: raw.text for raw in raw_sources}
         self._chunked: dict[str, Chunked] = {}
         key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
-        self._database = prepare_cache(cache_dir) / f"{key}.sqlite3"
+        self._database = prepare_index(cache_dir, key)
         progress.indexing_started(len(self._texts), cache_dir)
         progress.indexing_done(len(self._texts), self._sync())
 

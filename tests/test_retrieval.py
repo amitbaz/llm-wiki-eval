@@ -77,7 +77,7 @@ def test_full_context_mode_judges_against_the_whole_raw_source(
     document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
     assert document["raw_sources"] == {"raw/widgets.md": LONG_RAW}
     assert document["retrieval"] == "full_context"
-    assert not cache_dir.exists()
+    assert not any(cache_dir.rglob("*.sqlite3*"))
 
 
 def test_keeps_its_index_in_the_cache_directory_from_the_environment(

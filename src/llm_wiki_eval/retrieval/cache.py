@@ -14,6 +14,7 @@ _TAG_TEXT = (
 )
 _OWNER_LINE = "created by llm-wiki-eval"
 _RETRIEVAL = "retrieval"
+_CHECKPOINTS = "checkpoints"
 
 
 class NotACacheError(Exception):
@@ -27,9 +28,31 @@ def default_cache_dir() -> Path:
     return user_cache_path("llm-wiki-eval", appauthor=False)
 
 
-def prepare_cache(cache_dir: Path) -> Path:
-    """The folder for retrieval indexes, created and tagged as a cache if new."""
-    folder = cache_dir / _RETRIEVAL
+def prepare_index(cache_dir: Path, name: str) -> Path:
+    """The file for a retrieval index, its folder created and tagged as a cache if new."""
+    return _prepare(cache_dir, _RETRIEVAL) / f"{name}.sqlite3"
+
+
+def checkpoint_file(cache_dir: Path, run: str) -> Path:
+    """Where the checkpoints of a run are kept. Creates nothing."""
+    return cache_dir / _CHECKPOINTS / f"{run}.sqlite3"
+
+
+def prepare_checkpoints(cache_dir: Path, run: str) -> Path:
+    """The run's checkpoint file, its folder created and tagged as a cache if new."""
+    _prepare(cache_dir, _CHECKPOINTS)
+    return checkpoint_file(cache_dir, run)
+
+
+def discard_checkpoints(cache_dir: Path, run: str) -> None:
+    """Remove the run's checkpoint file and what SQLite keeps beside it."""
+    path = checkpoint_file(cache_dir, run)
+    for suffix in ("", "-wal", "-shm"):
+        path.with_name(path.name + suffix).unlink(missing_ok=True)
+
+
+def _prepare(cache_dir: Path, name: str) -> Path:
+    folder = cache_dir / name
     folder.mkdir(parents=True, exist_ok=True)
     tag = cache_dir / _TAG
     if not tag.exists():
@@ -54,14 +77,15 @@ def clear_cache(cache_dir: Path) -> bool:
             f"{cache_dir} has no llm-wiki-eval {_TAG}, so it is not treated as a cache; "
             "nothing was removed"
         )
-    folder = cache_dir / _RETRIEVAL
-    if folder.is_dir() and not folder.is_symlink():
-        for path in folder.iterdir():
-            if path.is_file() and not path.is_symlink() and ".sqlite3" in path.name:
-                path.unlink()
-        if not any(folder.iterdir()):
-            folder.rmdir()
-    if not folder.exists():
+    folders = [cache_dir / _RETRIEVAL, cache_dir / _CHECKPOINTS]
+    for folder in folders:
+        if folder.is_dir() and not folder.is_symlink():
+            for path in folder.iterdir():
+                if path.is_file() and not path.is_symlink() and ".sqlite3" in path.name:
+                    path.unlink()
+            if not any(folder.iterdir()):
+                folder.rmdir()
+    if not any(folder.exists() for folder in folders):
         (cache_dir / _TAG).unlink()
     if not any(cache_dir.iterdir()):
         cache_dir.rmdir()

@@ -6,11 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from llm_wiki_eval.checks.claims import ClaimExtractor
+from llm_wiki_eval.checks.checkpoints import Checkpoints, open_checkpoints
 from llm_wiki_eval.checks.estimate import ALL_ARTICLES, ArticleSelection, articles_to_judge
-from llm_wiki_eval.checks.flow import ClaimFlow
-from llm_wiki_eval.core import ArticleResult, Claim, Finding, JudgedClaim, Providers
-from llm_wiki_eval.judge import Judge
+from llm_wiki_eval.checks.flow import ClaimFlow, ExtractionFlow
+from llm_wiki_eval.core import ArticleResult, Claim, Finding, JudgedClaim, LLMCall, Providers
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
 from llm_wiki_eval.wiki import Article, Wiki
 
@@ -21,6 +20,10 @@ class FaithfulnessResult:
     findings: tuple[Finding, ...]
     raw_sources: dict[str, str]
     """The text of each Raw Source judged against as a whole, by path."""
+    calls: tuple[LLMCall, ...]
+    """The LLM calls behind these results, including those made before an interruption."""
+    earlier_seconds: float
+    """How long the steps finished before an interruption took; 0 for a run not resumed."""
 
 
 def _disputed(article: Article, claim: Claim) -> bool:
@@ -36,12 +39,19 @@ def _score(claims: list[JudgedClaim]) -> float | None:
 class Progress(IndexProgress, Protocol):
     """Told about indexing and each Article as it is judged, for runs long enough to need it."""
 
+    def interrupted_run_found(self) -> None:
+        """Told before the estimate: this run was interrupted before, and will resume."""
+        ...
+
     def article_started(self, path: str, number: int, total: int) -> None: ...
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None: ...
 
 
 class _Silent:
+    def interrupted_run_found(self) -> None:
+        pass
+
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
         pass
 
@@ -68,8 +78,7 @@ class FaithfulnessCheck:
 
     def __init__(self, providers: Providers, retriever: Callable[[Wiki], Retriever]) -> None:
         """`retriever` gives the Retriever that finds passages in a given Wiki's Raw Sources."""
-        self._extractor = ClaimExtractor(providers.llm)
-        self._judge = Judge(providers.llm)
+        self._llm = providers.llm
         self._retriever = retriever
 
     def run(self, wiki: Wiki) -> list[Finding]:
@@ -80,18 +89,38 @@ class FaithfulnessCheck:
         wiki: Wiki,
         progress: Progress = SILENT,
         selection: ArticleSelection = ALL_ARTICLES,
+        checkpoint_file: Path | None = None,
     ) -> FaithfulnessResult:
-        """Each judged Article's Claims and score, and the Findings among them."""
+        """Each judged Article's Claims and score, and the Findings among them.
+
+        Finished steps are saved in `checkpoint_file` and not run again when it already holds
+        them, so it must be this run's own; see `run_key`.
+        """
+        with open_checkpoints(checkpoint_file) as checkpoints:
+            return self._evaluate(wiki, progress, selection, checkpoints)
+
+    def _evaluate(
+        self,
+        wiki: Wiki,
+        progress: Progress,
+        selection: ArticleSelection,
+        checkpoints: Checkpoints,
+    ) -> FaithfulnessResult:
         to_judge = articles_to_judge(wiki, selection)
-        flow = ClaimFlow(self._judge, self._retriever(wiki))
+        extraction = ExtractionFlow(self._llm, [article for article, _ in to_judge], checkpoints)
+        flow = ClaimFlow(self._llm, self._retriever(wiki), checkpoints)
+        calls: list[LLMCall] = []
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
         for number, (article, linked) in enumerate(to_judge, start=1):
             progress.article_started(article.path, number, len(to_judge))
+            extracted = extraction.run(article)
             outcomes = [
-                flow.run(claim, linked, disputed=_disputed(article, claim))
-                for claim in self._extractor.extract(article)
+                flow.run(claim, linked, number=index, disputed=_disputed(article, claim))
+                for index, claim in enumerate(extracted.claims, start=1)
             ]
+            calls.extend(extracted.calls)
+            calls.extend(call for outcome in outcomes for call in outcome.calls)
             judged = [outcome.judged for outcome in outcomes]
             found = [outcome.finding for outcome in outcomes if outcome.finding]
             result = ArticleResult(
@@ -109,5 +138,9 @@ class FaithfulnessCheck:
         }
         texts = {raw.path: raw.text for raw in wiki.raw_sources if raw.path in judged_whole}
         return FaithfulnessResult(
-            articles=tuple(articles), findings=tuple(findings), raw_sources=texts
+            articles=tuple(articles),
+            findings=tuple(findings),
+            raw_sources=texts,
+            calls=tuple(calls),
+            earlier_seconds=checkpoints.earlier_seconds,
         )
