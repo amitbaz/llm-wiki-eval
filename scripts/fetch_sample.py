@@ -4,9 +4,9 @@ Run from the repository root:
 
     uv run python scripts/fetch_sample.py
 
-Each doc is pinned to a commit, so a re-run writes the same Raw Sources; only the Collected
-date changes. Files are written in the `karpathy-llm-wiki` raw format, with the branch and the
-MIT licence attribution added to the metadata header.
+Each doc is pinned to a commit, so a re-run leaves the committed Raw Sources unchanged,
+Collected date included. Files are written in the `karpathy-llm-wiki` raw format, with the
+branch and the MIT licence attribution added to the metadata header.
 """
 
 import json
@@ -20,11 +20,12 @@ from pathlib import Path
 from typing import Any
 
 REPO = "surveyjs/survey-library"
+RAW_URL = f"https://raw.githubusercontent.com/{REPO}"
 TOPIC = "surveyjs"
 DEFAULT_RAW_DIR = Path("sample/raw")
 MAX_SLUG = 60
 
-Get = Callable[[str], bytes]
+HttpGet = Callable[[str], bytes]
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,18 @@ class SampleSource:
     commit: str
     path: str
     """Relative to the repository's `docs/` folder."""
+
+    def raw_url(self) -> str:
+        return f"{RAW_URL}/{self.commit}/docs/{self.path}"
+
+    def blob_url(self) -> str:
+        return f"https://github.com/{REPO}/blob/{self.commit}/docs/{self.path}"
+
+    def commits_url(self) -> str:
+        return (
+            f"https://api.github.com/repos/{REPO}/commits"
+            f"?path=docs/{self.path}&sha={self.commit}&per_page=1"
+        )
 
 
 V1 = "945f22c6d88d7b4681a2f3b39e0426709e0845da"
@@ -53,6 +66,7 @@ SAMPLE_SOURCES = tuple(
 )
 
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
+_COLLECTED = re.compile(r"^> Collected: (\S+)$", re.MULTILINE)
 
 
 def _get(url: str) -> bytes:
@@ -62,26 +76,49 @@ def _get(url: str) -> bytes:
     return body
 
 
-def _published(source: SampleSource, get: Get) -> str:
+@dataclass(frozen=True)
+class _Fetched:
+    """One doc as fetched, before it is written as a Raw Source."""
+
+    source: SampleSource
+    title: str
+    body: str
+    published: str
+    licence: str
+
+    def file_name(self) -> str:
+        return f"{self.published}-{_slug(self.title, self.source.branch)}.md"
+
+    def text(self, collected: str) -> str:
+        header = "\n".join(
+            [
+                f"> Source: {self.source.blob_url()}",
+                f"> Collected: {collected}",
+                f"> Published: {self.published}",
+                f"> Branch: {self.source.branch} (commit {self.source.commit})",
+                f"> Licence: {self.licence}",
+            ]
+        )
+        return f"# {self.title}\n\n{header}\n\n{self.body}"
+
+
+def _published(source: SampleSource, get: HttpGet) -> str:
     """The date of the last commit that changed the doc, up to the pinned commit."""
-    url = (
-        f"https://api.github.com/repos/{REPO}/commits"
-        f"?path=docs/{source.path}&sha={source.commit}&per_page=1"
-    )
-    commits: list[dict[str, Any]] = json.loads(get(url))
+    commits: list[dict[str, Any]] = json.loads(get(source.commits_url()))
     return str(commits[0]["commit"]["committer"]["date"])[:10]
 
 
-def _copyright(source: SampleSource, get: Get) -> str:
-    licence = get(f"https://raw.githubusercontent.com/{REPO}/{source.commit}/LICENSE").decode()
+def _licence(commit: str, get: HttpGet) -> str:
+    """The licence name and copyright line, read from the repository at that commit."""
+    licence = get(f"{RAW_URL}/{commit}/LICENSE").decode()
     lines = [line.strip() for line in licence.splitlines() if line.strip()]
     holder = next(line for line in lines if line.startswith("Copyright"))
     return f"{lines[0]}, {holder}"
 
 
-def _title_and_body(doc: str) -> tuple[str, str]:
+def _title_and_body(markdown: str) -> tuple[str, str]:
     """Drop the docs site's YAML frontmatter and split off the first `# ` heading."""
-    text = _FRONTMATTER.sub("", doc.replace("\r\n", "\n"), count=1).lstrip("\n")
+    text = _FRONTMATTER.sub("", markdown.replace("\r\n", "\n"), count=1).lstrip("\n")
     first, _, rest = text.partition("\n")
     if not first.startswith("# "):
         raise ValueError(f"expected a '# ' title, got {first!r}")
@@ -94,11 +131,28 @@ def _slug(title: str, branch: str) -> str:
     return words[: MAX_SLUG - len(suffix)].rstrip("-") + suffix
 
 
+def _fetch(source: SampleSource, get: HttpGet, licences: dict[str, str]) -> _Fetched:
+    title, body = _title_and_body(get(source.raw_url()).decode())
+    if source.commit not in licences:
+        licences[source.commit] = _licence(source.commit, get)
+    return _Fetched(source, title, body, _published(source, get), licences[source.commit])
+
+
+def _text_to_write(fetched: _Fetched, path: Path, today: str) -> str:
+    """Keep an unchanged Raw Source as it is, so a re-run leaves the committed files alone."""
+    if path.is_file():
+        existing = path.read_text(encoding="utf-8")
+        prior = _COLLECTED.search(existing)
+        if prior and fetched.text(prior[1]) == existing:
+            return existing
+    return fetched.text(today)
+
+
 def fetch_sample(
     raw_dir: Path,
     *,
     sources: Sequence[SampleSource] = SAMPLE_SOURCES,
-    get: Get = _get,
+    get: HttpGet = _get,
     today: date | None = None,
 ) -> list[Path]:
     """Write one Raw Source per entry under `raw_dir/surveyjs/` and return their paths.
@@ -106,32 +160,22 @@ def fetch_sample(
     Everything is fetched before anything is written, so a network failure leaves the folder
     as it was. The folder belongs to this script: Raw Sources it no longer fetches are removed.
     """
-    collected = (today or date.today()).isoformat()
-    pages: dict[Path, str] = {}
-    for source in sources:
-        url = f"https://raw.githubusercontent.com/{REPO}/{source.commit}/docs/{source.path}"
-        title, body = _title_and_body(get(url).decode())
-        published = _published(source, get)
-        header = "\n".join(
-            [
-                f"> Source: https://github.com/{REPO}/blob/{source.commit}/docs/{source.path}",
-                f"> Collected: {collected}",
-                f"> Published: {published}",
-                f"> Branch: {source.branch} (commit {source.commit})",
-                f"> Licence: {_copyright(source, get)}",
-            ]
-        )
-        path = raw_dir / TOPIC / f"{published}-{_slug(title, source.branch)}.md"
-        pages[path] = f"# {title}\n\n{header}\n\n{body}"
-
     topic_dir = raw_dir / TOPIC
+    licences: dict[str, str] = {}
+    fetched = {
+        topic_dir / item.file_name(): item
+        for item in (_fetch(source, get, licences) for source in sources)
+    }
+    collected = (today or date.today()).isoformat()
+    raw_sources = {path: _text_to_write(item, path, collected) for path, item in fetched.items()}
+
     topic_dir.mkdir(parents=True, exist_ok=True)
-    for old in topic_dir.glob("*.md"):
-        if old not in pages:
-            old.unlink()
-    for path, text in pages.items():
+    for stale in topic_dir.glob("*.md"):
+        if stale not in raw_sources:
+            stale.unlink()
+    for path, text in raw_sources.items():
         path.write_text(text, encoding="utf-8")
-    return list(pages)
+    return list(raw_sources)
 
 
 def main() -> int:

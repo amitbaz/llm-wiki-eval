@@ -107,3 +107,13 @@ def test_a_rerun_removes_raw_sources_no_longer_fetched(tmp_path: Path) -> None:
     assert [path.name for path in (tmp_path / "surveyjs").iterdir()] == [
         "2026-02-12-store-survey-results-v2.md"
     ]
+
+
+def test_a_rerun_keeps_the_collected_date_so_the_files_do_not_change(tmp_path: Path) -> None:
+    web = fake_web(web_for(V2, DOC, "2026-02-12"))
+    [path] = fetch_sample(tmp_path, sources=[V2], get=web, today=date(2026, 12, 11))
+    first = path.read_text(encoding="utf-8")
+
+    fetch_sample(tmp_path, sources=[V2], get=web, today=date(2027, 1, 5))
+
+    assert path.read_text(encoding="utf-8") == first
