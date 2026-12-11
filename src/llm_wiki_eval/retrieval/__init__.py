@@ -13,10 +13,12 @@ from llm_wiki_eval.retrieval.cache import (
 )
 from llm_wiki_eval.retrieval.full_text import FullTextRetriever
 from llm_wiki_eval.retrieval.hybrid import HybridRetriever, largest_passage
+from llm_wiki_eval.retrieval.keyword import TOP_SOURCES
 from llm_wiki_eval.retrieval.vectors import SqliteVectorStore
 
 __all__ = [
     "CACHE_DIR_VARIABLE",
+    "TOP_SOURCES",
     "FullTextRetriever",
     "HybridRetriever",
     "IndexProgress",

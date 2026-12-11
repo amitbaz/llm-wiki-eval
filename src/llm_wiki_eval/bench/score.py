@@ -15,6 +15,7 @@ from llm_wiki_eval.core import (
     Finding,
     FindingsDocument,
     FrozenModel,
+    MisattributedClaim,
     RetrievalMode,
     RunUsage,
     StructuralDefect,
@@ -24,11 +25,12 @@ from llm_wiki_eval.wiki import Wiki
 
 
 class Detection(StrEnum):
-    """The Findings that can report a Planted Fault. Others say nothing about faithfulness."""
+    """The Findings about faithfulness. All but a Misattributed Claim can report a Planted Fault."""
 
     LITERAL_NOT_IN_RAW = "literal_not_in_raw"
     UNSUPPORTED_CLAIM = "unsupported_claim"
     BLENDED_CONTRADICTION = "blended_contradiction"
+    MISATTRIBUTED_CLAIM = "misattributed_claim"
 
 
 _DETECTED_BY = {
@@ -68,7 +70,7 @@ class CleanScore(FrozenModel):
     false_alarms: dict[Detection, int]
     claims: int
     flagged_claims: int
-    """Claims reported as Unsupported or as a Blended Contradiction."""
+    """Claims reported as Unsupported, Misattributed or as a Blended Contradiction."""
     false_alarm_rate: float | None
     """flagged_claims / claims; None with no Claims."""
 
@@ -102,6 +104,8 @@ def _detection(finding: Finding) -> Detection | None:
             return Detection.UNSUPPORTED_CLAIM
         case BlendedContradiction():
             return Detection.BLENDED_CONTRADICTION
+        case MisattributedClaim():
+            return Detection.MISATTRIBUTED_CLAIM
         case StructuralDefect(defect=DefectKind.LITERAL_NOT_IN_RAW):
             return Detection.LITERAL_NOT_IN_RAW
         case StructuralDefect():
@@ -182,7 +186,11 @@ def score_clean(document: FindingsDocument) -> CleanScore:
         detection for finding in document.findings if (detection := _detection(finding))
     )
     claims = sum(len(article.claims) for article in document.articles)
-    flagged = detections[Detection.UNSUPPORTED_CLAIM] + detections[Detection.BLENDED_CONTRADICTION]
+    flagged = (
+        detections[Detection.UNSUPPORTED_CLAIM]
+        + detections[Detection.BLENDED_CONTRADICTION]
+        + detections[Detection.MISATTRIBUTED_CLAIM]
+    )
     return CleanScore(
         false_alarms=dict(sorted((kind, count) for kind, count in detections.items() if count)),
         claims=claims,

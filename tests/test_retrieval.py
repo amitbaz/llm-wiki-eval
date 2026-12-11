@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from conftest import RAW, MakeWiki, tree_hash
-from fakes import NOT_FOUND, FakeEmbedder, FakeLLM, providers_with
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeEmbedder, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import evaluate, main
 from llm_wiki_eval.cli.providers import LocalEmbedder
@@ -296,6 +296,42 @@ def test_a_claim_matching_no_passage_is_judged_against_the_whole_raw_source(
     )
 
 
+REWORDED = "Widgets get an azure coat, whatever their gears, springs and levers."
+"""Shares words with the filler of `REWORDED_RAW`, and none with the sentence that backs it up."""
+REWORDED_RAW = LONG_RAW.replace("every widget blue", "every item blue")
+
+
+def rewording_llm(answer: str) -> FakeLLM:
+    """The sentence on painting gets `answer`; passages without it, Not Found."""
+    return FakeLLM(
+        claims={"# Widgets": [(REWORDED, "Widgets are painted blue")]},
+        verdicts={
+            (REWORDED, "The factory paints every item blue"): (answer, "On painting."),
+            (REWORDED, "gadget number"): (NOT_FOUND, "Nothing on coats."),
+        },
+        queries={REWORDED: "factory paints blue shipping"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [(SUPPORTED, []), (CONTRADICTED, [("unsupported_claim", "contradicted")])],
+)
+def test_a_claim_not_found_is_judged_again_against_passages_for_a_reformulated_query(
+    make_wiki: MakeWiki, tmp_path: Path, answer: str, found: list[tuple[str, str]]
+) -> None:
+    wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": REWORDED_RAW})
+    llm = rewording_llm(answer)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=providers_with(llm), output_dir=out)
+
+    [verdict] = verdicts(out)
+    assert "The factory paints every item blue before shipping." in verdict["passage"]
+    findings = json.loads((out / "findings.json").read_text(encoding="utf-8"))["findings"]
+    assert [(f["type"], f["verdict"]) for f in findings] == found
+
+
 TRANSCRIPT = " ".join(
     [f"Then we talked about gadget {n} and how its springs work." for n in range(200)]
     + ["The factory paints every widget blue before shipping."]
@@ -417,3 +453,31 @@ def test_eval_reports_indexing_on_stderr(
     ]
     assert second[1] == "Indexed 2 Raw Sources (1 new or changed)"
     assert "Index" not in full_context
+
+
+def test_only_the_raw_sources_a_search_picks_are_embedded(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    claim = "Widgets are painted blue."
+    wiki = make_wiki(
+        {
+            "wiki/widgets.md": ARTICLE,
+            "raw/widgets.md": "# Boxes\n\nWidgets come in boxes.\n",
+            "raw/handbook.md": LONG_RAW,
+            "raw/other.md": "# Other\n\n" + FILLER.replace("gadget", "gizmo"),
+        }
+    )
+    llm = FakeLLM(
+        claims={"# Widgets": [(claim, "Widgets are painted blue")]},
+        verdicts={(claim, "Widgets come in boxes."): (NOT_FOUND, "No colour.")},
+    )
+    embedder = FakeEmbedder()
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=providers_with(llm, embedder), output_dir=out)
+
+    [finding] = json.loads((out / "findings.json").read_text(encoding="utf-8"))["findings"]
+    assert finding["supported_by"]["raw_source"] == "raw/handbook.md"
+    assert "The factory paints every widget blue" in finding["supported_by"]["passage"]
+    assert any("gadget number" in text for text in embedder.embedded)
+    assert not any("gizmo" in text for text in embedder.embedded)

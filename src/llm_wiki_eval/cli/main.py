@@ -33,6 +33,7 @@ from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, Retri
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.retrieval import (
     CACHE_DIR_VARIABLE,
+    TOP_SOURCES,
     NotACacheError,
     clear_cache,
     default_cache_dir,
@@ -113,6 +114,8 @@ def _describe(estimate: Estimate, model: str) -> str:
             f"{_tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:      {_cost(estimate, model)}",
             f"  Duration:  {_duration(duration_seconds(estimate.calls))}",
+            "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
+            f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
         ]
     )
 
@@ -122,8 +125,8 @@ def _raw_sources(count: int) -> str:
 
 
 class _PrintedProgress:
-    """Lines on stderr: a run to resume, indexing, then one per Article as it starts and one when
-    it is judged."""
+    """Lines on stderr: a run to resume, one per Article as it starts and one when it is judged, and
+    indexing: before the first Article, or in full-context mode when a search first needs it."""
 
     def interrupted_run_found(self) -> None:
         print(
@@ -309,7 +312,7 @@ def _parser() -> argparse.ArgumentParser:
     eval_command.add_argument(
         "--full-context",
         action="store_true",
-        help="judge each Claim against the whole text of each linked Raw Source instead of "
+        help="judge each Claim against the whole text of each Raw Source instead of "
         "its best-matching passages",
     )
     cache_command = commands.add_parser(
@@ -337,7 +340,7 @@ def _parser() -> argparse.ArgumentParser:
         choices=list(_BENCH_MODES),
         default="hybrid",
         help="what each Claim is judged against: the best-matching passages, the whole text of "
-        "each linked Raw Source, or one run of each to compare (default: %(default)s)",
+        "each Raw Source, or one run of each to compare (default: %(default)s)",
     )
     bench_command.add_argument(
         "--faults-per-type",

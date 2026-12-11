@@ -158,7 +158,8 @@ def evaluate(
     selection: ArticleSelection = ALL_ARTICLES,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> FindingsDocument | None:
-    """Judge the Claims of each Article against its linked Raw Sources and write the reports.
+    """Judge the Claims of each Article against its linked Raw Sources, and those Not Found there
+    against others, and write the reports.
 
     Hybrid retrieval keeps its index and embeddings in `cache_dir`, by default the user cache
     directory. So are the run's checkpoints until its reports are written: the same run, started
@@ -219,7 +220,7 @@ def _judge(
 
     def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
-            return FullTextRetriever(judged.raw_sources)
+            return FullTextRetriever(judged, cache_dir, progress)
         linked = [path for _, paths in articles_to_judge(judged, selection) for path in paths]
         return HybridRetriever(
             judged,

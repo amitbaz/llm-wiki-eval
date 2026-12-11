@@ -517,3 +517,21 @@ def test_the_estimate_covers_every_retrieval_mode(make_wiki: MakeWiki, tmp_path:
         )
 
     assert estimates[1].articles == 2 * estimates[0].articles
+
+
+def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/a.md": "# A\n\n> Raw: [two](../raw/two.md)\n\nThe gate is red.\n",
+            "raw/one.md": "# One\n\nThe gate is red.\n",
+            "raw/two.md": TWO,
+        }
+    )
+
+    results = run(wiki, tmp_path / "out")
+
+    [scored] = results["runs"]
+    assert scored["clean"]["false_alarms"] == {"misattributed_claim": 1}
+    assert scored["clean"]["flagged_claims"] == 1
