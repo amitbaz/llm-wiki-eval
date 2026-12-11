@@ -1,32 +1,30 @@
 # Logo usage
 
-A solid page (the Raw Source) and an outlined page (the Article), with a verdict between each pair
-of lines. Two Claims are supported; the third is not.
+One page with a face. The solid left half is the Raw Source and the light right half is the Article.
+The mouth is the verdict: a ✓ when the Claims are supported, and a line that goes wobbly on the
+Article half when one is not.
 
 ## Which file
 
 | File | Use |
 |---|---|
-| `horizontal.svg` | README and page headers, 240 px wide or more |
-| `stacked.svg` | Narrow or square spaces, 140 px wide or more |
-| `symbol.svg` | The mark without the name, 48 px or more |
-| `symbol-small.svg` | Anything under 48 px |
-| `icons/` | Favicon, app icon and web manifest |
+| `horizontal-animated.svg` | Top of the README (moves; stays still for readers who turn motion off) |
+| `horizontal.svg` | The same, without motion |
+| `symbol.svg`, `symbol-unsupported.svg`, `symbol-animated.svg` | The face without the name |
+| `favicon.svg`, `favicon-unsupported.svg` | Browser tab of a future HTML report, by result |
+| `terminal_logo.py` | The face in terminal blocks, for future CLI output |
 
-Each SVG has a `-dark` version for dark backgrounds and a `-mono` version in black only.
-`presentation.html` shows the logo in mockups.
+The `horizontal` files have a `-dark` version for dark backgrounds. The face works on both.
 
 ## Colours
 
-| Role | Light background | Dark background |
-|---|---|---|
-| Pages, checks, name | `#15181D` | `#F3F4F6` |
-| The ✗ | `#D9420B` | `#FF7A45` |
+| Role | Value |
+|---|---|
+| Raw Source half, outline | `#17866B` |
+| Article half | `#FFF1CF` |
+| Unsupported | `#FF6B3D` |
+| Name | `#15181D` on light, `#F3F4F6` on dark |
 
-## Rules
-
-- Keep clear space around the logo of at least the width of one text line in the mark.
-- Use the accent colour only for the ✗.
-- Do not stretch or rotate the logo, rearrange the verdicts, or add effects.
+Use orange only for an unsupported result.
 
 The name is set in JetBrains Mono Bold (SIL Open Font License 1.1), converted to outlines.
