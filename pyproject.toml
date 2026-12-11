@@ -3,6 +3,8 @@ name = "llm-wiki-eval"
 version = "0.1.0"
 description = "Read-only faithfulness evaluator for LLM wikis (Karpathy's pattern)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.20.0",
