@@ -35,7 +35,8 @@ extend-exclude = ["tests/upstream"]
 select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "PTH", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
+extraPaths = ["scripts"]
 exclude = ["tests/upstream"]
 typeCheckingMode = "strict"
 venvPath = "."
@@ -45,6 +46,7 @@ venv = ".venv"
 testpaths = ["tests"]
 # DeepEval brings pytest plugins for its own test runs; ours use neither.
 addopts = "-p no:deepeval -p no:asyncio"
+pythonpath = ["scripts"]
 
 [tool.importlinter]
 root_package = "llm_wiki_eval"

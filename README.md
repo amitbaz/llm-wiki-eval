@@ -51,6 +51,11 @@ it does not read `.env` files unless you set `DEEPEVAL_TELEMETRY_OPT_OUT` or
 `DEEPEVAL_DISABLE_DOTENV` yourself. Only the Wiki's text and the prompts are sent to the model
 provider. `--raw-dir`, `--wiki-dir` and `--output` work as for `check`.
 
+## Sample Wiki
+
+[`sample/`](sample) is a public Wiki of SurveyJS docs from the `V1` and `V2` branches (MIT). CI
+runs `check` on it. See [sample/README.md](sample/README.md).
+
 ## Credits
 
 The deterministic checks are a native port of `scripts/check_evidence.py` from
