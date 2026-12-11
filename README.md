@@ -11,12 +11,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
-# What is llm-wiki-eval?
+# llm-wiki-eval
 
-A Python command-line tool that checks whether an LLM-compiled wiki, built on
-[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), says
-what its raw sources say. It reports broken links to sources, numbers and quotes the sources don't
-contain, and claims the sources contradict or don't support. It never writes to the wiki.
+`llm-wiki-eval` is a Python command-line tool that checks a wiki compiled by a large language model
+(LLM) against its raw sources. The wiki follows
+[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The
+tool reports broken links to sources, numbers and quotes the sources don't contain, and claims the
+sources contradict or don't support. It never writes to the wiki.
 
 <p align="center">
   <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
@@ -34,8 +35,8 @@ uv sync
 
 ## Check a wiki
 
-Point `check` at a folder that holds your Raw Sources in `raw/` and your Articles in `wiki/`. It is
-free and calls no LLM:
+Point `check` at a folder with two subfolders: `raw/` for your Raw Sources, the original documents,
+and `wiki/` for your Articles, the pages the LLM wrote from them. `check` is free and calls no LLM:
 
 ```sh
 uv run llm-wiki-eval check path/to/wiki-project
@@ -49,8 +50,9 @@ The report lists each problem with its file and line:
 - **Structural Defect: literal not in Raw Sources** (line 26): `1.9.200` is not found verbatim in the linked Raw Sources.
 ```
 
-To judge every Claim against its Raw Sources, use `eval`. It calls the Anthropic API, so it costs
-money: it prints an estimate and asks before it starts.
+To judge every Claim, a single factual statement in an Article, against its Raw Sources, use `eval`.
+It calls the Anthropic API, so it costs money: about $0.10 for the sample wiki. It prints an estimate
+and asks before it starts.
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
@@ -59,7 +61,9 @@ uv run llm-wiki-eval eval path/to/wiki-project
 
 Both commands write `report.md` and `findings.json` to `./llm-wiki-eval-report/`.
 
-## Documentation
+## Find the right guide
+
+Each guide covers one task or topic:
 
 | To do this | Read |
 | --- | --- |
@@ -71,18 +75,21 @@ Both commands write `report.md` and `findings.json` to `./llm-wiki-eval-report/`
 | Look up a command, option, Finding or output file | [Reference](docs/reference.md) |
 | Understand how Claims are judged and scored | [How it works](docs/how-it-works.md) |
 
-Design decisions are in [docs/adr/](docs/adr). The sample wiki is described in
-[sample/README.md](sample/README.md).
+Design decisions are in the [architecture decision records (ADRs)](docs/adr). The
+[sample wiki README](sample/README.md) describes the sample wiki.
 
 ## Credits
 
 The deterministic checks are a native port of `scripts/check_evidence.py` from
 [Astro-Han/karpathy-llm-wiki](https://github.com/Astro-Han/karpathy-llm-wiki) (MIT, Copyright (c)
-2026 Yuhan Lei), and index drift follows that skill's lint rules. See
+2026 Yuhan Lei). The check for index drift, where the wiki's index no longer matches its Articles,
+follows that skill's lint rules. See
 [ADR 0001](docs/adr/0001-reimplement-upstream-evidence-checks.md). A parity test runs the upstream
 script, kept in [tests/upstream](tests/upstream), on a shared fixture Wiki.
 
-## Develop
+## Run the checks locally
+
+Install the dependencies, then run the linters, type checker and tests:
 
 ```sh
 uv sync
@@ -92,8 +99,9 @@ uv run lint-imports
 uv run pytest
 ```
 
-CI runs without the `baselines` extra, which skips `tests/test_ragas_contract.py`. After changing the
-Ragas version or `bench/ragas.py`, run the tests with it: `uv run --extra baselines pytest`.
+Continuous integration (CI) runs without the `baselines` extra, which skips
+`tests/test_ragas_contract.py`. After changing the Ragas version or `bench/ragas.py`, run the tests
+with it: `uv run --extra baselines pytest`.
 
 ## License
 
