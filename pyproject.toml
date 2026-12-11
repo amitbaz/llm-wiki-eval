@@ -1,0 +1,66 @@
+[project]
+name = "llm-wiki-eval"
+version = "0.1.0"
+description = "Read-only faithfulness evaluator for karpathy-llm-wiki wikis"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+llm-wiki-eval = "llm_wiki_eval.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.17",
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "PTH", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "llm_wiki_eval"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+containers = ["llm_wiki_eval"]
+layers = ["cli", "bench", "report", "checks", "judge | retrieval", "wiki", "core"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Only the judge module may import DeepEval"
+type = "forbidden"
+source_modules = [
+    "llm_wiki_eval.cli",
+    "llm_wiki_eval.bench",
+    "llm_wiki_eval.report",
+    "llm_wiki_eval.checks",
+    "llm_wiki_eval.retrieval",
+    "llm_wiki_eval.wiki",
+    "llm_wiki_eval.core",
+]
+forbidden_modules = ["deepeval"]
+# Higher layers reach DeepEval through judge; only direct imports are banned.
+allow_indirect_imports = true
