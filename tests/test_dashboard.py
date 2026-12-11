@@ -380,17 +380,22 @@ def test_a_wrong_option_is_boxed(screen: OpenScreen) -> None:
     assert re.search(r"│ unrecognized arguments: --colour", terminal.shown_err)
 
 
-def test_help_is_framed_beside_the_logo(screen: OpenScreen) -> None:
-    terminal = screen()
+@pytest.mark.parametrize("width", [45, 67, 100, 200])
+def test_help_is_under_the_logo_without_boxes(screen: OpenScreen, width: int) -> None:
+    """A box breaks when the window is made narrower after it is printed; plain lines only wrap."""
+    terminal = screen(width=width)
 
     with pytest.raises(SystemExit) as stopped:
         main(["eval", "--help"])
 
+    lines = terminal.shown.splitlines()
     assert stopped.value.code == 0
     assert LOGO in terminal.shown
     assert "Usage: llm-wiki-eval eval" in terminal.shown
     assert "--max-articles N" in terminal.shown
-    assert widest(terminal.shown) <= 100
+    assert not set(terminal.shown) & set("╭╮╰╯│─")
+    assert max(map(len, lines)) <= min(width, 80)
+    assert all(line == line.rstrip() for line in lines)  # spaces at the end would wrap too
 
 
 def test_piped_help_is_plain(screen: OpenScreen) -> None:

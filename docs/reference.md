@@ -93,7 +93,8 @@ uv run llm-wiki-eval cache clear
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
 live. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
-with Ragas.
+with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
+run the command again. `--help` has no panels.
 
 Anywhere else, such as a pipe, a file or CI, the output is plain text. Results go to stdout; progress
 and errors go to stderr. Each is drawn or plain depending on where it goes.

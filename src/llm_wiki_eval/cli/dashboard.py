@@ -69,6 +69,11 @@ def terminal(stream: TextIO) -> Console | None:
     return console if drawable and console.encoding.startswith("utf") else None
 
 
+def shows_logo(console: Console) -> bool:
+    """Without colours, the logo is a shapeless block."""
+    return console.color_system is not None and not console.no_color
+
+
 def _width(console: Console) -> int:
     return min(console.width, MAX_WIDTH)
 
@@ -110,11 +115,10 @@ def framed(
     totals.add_column(justify="right")
     for name, value in facts:
         totals.add_row(name, value)
-    in_colour = console.color_system is not None and not console.no_color
     grid = Table.grid()
     grid.add_row(
         Panel(
-            Group(Align.center(face), Text(), totals) if in_colour else totals,
+            Group(Align.center(face), Text(), totals) if shows_logo(console) else totals,
             title=Text("llm-wiki-eval", style="bold"),
             border_style=GREEN,
             width=_SIDE_WIDTH,
