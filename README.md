@@ -29,6 +29,11 @@ Reports Structural Defects in `./llm-wiki-eval-report/report.md` and `findings.j
  Use `--output` to write elsewhere. The wiki
 is never written to, so run it from outside the wiki folder or pass `--output`.
 
+## Sample Wiki
+
+[`sample/`](sample) is a public Wiki of SurveyJS docs from the `V1` and `V2` branches (MIT). CI
+runs `check` on it. See [sample/README.md](sample/README.md).
+
 ## Credits
 
 The deterministic checks are a native port of `scripts/check_evidence.py` from
