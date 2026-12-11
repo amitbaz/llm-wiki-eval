@@ -45,7 +45,7 @@ _Avoid_: Accuracy, quality score
 ## Failure modes
 
 **Unsupported Claim**:
-A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted.
+A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted — and that is not a misattributed claim.
 _Avoid_: Hallucination (too vague), error
 
 **Misattributed Claim**:

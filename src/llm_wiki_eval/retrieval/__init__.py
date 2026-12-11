@@ -11,10 +11,11 @@ from llm_wiki_eval.retrieval.cache import (
     prepare_checkpoints,
 )
 from llm_wiki_eval.retrieval.full_text import FullTextRetriever
-from llm_wiki_eval.retrieval.keyword import KeywordRetriever, largest_passage
+from llm_wiki_eval.retrieval.keyword import TOP_SOURCES, KeywordRetriever, largest_passage
 
 __all__ = [
     "CACHE_DIR_VARIABLE",
+    "TOP_SOURCES",
     "FullTextRetriever",
     "IndexProgress",
     "KeywordRetriever",

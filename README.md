@@ -47,7 +47,8 @@ Calls an LLM, so it costs money. For each Article with at least one Raw Link, th
 Article into Claims, each tied to the Article text and line it came from (a Claim whose quote
 cannot be found is kept without a line). Each Claim is judged against each linked Raw Source as
 Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source supports is
-reported as an Unsupported Claim, with the Verdict, reason and passage of each linked Raw Source.
+reported as an Unsupported Claim (unless another Raw Source supports it, see below), with the
+Verdict, reason and passage of each linked Raw Source.
 A Claim one linked Raw Source supports and another contradicts is reported as a Blended
 Contradiction, naming both, unless a `Status: Disputed` block covers it: the block itself or the
 paragraph or list directly above it, where the karpathy-llm-wiki skill places it. A Claim
@@ -58,7 +59,8 @@ A Claim Not Found in any linked Raw Source gets a second chance before it is rep
 
 1. The LLM rewords it as a search query, and the Claim is judged again against the passages that
    query finds in the linked Raw Sources. A passage already judged is not judged again.
-2. If it is still Not Found, all other Raw Sources are searched, and the Claim is judged against
+2. If it is still Not Found, all other Raw Sources are searched, titles and metadata
+   headers included, and the Claim is judged against
    the 3 that match best, until one supports it. If one does, the Claim is reported as a
    Misattributed Claim, naming that Raw Source and passage: fix the Article's Raw Links, not the
    Claim. Otherwise it is an Unsupported Claim.

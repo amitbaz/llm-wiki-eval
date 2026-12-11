@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 from llm_wiki_eval.wiki.document import blocks
 
-CHUNKER_VERSION = "1"
-"""Bump when chunking changes, so cached chunks are rebuilt."""
+CHUNKER_VERSION = "2"
+"""Bump when chunking, or what is indexed, changes, so cached chunks are rebuilt."""
 CHUNK_CHARS = 1000
 """Chunks are packed up to about this many characters; one longer word stays whole."""
 

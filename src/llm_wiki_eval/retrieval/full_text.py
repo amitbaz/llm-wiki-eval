@@ -9,7 +9,8 @@ class FullTextRetriever:
     """Full-context mode: each Raw Source is one passage, its whole text.
 
     Judging every Raw Source of a Wiki whole would cost too much, so `ranked` gives the Retriever
-    whose search picks which ones to; it is called at the first search, so most runs need no index.
+    whose search picks which ones to; it is called at the first search, so a run that needs none
+    builds no index.
     """
 
     def __init__(self, raw_sources: Iterable[RawSource], ranked: Callable[[], Retriever]) -> None:

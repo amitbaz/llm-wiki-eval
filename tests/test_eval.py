@@ -607,3 +607,20 @@ def test_searching_the_other_raw_sources_judges_few_and_stops_at_the_first_that_
     # Raw Source, so it is not judged again. Then the others.
     assert nowhere.calls == 3 + 3
     assert at_once.calls == 3 + 1
+
+
+def test_an_unlinked_raw_source_naming_its_subject_only_in_the_title_is_found(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    decoys = {f"other{n}": f"# Other {n}\n\nGadget {n} is blue.\n" for n in range(3)}
+    wiki = mislinked_wiki(make_wiki, talk="# Blue widgets\n\nThat is their colour.\n", **decoys)
+    llm = mislinked_llm(
+        ("# Blue widgets", SUPPORTED, "The title says so."), ("# Other", NOT_FOUND, "On gadgets.")
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    assert finding["type"] == "misattributed_claim"
+    assert finding["supported_by"]["raw_source"] == "raw/widgets/talk.md"

@@ -16,6 +16,8 @@ TOP_K = 3
 """Chunks of each linked Raw Source a Claim is judged against, best first."""
 TOP_SOURCES = 3
 """Raw Sources given by a search of all of them, best first; each costs one LLM call to judge."""
+_LEAD = -1
+"""The ordinal a lead is indexed under, so a search finds a Raw Source by its title too."""
 _GAP = "[…]"
 """Marks text of the Raw Source left out of a passage."""
 _STOPWORDS = frozenset(
@@ -161,13 +163,15 @@ class KeywordRetriever:
                 if stored.get(path) == digest:
                     continue
                 indexed += 1
-                chunks = self._chunks(path).chunks
+                chunked = self._chunks(path)
+                chunks = chunked.chunks
                 if path in stored:
                     # Scans the whole index, so only for a Raw Source that changed.
                     db.execute("DELETE FROM chunks WHERE path = ?", (path,))
                 db.executemany(
                     "INSERT INTO chunks (text, path, ordinal) VALUES (?, ?, ?)",
-                    [(text, path, ordinal) for ordinal, text in enumerate(chunks)],
+                    [(text, path, ordinal) for ordinal, text in enumerate(chunks)]
+                    + ([(chunked.lead, path, _LEAD)] if chunked.lead else []),
                 )
                 db.execute(
                     "INSERT OR REPLACE INTO sources (path, digest, chunks) VALUES (?, ?, ?)",
@@ -184,7 +188,7 @@ class KeywordRetriever:
         return tuple(self._passage(query, path) for path in linked)
 
     def search(self, query: str, excluded: tuple[str, ...]) -> tuple[Passage, ...]:
-        """Raw Sources are ranked by their best chunk."""
+        """Raw Sources are ranked by their best chunk, or their lead when that matches better."""
         match = _match(query)
         if not match:
             return ()
@@ -209,8 +213,8 @@ class KeywordRetriever:
             with self._connect() as db:
                 best = db.execute(
                     "SELECT ordinal, text FROM chunks WHERE chunks MATCH ? AND path = ? "
-                    "ORDER BY bm25(chunks) LIMIT ?",
-                    (match, path, TOP_K),
+                    "AND ordinal != ? ORDER BY bm25(chunks) LIMIT ?",
+                    (match, path, _LEAD, TOP_K),
                 ).fetchall()
         if not best:
             return Passage(raw_source=path, text=self._texts[path], whole=True)

@@ -15,8 +15,8 @@ from llm_wiki_eval.core import (
 )
 
 _RETRIEVAL_NAMES = {
-    RetrievalMode.KEYWORD: "keyword (best-matching passages of each linked Raw Source)",
-    RetrievalMode.FULL_CONTEXT: "full context (the whole text of each linked Raw Source)",
+    RetrievalMode.KEYWORD: "keyword (best-matching passages of each Raw Source)",
+    RetrievalMode.FULL_CONTEXT: "full context (the whole text of each Raw Source)",
 }
 
 _VERDICT_NAMES = {

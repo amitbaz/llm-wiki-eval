@@ -37,7 +37,7 @@ Article:
 </article>
 """
 
-_REFORMULATE_PROMPT = """A keyword search of a wiki's raw sources (transcripts, articles, docs
+_REFORMULATE_PROMPT = """A keyword search of a wiki's raw sources (transcripts, posts, docs
 pages) found nothing that backs up the claim below. The raw sources may word it differently.
 
 Give `query`: the words to search for instead. Keep names, numbers and versions from the claim, and

@@ -183,8 +183,10 @@ def score_clean(document: FindingsDocument) -> CleanScore:
         detection for finding in document.findings if (detection := _detection(finding))
     )
     claims = sum(len(article.claims) for article in document.articles)
-    flagged = sum(
-        count for kind, count in detections.items() if kind is not Detection.LITERAL_NOT_IN_RAW
+    flagged = (
+        detections[Detection.UNSUPPORTED_CLAIM]
+        + detections[Detection.BLENDED_CONTRADICTION]
+        + detections[Detection.MISATTRIBUTED_CLAIM]
     )
     return CleanScore(
         false_alarms=dict(sorted((kind, count) for kind, count in detections.items() if count)),

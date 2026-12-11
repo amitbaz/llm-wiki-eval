@@ -55,9 +55,9 @@ class DefectKind(StrEnum):
 
 class RetrievalMode(StrEnum):
     KEYWORD = "keyword"
-    """Each Claim is judged against the best BM25 passages of each linked Raw Source."""
+    """Each Claim is judged against the best BM25 passages of each Raw Source."""
     FULL_CONTEXT = "full_context"
-    """Each Claim is judged against the whole text of each linked Raw Source."""
+    """Each Claim is judged against the whole text of each Raw Source."""
 
 
 class Verdict(StrEnum):
