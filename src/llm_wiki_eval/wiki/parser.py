@@ -8,21 +8,24 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote
 
-from llm_wiki_eval.wiki.document import frontmatter_lines, header_lines, prose_lines
+from llm_wiki_eval.wiki.document import (
+    Line,
+    frontmatter_lines,
+    header_lines,
+    parse_document,
+    prose_lines,
+)
+from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
+from llm_wiki_eval.wiki.index import Index, load_index
+from llm_wiki_eval.wiki.links import WIKILINK_RE, markdown_file_of, path_links, without_code
 
-_SKIP_FILES = {"index.md", "log.md"}
 _RAW_FIELD_RE = re.compile(r"^>\s*Raw:")
 _RAW_FIELD_LINK_RE = re.compile(r"\(([^)]+\.md)[^)]*\)")
 _ARCHIVED_RE = re.compile(r"^>\s*Archived:")
-_CODE_SPAN_RE = re.compile(r"(`+).*?\1")
-_INLINE_LINK_RE = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)")
-_REFERENCE_RE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(<[^>\n]*>|\S+)")
-_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-_WIKILINK_RE = re.compile(r"\[\[([^\]|#^\\\n]+)[^\]\n]*\]\]")
+_DATE_FIELD_RE = re.compile(r"^>\s*(Updated|Archived):\s*(\d{4}-\d{2}-\d{2})")
 _FRONTMATTER_PATH_RE = re.compile(r"""(?:^|[\s"',\[])([^\s"',\[\]()<>]+\.md)(?=$|[\s"',\]])""")
-_FRAGMENT_RE = re.compile(r"[#?]")
+_NO_MATERIAL_RE = re.compile(r"^## \[[^\]]*\]\s*ingest\s*\|\s*no material:\s*(\S+)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -43,31 +46,38 @@ class RawLink:
     resolved: Path
     """The file `target` points to, which may not exist."""
     line: int
+    in_raw: bool = True
+    """False only for a `Raw:` field link that points outside the raw folder."""
 
 
 @dataclass(frozen=True)
 class Article:
     path: str
     """Relative to the Wiki root."""
+    text: str
     raw_links: tuple[RawLink, ...]
     archived: bool
+    updated: str | None
+    """The date in the `Updated:` field, or `Archived:` for an archived Article."""
+
+
+@dataclass(frozen=True)
+class RawSource:
+    path: str
+    """Relative to the Wiki root."""
+    resolved: Path
+    body: str
+    """The text without its title and metadata header, which are bookkeeping, not evidence."""
+    logged_no_material: bool
+    """The log records that its ingest added no material, so no Article needs to link to it."""
 
 
 @dataclass(frozen=True)
 class Wiki:
     root: Path
     articles: tuple[Article, ...]
-
-
-class UnreadableArticleError(Exception):
-    pass
-
-
-def _path_of(target: str) -> str:
-    """The file part of a link target: no angle brackets, fragment or query, and unescaped."""
-    if target.startswith("<") and target.endswith(">"):
-        target = target[1:-1]
-    return unquote(_FRAGMENT_RE.split(target, maxsplit=1)[0])
+    raw_sources: tuple[RawSource, ...]
+    index: Index | None
 
 
 class _RawLinkFinder:
@@ -85,7 +95,11 @@ class _RawLinkFinder:
         ]
         """Each Raw Source with its path from the Wiki root, lowercased for wikilinks."""
 
-    def _is_in_raw(self, path: Path) -> bool:
+    @property
+    def raw_source_files(self) -> list[Path]:
+        return [file for file, _ in self._raw_sources]
+
+    def is_in_raw(self, path: Path) -> bool:
         lexical = Path(os.path.normpath(path))
         return lexical.is_relative_to(self._raw_dir) or path.resolve().is_relative_to(
             self._resolved_raw_dir
@@ -96,14 +110,14 @@ class _RawLinkFinder:
 
         `/` starts a path from the Wiki root; otherwise each base folder is tried in turn.
         """
-        path = _path_of(target)
-        if not path or _SCHEME_RE.match(path) or not path.endswith(".md"):
+        path = markdown_file_of(target)
+        if path is None:
             return None
         if path.startswith("/"):
             bases, path = [self._root], path.lstrip("/")
         for base in bases:
             candidate = base / path
-            if self._is_in_raw(candidate):
+            if self.is_in_raw(candidate):
                 return RawLink(target=target, resolved=candidate.resolve(), line=line)
         return None
 
@@ -113,7 +127,7 @@ class _RawLinkFinder:
         if not name.endswith(".md"):
             name += ".md"
         return [
-            RawLink(target=wikilink, resolved=file, line=line)
+            RawLink(target=wikilink, resolved=file.resolve(), line=line)
             for file, path in self._raw_sources
             if path == name or path.endswith(f"/{name}")
         ]
@@ -122,48 +136,84 @@ class _RawLinkFinder:
         folder = article.absolute().parent
         links: list[RawLink] = []
         for number, line in prose_lines(text):
-            prose = _CODE_SPAN_RE.sub("", line)
+            prose = without_code(line)
             if number not in skip_path_links_on:
-                for target in [*_INLINE_LINK_RE.findall(prose), *_REFERENCE_RE.findall(prose)]:
+                for target in path_links(prose):
                     link = self._path_link([folder], target, number)
                     if link:
                         links.append(link)
-            for match in _WIKILINK_RE.finditer(prose):
+            for match in WIKILINK_RE.finditer(prose):
                 links.extend(self._wikilinked(match[0], match[1], number))
         # Frontmatter often holds bare paths, written from the Article or from the Wiki root.
         for number, line in frontmatter_lines(text):
-            for target in _FRONTMATTER_PATH_RE.findall(_WIKILINK_RE.sub("", line)):
+            for target in _FRONTMATTER_PATH_RE.findall(WIKILINK_RE.sub("", line)):
                 link = self._path_link([folder, self._root], target, number)
                 if link:
                     links.append(link)
         return links
 
 
-def _raw_field_links(article: Path, header: list[tuple[int, str]]) -> list[RawLink]:
+def _raw_field_links(article: Path, header: list[Line], finder: _RawLinkFinder) -> list[RawLink]:
     """Links in a `Raw:` field declare a source, so they count wherever they point."""
-    return [
-        RawLink(target=target, resolved=(article.parent / target).resolve(), line=number)
-        for number, line in header
-        if _RAW_FIELD_RE.match(line)
-        for target in _RAW_FIELD_LINK_RE.findall(line)
-    ]
+    links: list[RawLink] = []
+    for number, line in header:
+        if not _RAW_FIELD_RE.match(line):
+            continue
+        for target in _RAW_FIELD_LINK_RE.findall(line):
+            path = article.absolute().parent / target
+            links.append(
+                RawLink(
+                    target=target,
+                    resolved=path.resolve(),
+                    line=number,
+                    in_raw=finder.is_in_raw(path),
+                )
+            )
+    return links
+
+
+def _no_material_paths(log: Path) -> set[str]:
+    """Raw Sources the skill's log records as adding no material, by path from the Wiki root."""
+    if not log.is_file():
+        return set()
+    text = read_markdown(log)
+    return {
+        match[1].strip("`,;.")
+        for _, line in prose_lines(text)
+        if (match := _NO_MATERIAL_RE.match(line))
+    }
+
+
+def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource:
+    text = read_markdown(path)
+    relative = path.relative_to(root.absolute()).as_posix()
+    return RawSource(
+        path=relative,
+        resolved=path.resolve(),
+        body="\n".join(line for _, line in parse_document(text).body),
+        logged_no_material=relative in no_material,
+    )
 
 
 def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
-    try:
-        text = path.read_text("utf-8")
-    except UnicodeDecodeError as error:
-        raise UnreadableArticleError(f"{path} is not UTF-8") from error
+    text = read_markdown(path)
     header = [(number, line.strip()) for number, line in header_lines(text)]
-    field_links = _raw_field_links(path, header)
+    field_links = _raw_field_links(path, header, finder)
     other_links = finder.raw_links(
         path, text, skip_path_links_on={link.line for link in field_links}
     )
     return Article(
         path=path.relative_to(root).as_posix(),
+        text=text,
         raw_links=tuple(sorted([*field_links, *other_links], key=lambda link: link.line)),
         archived=any(_ARCHIVED_RE.match(line) for _, line in header),
+        updated=_updated(header),
     )
+
+
+def _updated(header: list[Line]) -> str | None:
+    dates = {match[1]: match[2] for _, line in header if (match := _DATE_FIELD_RE.match(line))}
+    return dates.get("Updated", dates.get("Archived"))
 
 
 def load_wiki(root: Path, layout: Layout = DEFAULT_LAYOUT) -> Wiki:
@@ -172,6 +222,14 @@ def load_wiki(root: Path, layout: Layout = DEFAULT_LAYOUT) -> Wiki:
     articles = tuple(
         _load_article(path, root, finder)
         for path in sorted(wiki_dir.rglob("*.md"))
-        if path.is_file() and path.relative_to(wiki_dir).as_posix() not in _SKIP_FILES
+        if path.is_file() and path.relative_to(wiki_dir).as_posix() not in NOT_ARTICLES
     )
-    return Wiki(root=root, articles=articles)
+    no_material = _no_material_paths(wiki_dir / "log.md")
+    return Wiki(
+        root=root,
+        articles=articles,
+        raw_sources=tuple(
+            _load_raw_source(path, root, no_material) for path in finder.raw_source_files
+        ),
+        index=load_index(root, layout.wiki_dir, [article.path for article in articles]),
+    )

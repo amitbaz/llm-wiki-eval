@@ -3,7 +3,7 @@ from pathlib import Path
 from llm_wiki_eval.checks import Check, StructuralCheck
 from llm_wiki_eval.core import FindingsDocument
 from llm_wiki_eval.report import write_report
-from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout, UnreadableArticleError, load_wiki
+from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout, UnreadableWikiFileError, load_wiki
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 
@@ -39,7 +39,7 @@ def check(
 
     try:
         wiki = load_wiki(wiki_root, layout)
-    except UnreadableArticleError as error:
+    except UnreadableWikiFileError as error:
         raise CheckError(str(error)) from error
     structural: Check = StructuralCheck()
     document = FindingsDocument(
