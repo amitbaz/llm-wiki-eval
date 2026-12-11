@@ -1,13 +1,17 @@
 from pathlib import Path
 
-from llm_wiki_eval.core import FindingsDocument
+from llm_wiki_eval.core import FindingsDocument, FrozenModel
 from llm_wiki_eval.report.markdown import render_markdown
 
 
 def write_report(document: FindingsDocument, output_dir: Path) -> None:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    _replace(output_dir / "findings.json", document.model_dump_json(indent=2) + "\n")
+    write_json(document, output_dir / "findings.json")
     _replace(output_dir / "report.md", render_markdown(document))
+
+
+def write_json(document: FrozenModel, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _replace(path, document.model_dump_json(indent=2) + "\n")
 
 
 def _replace(path: Path, text: str) -> None:
