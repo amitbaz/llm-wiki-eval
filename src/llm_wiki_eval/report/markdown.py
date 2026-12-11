@@ -5,10 +5,16 @@ from llm_wiki_eval.core import (
     DefectKind,
     Finding,
     FindingsDocument,
+    RetrievalMode,
     StructuralDefect,
     UnsupportedClaim,
     Verdict,
 )
+
+_RETRIEVAL_NAMES = {
+    RetrievalMode.KEYWORD: "keyword (best-matching passages of each linked Raw Source)",
+    RetrievalMode.FULL_CONTEXT: "full context (the whole text of each linked Raw Source)",
+}
 
 _VERDICT_NAMES = {
     Verdict.SUPPORTED: "Supported",
@@ -92,6 +98,8 @@ def _bullet(finding: Finding) -> str:
                 verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
                 if source.passage is None:
                     parts.append(f"{verdict}{source.reason} (Judged against the whole Raw Source.)")
+                elif not source.passage:
+                    parts.append(f"{verdict}{source.reason}")
                 else:
                     parts.append(f"{verdict}{source.reason}")
                     parts.append(f"    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n")
@@ -111,6 +119,8 @@ def render_markdown(document: FindingsDocument) -> str:
     header = [f"Wiki: `{document.wiki}`"]
     if document.model:
         header.append(f"Model: `{document.model}`")
+    if document.retrieval:
+        header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
     if not count:

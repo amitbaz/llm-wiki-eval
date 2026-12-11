@@ -116,3 +116,26 @@ def parse_document(text: str) -> Document:
 def header_lines(text: str) -> list[Line]:
     """The metadata header, as (line number, line) pairs."""
     return list(parse_document(text).header)
+
+
+def blocks(text: str) -> list[str]:
+    """The blocks of a document: runs of lines between blank lines, a fenced block kept whole."""
+    found: list[str] = []
+    current: list[str] = []
+    open_fence: str | None = None
+    for line in text.splitlines():
+        if open_fence:
+            current.append(line)
+            if _closes(line, open_fence):
+                open_fence = None
+            continue
+        if not line.strip():
+            if current:
+                found.append("\n".join(current))
+                current = []
+            continue
+        open_fence = _fence_opener(line)
+        current.append(line)
+    if current:
+        found.append("\n".join(current))
+    return found

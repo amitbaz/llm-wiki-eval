@@ -40,3 +40,11 @@ def tree_hash(root: Path) -> str:
         if path.is_file():
             digest.update(path.read_bytes() + b"\0")
     return digest.hexdigest()
+
+
+@pytest.fixture(autouse=True)
+def cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keeps every test's cache out of the real user cache directory."""
+    path = tmp_path / "cache"
+    monkeypatch.setenv("LLM_WIKI_EVAL_CACHE_DIR", str(path))
+    return path

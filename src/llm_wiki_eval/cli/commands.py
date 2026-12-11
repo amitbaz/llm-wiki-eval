@@ -1,8 +1,14 @@
 from pathlib import Path
 
 from llm_wiki_eval.checks import SILENT, Check, FaithfulnessCheck, Progress, StructuralCheck
-from llm_wiki_eval.core import FindingsDocument, Providers
+from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode
 from llm_wiki_eval.report import write_report
+from llm_wiki_eval.retrieval import (
+    FullTextRetriever,
+    KeywordRetriever,
+    Retriever,
+    default_cache_dir,
+)
 from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout, UnreadableWikiFileError, Wiki, load_wiki
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
@@ -62,13 +68,31 @@ def evaluate(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     layout: Layout = DEFAULT_LAYOUT,
     progress: Progress = SILENT,
+    retrieval: RetrievalMode = RetrievalMode.KEYWORD,
+    cache_dir: Path | None = None,
 ) -> FindingsDocument:
-    """Judge the Claims of each Article against its linked Raw Sources and write the reports."""
+    """Judge the Claims of each Article against its linked Raw Sources and write the reports.
+
+    Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory.
+    """
     wiki = _load(wiki_root, output_dir, layout)
-    result = FaithfulnessCheck(providers).evaluate(wiki, progress)
+    cache = cache_dir or default_cache_dir()
+    if retrieval is RetrievalMode.KEYWORD and _is_inside_wiki(cache, wiki_root, layout):
+        raise CheckError(
+            f"cache directory {cache.resolve()} is inside the Wiki, which is never written to; "
+            "point the cache elsewhere"
+        )
+
+    def retriever(wiki: Wiki) -> Retriever:
+        if retrieval is RetrievalMode.FULL_CONTEXT:
+            return FullTextRetriever(wiki.raw_sources)
+        return KeywordRetriever(wiki.raw_sources, wiki.root, cache)
+
+    result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress)
     document = FindingsDocument(
         wiki=str(wiki_root),
         model=providers.llm.name,
+        retrieval=retrieval,
         articles_checked=len(result.articles),
         findings=result.findings,
         articles=result.articles,

@@ -1,13 +1,13 @@
 """Unsupported Claims and Faithfulness Scores, from Claims judged against linked Raw Sources."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 from llm_wiki_eval.checks.claims import ClaimExtractor
-from llm_wiki_eval.checks.flow import ClaimFlow, Passage, Retrieve
+from llm_wiki_eval.checks.flow import ClaimFlow
 from llm_wiki_eval.core import (
     ArticleResult,
-    Claim,
     Finding,
     JudgedClaim,
     Providers,
@@ -15,6 +15,7 @@ from llm_wiki_eval.core import (
     Verdict,
 )
 from llm_wiki_eval.judge import Judge
+from llm_wiki_eval.retrieval import Retriever
 from llm_wiki_eval.wiki import Article, Wiki
 
 
@@ -36,16 +37,6 @@ def _unsupported(judged: JudgedClaim) -> UnsupportedClaim | None:
         verdict=Verdict.CONTRADICTED if judged.contradicted else Verdict.NOT_FOUND,
         sources=judged.verdicts,
     )
-
-
-def _full_text(wiki: Wiki) -> Retrieve:
-    """Full-context mode: each linked Raw Source is one passage, its whole text."""
-    texts = {raw.path: raw.text for raw in wiki.raw_sources}
-
-    def retrieve(claim: Claim, linked: tuple[str, ...]) -> tuple[Passage, ...]:
-        return tuple(Passage(raw_source=path, text=texts[path], whole=True) for path in linked)
-
-    return retrieve
 
 
 def _score(claims: list[JudgedClaim]) -> float | None:
@@ -78,16 +69,18 @@ class FaithfulnessCheck:
     Articles that link to no existing Raw Source are not judged (docs/adr/0004).
     """
 
-    def __init__(self, providers: Providers) -> None:
+    def __init__(self, providers: Providers, retriever: Callable[[Wiki], Retriever]) -> None:
+        """`retriever` gives the Retriever that finds passages in a given Wiki's Raw Sources."""
         self._extractor = ClaimExtractor(providers.llm)
         self._judge = Judge(providers.llm)
+        self._retriever = retriever
 
     def run(self, wiki: Wiki) -> list[Finding]:
         return list(self.evaluate(wiki).findings)
 
     def evaluate(self, wiki: Wiki, progress: Progress = SILENT) -> FaithfulnessResult:
         """Each judged Article's Claims and score, and the Unsupported Claims among them."""
-        flow = ClaimFlow(self._judge, _full_text(wiki))
+        flow = ClaimFlow(self._judge, self._retriever(wiki))
         to_judge = [
             (article, linked)
             for article in wiki.articles

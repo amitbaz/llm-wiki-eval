@@ -19,6 +19,7 @@ __all__ = [
     "JudgedClaim",
     "Location",
     "Providers",
+    "RetrievalMode",
     "SourceVerdict",
     "StructuralDefect",
     "UnsupportedClaim",
@@ -46,6 +47,13 @@ class DefectKind(StrEnum):
     ARTICLE_NOT_IN_INDEX = "article_not_in_index"
 
 
+class RetrievalMode(StrEnum):
+    KEYWORD = "keyword"
+    """Each Claim is judged against the best BM25 passages of each linked Raw Source."""
+    FULL_CONTEXT = "full_context"
+    """Each Claim is judged against the whole text of each linked Raw Source."""
+
+
 class Verdict(StrEnum):
     SUPPORTED = "supported"
     CONTRADICTED = "contradicted"
@@ -67,7 +75,7 @@ class SourceVerdict(FrozenModel):
     reason: str
     passage: str | None = None
     """The Raw Source text the Claim was judged against; None when it was the whole Raw Source,
-    whose text is in `FindingsDocument.raw_sources`."""
+    whose text is in `FindingsDocument.raw_sources`, and empty when no part of it matched."""
 
 
 class Claim(FrozenModel):
@@ -127,6 +135,8 @@ class FindingsDocument(FrozenModel):
     wiki: str
     model: str | None = None
     """The LLM that extracted and judged the Claims; None when no LLM ran."""
+    retrieval: RetrievalMode | None = None
+    """How the passages Claims were judged against were chosen; None when no LLM ran."""
     articles_checked: int
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
