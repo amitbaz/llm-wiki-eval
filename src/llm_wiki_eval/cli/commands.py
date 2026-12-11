@@ -24,6 +24,7 @@ from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     HybridRetriever,
     Retriever,
+    SqliteVectorStore,
     checkpoint_file,
     default_cache_dir,
     discard_checkpoints,
@@ -133,6 +134,7 @@ def evaluate(
         progress=progress,
         retrieval=retrieval,
         cache_dir=cache,
+        embeddings_dir=cache,
         selection=selection,
         checkpoints=prepare_checkpoints(cache, run),
     )
@@ -158,10 +160,12 @@ def _judge(
     progress: Progress,
     retrieval: RetrievalMode,
     cache_dir: Path,
+    embeddings_dir: Path,
     selection: ArticleSelection,
     checkpoints: Path | None = None,
 ) -> FindingsDocument:
-    """The results of judging a Wiki, recorded under `name`. Writes only to the cache.
+    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches: the
+    keyword index to `cache_dir`, embeddings to `embeddings_dir`.
 
     Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
     """
@@ -171,7 +175,12 @@ def _judge(
             return FullTextRetriever(judged.raw_sources)
         linked = [path for _, paths in articles_to_judge(judged, selection) for path in paths]
         return HybridRetriever(
-            judged.raw_sources, judged.root, cache_dir, progress, providers.embedder, linked
+            judged,
+            linked,
+            providers.embedder,
+            SqliteVectorStore(embeddings_dir),
+            cache_dir,
+            progress,
         )
 
     llm = providers.llm
@@ -230,7 +239,8 @@ def bench(
 
     A corrupted and a clean copy are checked for Structural Defects and judged, once per retrieval
     mode. Writes `bench.json`, `answer-key.json` and the reports on both copies, as
-    `<mode>/corrupted` and `<mode>/clean`. The copies and what is indexed of them are temporary.
+    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
+    embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`.
     """
@@ -241,7 +251,6 @@ def bench(
                 "be copied"
             )
     wiki = _load(wiki_root, output_dir, layout)
-    # What bench indexes is temporary, but the embedding model is kept in the user's cache.
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
@@ -282,6 +291,7 @@ def bench(
                     progress=progress,
                     retrieval=mode,
                     cache_dir=Path(temporary) / "cache",
+                    embeddings_dir=default_cache_dir(),
                     selection=ALL_ARTICLES,
                 )
                 findings = (*structural.run(copied), *judged.findings)

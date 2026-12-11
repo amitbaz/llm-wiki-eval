@@ -133,7 +133,7 @@ class _PrintedProgress:
 
     def embedding_started(self, chunks: int) -> None:
         print(
-            f"Embedding {chunks} new passage{'' if chunks == 1 else 's'} on this machine...",
+            f"Embedding {chunks} new chunk{'' if chunks == 1 else 's'} on this machine...",
             file=sys.stderr,
             flush=True,
         )

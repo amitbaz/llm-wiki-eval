@@ -56,8 +56,8 @@ Faithfulness Score: the share of its Claims that are supported.
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
 the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each).
-Two searches each propose 3 chunks, and Reciprocal Rank Fusion picks among them
-([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)): BM25 keyword search in SQLite FTS5, common
+Two searches each propose 3 chunks; the best of each is taken, and Reciprocal Rank Fusion picks the
+rest ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)): BM25 keyword search in SQLite FTS5, common
 words left out, for exact terms, and cosine similarity of embeddings for paraphrases. A Raw Source
 of 3 chunks or fewer, or with no chunk sharing a word with the Claim, is judged whole, so a
 retrieval miss is not reported as an Unsupported Claim.

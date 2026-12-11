@@ -9,8 +9,8 @@ from llm_wiki_eval.retrieval.base import IndexProgress, Passage
 from llm_wiki_eval.retrieval.cache import prepare_index
 from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked, chunk
 from llm_wiki_eval.retrieval.keyword import KeywordIndex
-from llm_wiki_eval.retrieval.vectors import SqliteVectorStore, VectorStore
-from llm_wiki_eval.wiki import RawSource
+from llm_wiki_eval.retrieval.vectors import VectorStore
+from llm_wiki_eval.wiki import Wiki
 
 TOP_K = 3
 """Chunks of each linked Raw Source a Claim is judged against, best first."""
@@ -66,8 +66,8 @@ class HybridRetriever:
     """Finds the lead and best chunks of each linked Raw Source for a Claim.
 
     Keyword search finds exact terms, such as package names; vector search finds paraphrases. Each
-    proposes its `TOP_K` chunks, and the best `TOP_K` of both are given. A longer list from each
-    would let a chunk ranked low by both beat the best chunk of one, such as a paraphrase.
+    proposes its `TOP_K` chunks. The best of each is given, then the best of both fused, `TOP_K` in
+    all.
 
     A Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the Claim, is
     given whole: a retrieval miss must not pass for an Unsupported Claim. Vector search cannot
@@ -76,30 +76,33 @@ class HybridRetriever:
 
     def __init__(
         self,
-        raw_sources: Iterable[RawSource],
-        wiki_root: Path,
+        wiki: Wiki,
+        linked: Iterable[str],
+        embedder: Embedder,
+        vectors: VectorStore,
         cache_dir: Path,
         progress: IndexProgress,
-        embedder: Embedder,
-        searched: Iterable[str] | None = None,
     ) -> None:
-        """`searched` names the Raw Sources to embed now, by default all; any other is embedded
-        when first searched. Embedding is by far the slowest part."""
-        self._texts = {raw.path: raw.text for raw in raw_sources}
+        """Raw Sources are embedded now if among `linked`, else when first searched: embedding is
+        by far the slowest part. The keyword index is kept in `cache_dir`."""
+        self._texts = {raw.path: raw.text for raw in wiki.raw_sources}
         self._chunked = {path: chunk(text) for path, text in self._texts.items()}
         self._embedder = embedder
-        wiki_key = hashlib.sha256(str(wiki_root.resolve()).encode()).hexdigest()[:16]
+        self._vectors = vectors
+        wiki_key = hashlib.sha256(str(wiki.root.resolve()).encode()).hexdigest()[:16]
         self._keywords = KeywordIndex(
             self._texts, self._chunked, prepare_index(cache_dir, wiki_key)
         )
-        # Keyed by content, so Wikis share it.
-        self._vectors: VectorStore = SqliteVectorStore(prepare_index(cache_dir, "embeddings"))
         progress.indexing_started(len(self._texts), cache_dir)
         indexed = self._keywords.sync()
-        paths = self._texts if searched is None else dict.fromkeys(searched)
-        long = [self._chunked[path].chunks for path in paths if self._is_long(path)]
         self._embed(
-            [text for chunks in long for text in chunks], started=progress.embedding_started
+            [
+                text
+                for path in dict.fromkeys(linked)
+                if self._is_long(path)
+                for text in self._chunked[path].chunks
+            ],
+            started=progress.embedding_started,
         )
         progress.indexing_done(len(self._texts), indexed)
 
@@ -139,5 +142,6 @@ class HybridRetriever:
         by_vector = self._vectors.rank(
             self._key(claim), [self._key(text) for text in chunked.chunks], TOP_K
         )
-        best = _fuse([by_keyword, by_vector])[:TOP_K]
-        return Passage(raw_source=path, text=_assemble(chunked, best), whole=False)
+        # Fusion alone drops a first place when the searches agree on enough of the others.
+        best = dict.fromkeys([by_keyword[0], by_vector[0], *_fuse([by_keyword, by_vector])])
+        return Passage(raw_source=path, text=_assemble(chunked, list(best)[:TOP_K]), whole=False)

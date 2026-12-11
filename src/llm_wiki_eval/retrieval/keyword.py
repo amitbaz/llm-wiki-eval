@@ -2,11 +2,10 @@
 
 import hashlib
 import re
-import sqlite3
-from collections.abc import Generator, Mapping
-from contextlib import closing, contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 
+from llm_wiki_eval.retrieval.cache import connect
 from llm_wiki_eval.retrieval.chunks import CHUNKER_VERSION, Chunked
 
 _STOPWORDS = frozenset(
@@ -99,15 +98,10 @@ class KeywordIndex:
         self._chunked = chunked
         self._database = database
 
-    @contextmanager
-    def _connect(self) -> Generator[sqlite3.Connection]:
-        with closing(sqlite3.connect(self._database)) as connection, connection:
-            yield connection
-
     def sync(self) -> int:
         """Bring the index in line with the Raw Sources; the number new or changed."""
         indexed = 0
-        with self._connect() as db:
+        with connect(self._database) as db:
             db.executescript(_SCHEMA)
             stored = dict(db.execute("SELECT path, digest FROM sources").fetchall())
             for path in stored.keys() - self._texts.keys():
@@ -138,7 +132,7 @@ class KeywordIndex:
         query = _query(claim)
         if not query:
             return []
-        with self._connect() as db:
+        with connect(self._database) as db:
             rows = db.execute(
                 "SELECT ordinal FROM chunks WHERE chunks MATCH ? AND path = ? "
                 "ORDER BY bm25(chunks) LIMIT ?",

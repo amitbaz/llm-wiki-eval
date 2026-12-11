@@ -1,13 +1,13 @@
 """Keeps embeddings, and ranks them by similarity."""
 
 import json
-import sqlite3
-from collections.abc import Generator, Mapping, Sequence
-from contextlib import closing, contextmanager
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
 import numpy as np
+
+from llm_wiki_eval.retrieval.cache import connect, prepare_index
 
 _SCHEMA = "CREATE TABLE IF NOT EXISTS embeddings (key TEXT PRIMARY KEY, vector BLOB NOT NULL)"
 _DTYPE = np.dtype("<f4")
@@ -31,20 +31,15 @@ class VectorStore(Protocol):
 
 
 class SqliteVectorStore:
-    """One SQLite file, searched by exact brute-force cosine (docs/adr/0003)."""
+    """One SQLite file in the cache, searched by exact brute-force cosine (docs/adr/0003)."""
 
-    def __init__(self, database: Path) -> None:
-        self._database = database
-        with self._connect() as db:
+    def __init__(self, cache_dir: Path) -> None:
+        self._database = prepare_index(cache_dir, "embeddings")
+        with connect(self._database) as db:
             db.execute(_SCHEMA)
 
-    @contextmanager
-    def _connect(self) -> Generator[sqlite3.Connection]:
-        with closing(sqlite3.connect(self._database)) as connection, connection:
-            yield connection
-
     def missing(self, keys: Sequence[str]) -> list[str]:
-        with self._connect() as db:
+        with connect(self._database) as db:
             rows = db.execute(
                 "SELECT key FROM embeddings WHERE key IN (SELECT value FROM json_each(?))",
                 (json.dumps(keys),),
@@ -59,12 +54,12 @@ class SqliteVectorStore:
             vector = np.asarray(values, dtype=_DTYPE)
             length = float(np.linalg.norm(vector))
             rows.append((key, (vector / length if length else vector).astype(_DTYPE).tobytes()))
-        with self._connect() as db:
+        with connect(self._database) as db:
             # Another run may have stored the same text in the meantime.
             db.executemany("INSERT OR IGNORE INTO embeddings (key, vector) VALUES (?, ?)", rows)
 
     def rank(self, query: str, keys: Sequence[str], limit: int) -> list[int]:
-        with self._connect() as db:
+        with connect(self._database) as db:
             stored: dict[str, bytes] = dict(
                 db.execute(
                     "SELECT key, vector FROM embeddings "

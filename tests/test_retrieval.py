@@ -82,6 +82,26 @@ def test_finds_a_passage_that_says_the_claim_in_other_words(
     assert "gadget number" in verdict["passage"], "keyword matches are still given"
 
 
+def test_keeps_the_best_match_of_each_search_when_they_agree_on_the_others(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """Keyword search reads "rusting" as "rust" and the embedder does not; the other way round for
+    "gizmos corrode". Both find the two lesser passages."""
+    said = ["Widget rusting rusted.", "Gizmos corrode.", "Widgets here.", "Widgets there.", "No."]
+    # Each padded to a chunk of its own.
+    raw = "# Talk\n\n" + "\n\n".join(f"{text} {'x' * 900}{n}" for n, text in enumerate(said))
+    wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": raw})
+    llm = FakeLLM(claims={"# Widgets": [("Widgets rust.", "Widgets are painted")]})
+    embedder = FakeEmbedder(meanings={"gizmos": "widgets", "corrode": "rust"})
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=providers_with(llm, embedder), output_dir=out)
+
+    [verdict] = verdicts(out)
+    assert "Widget rusting rusted." in verdict["passage"]
+    assert "Gizmos corrode." in verdict["passage"]
+
+
 def test_a_second_run_over_unchanged_raw_sources_embeds_nothing(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
@@ -392,7 +412,7 @@ def test_eval_reports_indexing_on_stderr(
 
     assert first[:3] == [
         f"Indexing 2 Raw Sources in {cache_dir}...",
-        "Embedding 5 new passages on this machine...",
+        "Embedding 5 new chunks on this machine...",
         "Indexed 2 Raw Sources (2 new or changed)",
     ]
     assert second[1] == "Indexed 2 Raw Sources (1 new or changed)"

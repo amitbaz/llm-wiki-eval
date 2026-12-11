@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import MakeWiki, tree_hash
-from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM, providers_with
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeEmbedder, FakeLLM, providers_with
 
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
@@ -355,9 +355,9 @@ def test_another_type_of_finding_on_changed_text_is_neither_a_catch_nor_a_false_
     """Raw Source one backs the negated sentence, which Raw Source two contradicts."""
     wiki = make_wiki(
         {
-            "wiki/a.md": "# A\n\n> Raw: [o](../raw/one.md); [p](../raw/two.md)\n\n"
+            "wiki/a.md": "# A\n\n> Raw: [o](../raw/press/one.md); [p](../raw/two.md)\n\n"
             "- The handle is made of oak.\n",
-            "raw/one.md": ONE,
+            "raw/press/one.md": ONE,
             "raw/two.md": TWO,
         }
     )
@@ -382,7 +382,7 @@ def test_refuses_folders_that_may_lie_outside_the_wiki(
 
 
 def test_refuses_a_wiki_with_nowhere_to_plant(make_wiki: MakeWiki, tmp_path: Path) -> None:
-    wiki = make_wiki({"wiki/gamma.md": UNLINKED, "raw/one.md": ONE})
+    wiki = make_wiki({"wiki/gamma.md": UNLINKED, "raw/press/one.md": ONE})
 
     with pytest.raises(CheckError, match="nowhere to plant"):
         run(wiki, tmp_path / "out")
@@ -423,12 +423,24 @@ def test_compares_retrieval_with_full_context_on_the_same_faults(
             assert findings["retrieval"] == scored["retrieval"]
 
 
-def test_leaves_nothing_in_the_user_cache(
+def test_keeps_only_embeddings_in_the_user_cache_and_reuses_them(
     make_wiki: MakeWiki, tmp_path: Path, cache_dir: Path
 ) -> None:
-    run(make_wiki(FILES), tmp_path / "out")
+    long = "\n\n".join(f"Widget {n} is blue. {'x' * 900}{n}" for n in range(5))
+    wiki = make_wiki({**FILES, "raw/press/one.md": FILES["raw/press/one.md"] + "\n" + long})
+    first, second = FakeEmbedder(), FakeEmbedder()
 
-    assert not cache_dir.exists()
+    for embedder in (first, second):
+        bench(
+            wiki,
+            providers=providers_with(SentenceLLM(), embedder),
+            output_dir=tmp_path / "out",
+            faults_per_type=2,
+        )
+
+    assert first.embedded
+    assert second.embedded == []
+    assert [path.name for path in cache_dir.rglob("*.sqlite3*")] == ["embeddings.sqlite3"]
 
 
 def command(

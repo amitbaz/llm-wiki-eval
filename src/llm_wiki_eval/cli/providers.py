@@ -3,7 +3,6 @@
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import anthropic
@@ -106,13 +105,11 @@ class AnthropicLLM:
 
 class LocalEmbedder:
     """A small embedding model run on the CPU. Only its files are downloaded, once; no text leaves
-    the machine."""
+    the machine. They are kept in the user cache directory."""
 
     name = "BAAI/bge-small-en-v1.5"
 
-    def __init__(self, cache_dir: Path | None = None) -> None:
-        """The model is kept in `cache_dir`, by default the user cache directory."""
-        self._cache_dir = cache_dir
+    def __init__(self) -> None:
         self._model: TextEmbedding | None = None
         """Loaded at the first use, so a run that embeds nothing needs no model."""
 
@@ -127,7 +124,7 @@ class LocalEmbedder:
         # Slow to import, so not for the commands that embed nothing.
         from fastembed import TextEmbedding
 
-        models = prepare_models(self._cache_dir or default_cache_dir())
+        models = prepare_models(default_cache_dir())
         try:
             return TextEmbedding(self.name, cache_dir=str(models), cuda=False)
         except Exception as error:  # fastembed lets through whatever the download raised

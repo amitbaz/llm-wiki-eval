@@ -2,6 +2,9 @@
 
 import os
 import shutil
+import sqlite3
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from platformdirs import user_cache_path
@@ -33,6 +36,13 @@ def default_cache_dir() -> Path:
 def prepare_index(cache_dir: Path, name: str) -> Path:
     """The file for a retrieval index, its folder created and tagged as a cache if new."""
     return _prepare(cache_dir, _RETRIEVAL) / f"{name}.sqlite3"
+
+
+@contextmanager
+def connect(database: Path) -> Generator[sqlite3.Connection]:
+    """A connection whose changes are saved if nothing is raised."""
+    with closing(sqlite3.connect(database)) as connection, connection:
+        yield connection
 
 
 def prepare_models(cache_dir: Path) -> Path:
