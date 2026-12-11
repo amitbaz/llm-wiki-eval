@@ -41,7 +41,11 @@ Article into Claims, each tied to the Article text and line it came from (a Clai
 cannot be found is kept without a line). Each Claim is judged against each linked Raw Source as
 Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source supports is
 reported as an Unsupported Claim, with the Verdict, reason and passage of each linked Raw Source.
-Each Article gets a Faithfulness Score: the share of its Claims that are supported.
+A Claim one linked Raw Source supports and another contradicts is reported as a Blended
+Contradiction, naming both, unless a `Status: Disputed` block covers it: the block itself or the
+paragraph or list directly above it, where the karpathy-llm-wiki skill places it. A Claim
+without a line cannot be shown to be covered, so it is reported. Each Article gets a
+Faithfulness Score: the share of its Claims that are supported.
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
 the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each) by

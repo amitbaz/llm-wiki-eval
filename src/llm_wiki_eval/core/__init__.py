@@ -10,6 +10,7 @@ from llm_wiki_eval.core.providers import LLM, LLMCall, Providers
 __all__ = [
     "LLM",
     "ArticleResult",
+    "BlendedContradiction",
     "Claim",
     "DefectKind",
     "Finding",
@@ -36,6 +37,7 @@ class FrozenModel(BaseModel):
 class FindingType(StrEnum):
     STRUCTURAL_DEFECT = "structural_defect"
     UNSUPPORTED_CLAIM = "unsupported_claim"
+    BLENDED_CONTRADICTION = "blended_contradiction"
 
 
 class DefectKind(StrEnum):
@@ -94,11 +96,15 @@ class JudgedClaim(FrozenModel):
 
     @property
     def supported(self) -> bool:
-        return any(source.verdict is Verdict.SUPPORTED for source in self.verdicts)
+        return bool(self.supported_by)
 
     @property
-    def contradicted(self) -> bool:
-        return any(source.verdict is Verdict.CONTRADICTED for source in self.verdicts)
+    def supported_by(self) -> tuple[SourceVerdict, ...]:
+        return tuple(source for source in self.verdicts if source.verdict is Verdict.SUPPORTED)
+
+    @property
+    def contradicted_by(self) -> tuple[SourceVerdict, ...]:
+        return tuple(source for source in self.verdicts if source.verdict is Verdict.CONTRADICTED)
 
 
 class StructuralDefect(FrozenModel):
@@ -120,7 +126,21 @@ class UnsupportedClaim(FrozenModel):
     sources: tuple[SourceVerdict, ...]
 
 
-Finding = Annotated[StructuralDefect | UnsupportedClaim, Field(discriminator="type")]
+class BlendedContradiction(FrozenModel):
+    """A Claim one linked Raw Source supports and another contradicts, with no `Status: Disputed`
+    block marking the disagreement."""
+
+    type: Literal[FindingType.BLENDED_CONTRADICTION] = FindingType.BLENDED_CONTRADICTION
+    location: Location
+    claim: str
+    article_quote: str
+    supported_by: tuple[SourceVerdict, ...]
+    contradicted_by: tuple[SourceVerdict, ...]
+
+
+Finding = Annotated[
+    StructuralDefect | UnsupportedClaim | BlendedContradiction, Field(discriminator="type")
+]
 
 
 class ArticleResult(FrozenModel):
@@ -147,7 +167,7 @@ class RunUsage(FrozenModel):
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[4] = 4
+    schema_version: Literal[5] = 5
     wiki: str
     model: str | None = None
     """The LLM that extracted and judged the Claims; None when no LLM ran."""

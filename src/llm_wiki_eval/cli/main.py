@@ -121,11 +121,12 @@ class _PrintedProgress:
     def article_started(self, path: str, number: int, total: int) -> None:
         print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
 
-    def article_judged(self, result: ArticleResult, unsupported: int) -> None:
+    def article_judged(self, result: ArticleResult, finding_count: int) -> None:
         claims = len(result.claims)
         score = result.faithfulness_score
         print(
-            f"      {claims} Claim{'' if claims == 1 else 's'}, {unsupported} unsupported, "
+            f"      {claims} Claim{'' if claims == 1 else 's'}, "
+            f"{finding_count} Finding{'' if finding_count == 1 else 's'}, "
             f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
             file=sys.stderr,
             flush=True,

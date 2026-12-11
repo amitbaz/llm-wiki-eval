@@ -7,6 +7,7 @@ Astro-Han/karpathy-llm-wiki (MIT, Copyright (c) 2026 Yuhan Lei). See docs/adr/00
 import os
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from llm_wiki_eval.wiki.document import (
@@ -25,6 +26,8 @@ _RAW_FIELD_LINK_RE = re.compile(r"\(([^)]+\.md)[^)]*\)")
 _ARCHIVED_RE = re.compile(r"^>\s*Archived:")
 _DATE_FIELD_RE = re.compile(r"^>\s*(Updated|Archived):\s*(\d{4}-\d{2}-\d{2})")
 _FRONTMATTER_PATH_RE = re.compile(r"""(?:^|[\s"',\[])([^\s"',\[\]()<>]+\.md)(?=$|[\s"',\]])""")
+_STATUS_RE = re.compile(r"^\s*>\s*(?:\*\*)?Status:\s*(Disputed|Outdated)\b", re.IGNORECASE)
+_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
 _NO_MATERIAL_RE = re.compile(r"^## \[[^\]]*\]\s*ingest\s*\|\s*no material:\s*(\S+)", re.IGNORECASE)
 
 
@@ -50,6 +53,30 @@ class RawLink:
     """False only for a `Raw:` field link that points outside the raw folder."""
 
 
+class StatusKind(StrEnum):
+    DISPUTED = "disputed"
+    OUTDATED = "outdated"
+
+
+@dataclass(frozen=True)
+class StatusBlock:
+    """A `> **Status: Disputed**` or `> **Status: Outdated**` blockquote in an Article's body.
+
+    The karpathy-llm-wiki skill places one directly beneath the paragraph it annotates.
+    """
+
+    kind: StatusKind
+    lines: tuple[int, int]
+    """Its first and last line."""
+    annotated: tuple[int, int] | None
+    """The first and last line of the paragraph directly above it, which it annotates; None
+    when a heading or the start of the body is directly above it."""
+
+    def covers(self, line: int) -> bool:
+        first = self.annotated[0] if self.annotated else self.lines[0]
+        return first <= line <= self.lines[1]
+
+
 @dataclass(frozen=True)
 class Article:
     path: str
@@ -59,6 +86,14 @@ class Article:
     archived: bool
     updated: str | None
     """The date in the `Updated:` field, or `Archived:` for an archived Article."""
+    status_blocks: tuple[StatusBlock, ...] = ()
+
+    def disputed(self, line: int) -> bool:
+        """Whether a `Status: Disputed` block covers the line: the block itself, or the
+        paragraph directly above it."""
+        return any(
+            block.kind is StatusKind.DISPUTED and block.covers(line) for block in self.status_blocks
+        )
 
 
 @dataclass(frozen=True)
@@ -174,6 +209,56 @@ def _raw_field_links(article: Path, header: list[Line], finder: _RawLinkFinder) 
     return links
 
 
+def _status_blocks(text: str) -> tuple[StatusBlock, ...]:
+    """The Status blocks in the body, outside fenced code, with the block each annotates."""
+    body = parse_document(text).body
+    body_lines = {number for number, _ in body}
+    lines = text.splitlines()
+    found: list[StatusBlock] = []
+    for index, (number, line) in enumerate(body):
+        match = _STATUS_RE.match(line)
+        if not match or (index and body[index - 1][0] == number - 1 and _is_quote(body[index - 1])):
+            continue
+        last = number
+        while last + 1 in body_lines and lines[last].lstrip().startswith(">"):
+            last += 1
+        found.append(
+            StatusBlock(
+                kind=StatusKind(match[1].lower()),
+                lines=(number, last),
+                annotated=_block_above(lines, body_lines, number),
+            )
+        )
+    return tuple(found)
+
+
+def _is_quote(line: Line) -> bool:
+    return line[1].lstrip().startswith(">")
+
+
+def _block_above(lines: list[str], body: set[int], number: int) -> tuple[int, int] | None:
+    """The run of non-blank body lines above line `number`, past any blank lines.
+
+    None when a heading, fenced code, the metadata header or the start of the file is there.
+    """
+
+    def text(line: int) -> str | None:
+        """The line, if it can be part of the paragraph a Status block annotates."""
+        if line not in body or _HEADING_RE.match(lines[line - 1]):
+            return None
+        return lines[line - 1]
+
+    last = number - 1
+    while last in body and not lines[last - 1].strip():
+        last -= 1
+    if not text(last):
+        return None
+    first = last
+    while (above := text(first - 1)) and above.strip():
+        first -= 1
+    return (first, last)
+
+
 def _no_material_paths(log: Path) -> set[str]:
     """Raw Sources the skill's log records as adding no material, by path from the Wiki root."""
     if not log.is_file():
@@ -211,6 +296,7 @@ def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
         raw_links=tuple(sorted([*field_links, *other_links], key=lambda link: link.line)),
         archived=any(_ARCHIVED_RE.match(line) for _, line in header),
         updated=_updated(header),
+        status_blocks=_status_blocks(text),
     )
 
 

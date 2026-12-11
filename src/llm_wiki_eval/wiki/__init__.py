@@ -8,6 +8,8 @@ from llm_wiki_eval.wiki.parser import (
     Layout,
     RawLink,
     RawSource,
+    StatusBlock,
+    StatusKind,
     Wiki,
     load_wiki,
 )
@@ -20,6 +22,8 @@ __all__ = [
     "Layout",
     "RawLink",
     "RawSource",
+    "StatusBlock",
+    "StatusKind",
     "UnreadableWikiFileError",
     "Wiki",
     "load_wiki",
