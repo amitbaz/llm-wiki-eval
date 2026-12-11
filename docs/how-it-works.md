@@ -1,0 +1,146 @@
+# How it works
+
+This page explains how the evaluator reaches a Verdict, what it can get wrong, and how the Benchmark
+scores it. For options and file formats, see the [reference](reference.md).
+
+## Two kinds of checks
+
+Some problems can be found by comparing text: a link to a missing file, or a version number that is in
+no source. `check` finds those. It is free, and gives the same answer every time.
+
+Whether a sentence says what its source says takes judgment. `eval` asks an LLM, so it costs money and
+can be wrong. That is why every Finding comes with the Article text, the reason, and the Raw Source
+text it was judged against: you can check the judge.
+
+An Article is judged only against the Raw Sources it links to. An Article with no Raw Link makes no
+promise that could be tested, so `check` reports the missing link and `eval` skips the Article.
+
+## How a Claim is judged
+
+1. The LLM splits the Article's prose into Claims, each tied to a quote from the Article. The quote
+   gives the line number. If the quote can't be found, the LLM is asked once more, and then the Claim
+   is kept without a line.
+2. Each Claim is judged against each linked Raw Source separately, as Supported, Contradicted or Not
+   Found.
+3. The Verdicts together decide what is reported:
+
+| Verdicts of the linked Raw Sources | Result |
+| --- | --- |
+| At least one Supported, none Contradicted | No Finding |
+| One Supported, another Contradicted | Blended Contradiction, unless marked as disputed |
+| None Supported, at least one Contradicted | Unsupported Claim |
+| All Not Found | A second chance, described below |
+
+An Article's Faithfulness Score is the share of its Claims that at least one linked Raw Source
+supports.
+
+### Claims that compare sources
+
+A Comparative Claim, such as "V1 and V2 describe the same API", is about two or more Raw Sources
+together. Because each Raw Source is judged on its own, neither can support such a Claim alone, so a
+true one is often reported as an Unsupported Claim. If your Articles compare sources, check these
+Findings first: they also lower the Faithfulness Score.
+
+### Disputed statements
+
+When sources disagree, a good Article says so. A `Status: Disputed` block covers the block itself and
+the paragraph or list directly above it, and a Claim it covers is not reported as a Blended
+Contradiction. A Claim without a line can't be shown to be covered, so it is reported.
+
+### The second chance
+
+Not Found can mean that the search missed the right passage. Before it is reported, a Claim that is
+Not Found everywhere is tried again:
+
+1. The LLM rewords the Claim as a search query, and the linked Raw Sources are searched again. A
+   passage that was already judged is not judged twice.
+2. If it is still Not Found, the other Raw Sources are searched, and the Claim is judged against the 3
+   best matches until one supports it.
+
+If one does, the Claim is true but credited to the wrong source, so it is reported as a Misattributed
+Claim. Otherwise it is an Unsupported Claim.
+
+## How passages are found
+
+Judging every Claim against whole Raw Sources is expensive, so by default the judge sees the title and
+metadata header of the Raw Source plus its 3 best chunks, of about 1,000 characters each.
+
+Two searches propose chunks. Keyword search (BM25) finds exact terms, such as package names. Search by
+meaning (embeddings) finds paraphrases. The best result of each is always included, and Reciprocal
+Rank Fusion, which combines the two rankings, picks the rest.
+
+A Raw Source is judged whole when it has 3 chunks or fewer, or when no chunk shares a word with the
+Claim. Otherwise a failed search would look like an Unsupported Claim.
+
+The search through unlinked Raw Sources picks them by keyword alone, so that a large Wiki doesn't have
+to be embedded in full.
+
+`--full-context` skips all of this and shows the judge each whole Raw Source.
+[ADR 0003](adr/0003-sqlite-not-vector-db.md) explains why the index is a local SQLite file.
+
+## What leaves your machine
+
+The Wiki's text and the prompts are sent to Anthropic, which judges the Claims. Embeddings are
+computed on your CPU by `BAAI/bge-small-en-v1.5`, so no text goes to an embedding provider. That model
+is for English. It is downloaded from Hugging Face on first use (about 70 MB) and then works offline;
+`--full-context` doesn't need it.
+
+Claims are judged through DeepEval's `FaithfulnessMetric`
+([ADR 0002](adr/0002-deepeval-judge-via-private-hooks.md)), with its telemetry off.
+
+## Why the estimate is rough
+
+The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.5 per
+sentence, list item or table row, which is meant to be too many. It assumes one call at a time, and
+the 3 largest chunks of each Raw Source.
+
+It leaves out:
+
+- the second chance: one call to reword the Claim, up to one per linked Raw Source, and up to 3 for
+  the others
+- Claims judged against a whole Raw Source because no chunk shares a word with them
+- the time to compute embeddings, which is free but runs at about 20 chunks a second on a laptop
+
+## How the Benchmark is scored
+
+`bench` knows the right answers because it plants the faults itself, without an LLM. Faults go only in
+Articles that get judged, at most one per sentence:
+
+| Planted Fault | What is done | Findings that can catch it |
+| --- | --- | --- |
+| Swapped literal | A number or date from the Raw Sources becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim, literal not in Raw Sources |
+| Invented claim | A sentence naming a city the Wiki never mentions is added | Unsupported Claim |
+| Negated claim | A "not" is added or removed | Unsupported Claim |
+| Removed Disputed block | A `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
+
+A Finding catches a fault when it is of a type in that row and its Article text overlaps the changed
+words. For a removed block, it must overlap the statement the block was about.
+
+**Recall** is the share of the faults caught. Not every removed block can be caught: one is removed
+wherever it covers a statement, whether or not that statement alone contradicts a Raw Source.
+
+**Precision** is the share of the Findings in that row that are on a fault of that type. Findings on
+another type's fault are left out, and the rest are false alarms. Two things make it look worse than
+it is:
+
+- An Unsupported Claim doesn't say which kind of fault it found, so a false one counts against all
+  three types it could have reported.
+- A real mistake already in the Wiki counts as a false alarm.
+
+The unmodified copy is evaluated too, and everything reported on it is taken for a false alarm. A
+Misattributed Claim catches no fault, since it says the Claim is true, but it counts as a false alarm
+there.
+
+### How Ragas is compared
+
+Ragas gives one score per answer and doesn't say where the problem is. So each sentence that can hold
+a fault is scored as an answer of its own, against the passages the retrieval mode finds for it. A
+score below 1.0 flags the sentence.
+
+- A flagged sentence that overlaps a swapped literal, invented claim or negated claim catches it.
+- Removed Disputed blocks are shown as `n/a`, because Ragas can't report that sources disagree. A
+  flagged sentence there is neither a catch nor a false alarm.
+- Any other flagged sentence is a false alarm, and counts against all three types.
+- On the unmodified copy, the false alarm rate is per sentence, not per Claim.
+
+Ragas runs after the evaluator's own scores are saved, so they are kept if it fails.

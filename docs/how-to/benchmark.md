@@ -1,0 +1,87 @@
+# Benchmark the evaluator
+
+`bench` plants known faults in a copy of a Wiki, evaluates the copy, and counts how many faults were
+caught. Use it to decide how far to trust the evaluator, or to compare models and retrieval modes.
+Your Wiki is not changed.
+
+It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`, and it cannot
+be resumed.
+
+## Run it
+
+1. Set your API key:
+
+   ```sh
+   export ANTHROPIC_API_KEY=your_api_key_here
+   ```
+
+2. See the estimate:
+
+   ```sh
+   uv run llm-wiki-eval bench sample --dry-run
+   ```
+
+3. Run it, and confirm when asked:
+
+   ```sh
+   uv run llm-wiki-eval bench sample
+   ```
+
+It prints a table per retrieval mode, with the recall and precision of each Planted Fault type, then
+how many Claims were flagged on the unmodified copy.
+
+- **Recall** is the share of the planted faults that were caught.
+- **Precision** is the share of the reported Findings that were about a planted fault.
+
+Read [how the scores are counted](../how-it-works.md#how-the-benchmark-is-scored) before you compare
+numbers: problems the Wiki already has lower its precision.
+
+The scores and the list of planted faults are written to `./llm-wiki-eval-bench/`. The
+[reference](../reference.md#bench-output) describes the files.
+
+## Compare retrieval modes
+
+Run the same faults against the best-matching passages and against whole Raw Sources:
+
+```sh
+uv run llm-wiki-eval bench sample --retrieval both
+```
+
+## Plant other faults
+
+The same Wiki and seed always give the same faults. Change the seed for different ones, or the number
+per type:
+
+```sh
+uv run llm-wiki-eval bench sample --seed 1 --faults-per-type 20
+```
+
+If the Wiki has room for fewer, `bench` plants what fits and prints a note.
+
+## Compare with Ragas
+
+[Ragas](https://docs.ragas.io) Faithfulness is an off-the-shelf metric you can score on the same
+copies, with the same model.
+
+1. Install it. This adds about 300 MB:
+
+   ```sh
+   uv sync --extra baselines
+   ```
+
+2. Run `bench` as before. Its recall and precision are added to each table, and its calls to the
+   estimate.
+
+To remove Ragas again, run `uv sync`. Ragas scores sentences, not Claims, so the two are not measured
+in quite the same way: see
+[how Ragas is compared](../how-it-works.md#how-ragas-is-compared).
+
+## Record your Labeled Claims
+
+```sh
+uv run llm-wiki-eval bench sample --labels sample/labels.json
+```
+
+This adds the number of labels of each Verdict to `bench.json`. It does not change the scores. The
+file is refused, before any LLM call, unless every label is valid and verified by a human. To make
+one, see [Label Claims](label-claims.md).

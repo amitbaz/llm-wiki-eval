@@ -1,0 +1,84 @@
+# Control the cost of an eval
+
+`eval` pays for at least one LLM call per Claim per linked Raw Source. These steps show how to see
+the cost first, judge less, and avoid paying twice after an interruption.
+
+## See the estimate without paying
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --dry-run
+```
+
+This makes no LLM call and needs no API key. For the sample wiki it prints:
+
+```text
+Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
+  Articles:  6
+  Claims:    about 303
+  LLM calls: about 612 (725K input, 52K output tokens)
+  Cost:      about $0.10
+  Duration:  about 19 minutes
+  Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
+Dry run: no LLM call made.
+```
+
+The Claim count is a guess made from the text, and is meant to err high. The extra calls for Claims
+that are Not Found are not counted, so a run can still cost more than the estimate. One run on the
+sample wiki found 142 Claims, made 347 LLM calls, cost $0.10 and took about 9 minutes.
+[How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
+
+## Judge fewer Articles
+
+Judge only the Articles whose path matches a pattern:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --articles 'wiki/tools/*'
+```
+
+Quote the pattern so that your shell doesn't expand it. It is matched against the path from the
+project folder, and `*` also crosses folders.
+
+Or judge the first few Articles in path order:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --max-articles 5
+```
+
+With both options, the pattern is applied first.
+
+## Choose the model
+
+Claude Haiku (`claude-haiku-5-5`) is the default. To judge with another Anthropic model, pass its
+ID, and compare the estimates before you pay:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --model claude-sonnet-5-5 --dry-run
+```
+
+For a model with no price on record, the cost is shown as unknown. The
+[reference](../reference.md#models-with-a-known-price) lists the models with one.
+
+## Run without the question
+
+`eval` asks `Judge these Articles? [y/N]` after the estimate. In a script or CI there is nobody to
+answer, so it judges nothing and exits 1. Pass `--yes` to start at once:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --yes
+```
+
+## Resume an interrupted run
+
+If a run stops early (a lost connection, Ctrl-C, a crash), run the same command again. Claims that
+were already judged are kept, and only the rest are judged. The estimate still covers the whole run,
+so less is left than it says.
+
+`eval` starts over instead of resuming if any of these changed:
+
+- the text of a selected Article or of any Raw Source
+- the Articles selected
+- the model, or whether `--full-context` is passed
+- the path of the wiki project
+- the version of `llm-wiki-eval`
+
+`bench` cannot be resumed.

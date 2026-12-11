@@ -1,0 +1,220 @@
+# Reference
+
+Commands, Findings, output files, the cache and environment variables. Run any command with `--help`
+for the same options in your terminal. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+
+## Wiki layout
+
+A wiki project is a folder with two folders inside:
+
+| Folder | Default name | Holds |
+| --- | --- | --- |
+| Raw folder | `raw/` | Raw Sources: `.md` files, encoded as UTF-8 |
+| Wiki folder | `wiki/` | Articles: `.md` files, encoded as UTF-8 |
+
+`index.md` and `log.md` at the top of the wiki folder are the index and the log, not Articles.
+
+Any link from an Article to a file in the raw folder is a Raw Link, whether it is in the body, the
+frontmatter, a metadata header such as a `Raw:` line, or a `[[wikilink]]`. A wikilink is matched by
+file name inside the raw folder. [ADR 0004](adr/0004-any-link-into-raw-is-a-raw-link.md) gives the
+reasons.
+
+## Commands
+
+### `check`
+
+Reports Structural Defects. Calls no LLM.
+
+```sh
+uv run llm-wiki-eval check [options] wiki_root
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--wiki-dir` | `wiki` | Folder of Articles, relative to `wiki_root` |
+| `--raw-dir` | `raw` | Folder of Raw Sources, relative to `wiki_root` |
+| `-o`, `--output` | `./llm-wiki-eval-report` | Folder for the reports; must be outside the wiki and raw folders |
+
+### `eval`
+
+Judges the Claims of each Article against its linked Raw Sources. Calls an LLM. It does not repeat
+the checks of `check`, and an Article with no Raw Link is not judged.
+
+```sh
+uv run llm-wiki-eval eval [options] wiki_root
+```
+
+It takes the options of `check`, and:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--model` | `claude-haiku-5-5` | Anthropic model ID that extracts and judges Claims |
+| `--dry-run` | off | Print the estimate and make no LLM call |
+| `-y`, `--yes` | off | Judge without asking to confirm the estimate |
+| `--full-context` | off | Judge each Claim against the whole text of each Raw Source |
+| `--articles` | all | Judge only Articles whose path from `wiki_root` matches this pattern; `*` also crosses folders |
+| `--max-articles` | all | Judge at most this many Articles that link to a Raw Source, in path order |
+
+### `bench`
+
+Scores the evaluator on Planted Faults in a copy of the Wiki. Calls an LLM.
+
+```sh
+uv run llm-wiki-eval bench [options] wiki_root
+```
+
+It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
+except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
+| `--faults-per-type` | `10` | Planted Faults of each type, fewer if the Wiki has no room |
+| `--seed` | `0` | Chooses the Planted Faults |
+| `--labels` | none | Labels file to count in the results |
+
+### `labels validate`
+
+Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
+
+```sh
+uv run llm-wiki-eval labels validate [options] wiki_root labels_file
+```
+
+### `cache clear`
+
+Removes the files `llm-wiki-eval` keeps in its [cache](#cache).
+
+```sh
+uv run llm-wiki-eval cache clear
+```
+
+### Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The command finished, with or without Findings, or it was a dry run |
+| 1 | The estimate was not confirmed, or a labels file is not valid |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, or a provider error |
+
+## Findings
+
+| Finding | Reported by | Meaning |
+| --- | --- | --- |
+| Structural Defect | `check` | A problem found without an LLM; the kinds are listed below |
+| Unsupported Claim | `eval` | No linked Raw Source supports the Claim: each contradicts it or doesn't back it up |
+| Misattributed Claim | `eval` | Only a Raw Source the Article doesn't link to supports the Claim: fix the Raw Links, not the Claim |
+| Blended Contradiction | `eval` | One linked Raw Source supports the Claim, another contradicts it, and no `Status: Disputed` block covers it |
+
+### Structural Defects
+
+| `defect` in `findings.json` | Meaning |
+| --- | --- |
+| `no_raw_link` | The Article links to no Raw Source. Archived Articles are exempt |
+| `broken_raw_link` | A Raw Link points to a file that doesn't exist |
+| `raw_link_outside_raw` | A link in a `Raw:` field points outside the raw folder |
+| `literal_not_in_raw` | A literal is not verbatim in the body of any linked Raw Source, code blocks left out |
+| `unreferenced_raw_source` | No Article links to the Raw Source, and `log.md` doesn't record it as "no material" |
+| `article_not_in_index` | The Article is missing from `index.md` |
+| `index_entry_without_article` | `index.md` lists an Article that doesn't exist |
+| `stale_index_date` | The `Updated` dates in `index.md` and in the Article differ |
+
+The last three are reported only for a Wiki whose `index.md` links to at least one Markdown file in
+the wiki folder. Dates are compared only where both sides record one.
+
+A literal is one of:
+
+- a quote of 15 characters or more
+- an ISO date, such as `2026-12-11` or `2026-12`
+- a specific number: grouped (`10,000`), dotted (`2.1.80`), with a suffix (`42K`, `99.9%`), or with
+  4 digits or more (`2026`)
+
+Code, metadata fields and `Status:` blocks are not checked for literals.
+
+## Report files
+
+`check` and `eval` each write two files with the same content to the output folder, replacing those of
+an earlier run. To keep both reports, pass a different `--output` to one of them.
+
+- `report.md`, to read: a count of each Finding, the Faithfulness Score per Article (worst first,
+  `eval` only), then the Findings by file
+- `findings.json`, for programs
+
+Fields of `findings.json`:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `7`; changes when the format breaks |
+| `wiki` | The `wiki_root` you passed |
+| `model` | The LLM that judged; null for `check` |
+| `retrieval` | `hybrid` or `full_context`; null for `check` |
+| `articles_checked` | Number of Articles checked or judged |
+| `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
+| `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
+| `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts |
+| `raw_sources` | The text of each Raw Source that was judged whole, by path |
+
+`cost_usd` is null for a model with no price on record. A `line` is null when the Claim's text could
+not be found in the Article.
+
+## Bench output
+
+Written to the output folder:
+
+| File | Holds |
+| --- | --- |
+| `bench.json` | The scores of each retrieval mode, usage, the Ragas `baseline` if installed, and `labels` if given |
+| `answer-key.json` | Each Planted Fault: its type, Article, line, and the text before and after |
+| `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults |
+| `<mode>/clean/` | The same for the unmodified copy |
+
+`<mode>` is `hybrid` or `full_context`. Unlike those of `eval`, these reports include Structural
+Defects.
+
+## Labels file
+
+A JSON file with `schema_version` (`1`) and `labels`, a list of at least one label.
+[`sample/labels.json`](../sample/labels.json) is a complete example. Fields of a label:
+
+| Field | Meaning |
+| --- | --- |
+| `claim` | The Claim, which can be labeled only once per Article |
+| `article` | The Article's path from the project folder |
+| `article_quote` | Text of the Article that states the Claim, character for character |
+| `comparative` | Whether it is a Comparative Claim: `true` or `false` |
+| `verdict` | `supported`, `contradicted` or `not_found`, over all linked Raw Sources |
+| `reason` | Why the Verdict is right |
+| `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source |
+| `proposed_by` | The `model` and `agent` that proposed the label, and optionally its `effort` |
+| `verified_by` | `"human"` once a person has verified the label, otherwise null |
+
+Unknown fields are refused.
+
+## Cache
+
+The cache holds the keyword index, the embeddings, the embedding model and the progress of unfinished
+`eval` runs. It is in your user cache folder, unless `LLM_WIKI_EVAL_CACHE_DIR` is set:
+
+| Platform | Folder |
+| --- | --- |
+| macOS | `~/Library/Caches/llm-wiki-eval` |
+| Linux | `~/.cache/llm-wiki-eval` |
+
+`eval` and `bench` refuse a cache folder inside the Wiki. `cache clear` removes only the files
+`llm-wiki-eval` made, and refuses a folder without its `CACHEDIR.TAG`. The progress of a run is
+deleted when its reports are written; that of a run you never finish stays until `cache clear`.
+
+## Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | API key for `eval` and `bench`; not needed for a dry run |
+| `LLM_WIKI_EVAL_CACHE_DIR` | Cache folder to use instead of the default |
+| `DEEPEVAL_TELEMETRY_OPT_OUT` | Set to `1` by default, which turns DeepEval's telemetry off; a value you set is kept |
+| `DEEPEVAL_DISABLE_DOTENV` | Set to `1` by default, so DeepEval reads no `.env` file; a value you set is kept |
+| `RAGAS_DO_NOT_TRACK` | Ragas telemetry is off unless you set this to `false` |
+
+## Models with a known price
+
+Cost is shown for `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-fable-5-2`,
+at the prices of December 2026. Other Anthropic models work, with the cost shown as unknown.
