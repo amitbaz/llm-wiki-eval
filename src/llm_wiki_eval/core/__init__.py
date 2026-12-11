@@ -15,6 +15,7 @@ __all__ = [
     "Finding",
     "FindingType",
     "FindingsDocument",
+    "FrozenModel",
     "JudgedClaim",
     "Location",
     "Providers",
@@ -83,6 +84,10 @@ class JudgedClaim(FrozenModel):
     @property
     def supported(self) -> bool:
         return any(source.verdict is Verdict.SUPPORTED for source in self.verdicts)
+
+    @property
+    def contradicted(self) -> bool:
+        return any(source.verdict is Verdict.CONTRADICTED for source in self.verdicts)
 
 
 class StructuralDefect(FrozenModel):

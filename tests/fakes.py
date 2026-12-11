@@ -9,8 +9,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-YES, NO, BORDERLINE = "yes", "no", "borderline"
-"""The judge's answers, in the vocabulary of the prompt it is sent."""
+SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
+"""The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
 
 
 @dataclass
@@ -22,7 +22,7 @@ class FakeLLM:
     verdicts: dict[tuple[str, str], tuple[str, str]] = field(
         default_factory=dict[tuple[str, str], tuple[str, str]]
     )
-    """(claim, text found only in one Raw Source) -> (answer, reason). Unscripted: yes."""
+    """(claim, text found only in one Raw Source) -> (answer, reason). Unscripted: SUPPORTED."""
     requotes: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
     """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
     name: str = "fake-llm"
@@ -49,7 +49,7 @@ class FakeLLM:
         for (claim, marker), (answer, reason) in self.verdicts.items():
             if claim in prompt and marker in prompt:
                 return {"verdict": answer, "reason": reason}
-        return {"verdict": YES}
+        return {"verdict": SUPPORTED}
 
     def _requote(self, prompt: str) -> str:
         for claim, quotes in self.requotes.items():

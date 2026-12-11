@@ -77,12 +77,13 @@ def _quoted(text: str, indent: str) -> str:
 
 def _bullet(finding: Finding) -> str:
     line = finding.location.line
-    where = f" (line {line})" if line else " (line not found)"
     match finding:
         case StructuralDefect():
             title, explanation = _describe(finding)
-            return f"- **{title}**{where if line else ''}: {explanation}"
+            where = f" (line {line})" if line else ""
+            return f"- **{title}**{where}: {explanation}"
         case UnsupportedClaim():
+            where = f" (line {line})" if line else " (line not found)"
             parts = [
                 f"- **{_title(finding)}**{where}: {finding.claim}",
                 f'  - Article text: "{finding.article_quote}"',

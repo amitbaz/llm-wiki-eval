@@ -66,6 +66,8 @@ class _DeepEvalModel(DeepEvalBaseLLM):  # pyright: ignore[reportUntypedBaseClass
 
 
 class Judge:
+    """Gives a Verdict, with its reason, on a Claim against a passage."""
+
     def __init__(self, llm: LLM) -> None:
         self._model = _DeepEvalModel(llm)
 

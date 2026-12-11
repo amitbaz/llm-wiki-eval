@@ -8,13 +8,12 @@ from collections.abc import Callable
 from typing import NotRequired, TypedDict
 
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
-from pydantic import BaseModel
 
-from llm_wiki_eval.core import Claim, JudgedClaim, SourceVerdict
+from llm_wiki_eval.core import Claim, FrozenModel, JudgedClaim, SourceVerdict
 from llm_wiki_eval.judge import Judge
 
 
-class Passage(BaseModel):
+class Passage(FrozenModel):
     raw_source: str
     """Relative to the Wiki root."""
     text: str
@@ -33,6 +32,8 @@ Retrieve = Callable[[Claim, tuple[str, ...]], tuple[Passage, ...]]
 
 
 class ClaimFlow:
+    """Judges one Claim against the passages retrieved from its Article's linked Raw Sources."""
+
     def __init__(self, judge: Judge, retrieve: Retrieve) -> None:
         self._judge = judge
         self._retrieve = retrieve

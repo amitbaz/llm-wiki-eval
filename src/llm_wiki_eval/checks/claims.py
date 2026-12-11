@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLM, Claim, Location
 from llm_wiki_eval.wiki import Article
+from llm_wiki_eval.wiki.document import parse_document
 
 _EXTRACT_PROMPT = """You split a wiki article into claims.
 
@@ -50,15 +51,22 @@ class _Requote(BaseModel):
 
 
 def _line_of(text: str, quote: str) -> int | None:
-    """The line the quote starts on, matching runs of whitespace loosely."""
+    """The line the quote starts on, matching runs of whitespace loosely.
+
+    Claims come from prose, so a match in the body wins over one in the title or metadata header.
+    """
     words = quote.split()
     if not words:
         return None
-    match = re.search(r"\s+".join(re.escape(word) for word in words), text)
-    return text.count("\n", 0, match.start()) + 1 if match else None
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    lines = [text.count("\n", 0, match.start()) + 1 for match in re.finditer(pattern, text)]
+    body = {number for number, _ in parse_document(text).body}
+    return next((line for line in lines if line in body), lines[0] if lines else None)
 
 
 class ClaimExtractor:
+    """Asks the LLM for an Article's Claims and anchors each to an Article line."""
+
     def __init__(self, llm: LLM) -> None:
         self._llm = llm
 
