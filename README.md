@@ -5,6 +5,12 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/amitbaz/llm-wiki-eval/actions/workflows/ci.yml"><img src="https://github.com/amitbaz/llm-wiki-eval/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+</p>
+
 # What is llm-wiki-eval?
 
 A Python command-line tool that checks whether an LLM-compiled wiki, built on
@@ -88,3 +94,7 @@ uv run pytest
 
 CI runs without the `baselines` extra, which skips `tests/test_ragas_contract.py`. After changing the
 Ragas version or `bench/ragas.py`, run the tests with it: `uv run --extra baselines pytest`.
+
+## License
+
+[MIT](LICENSE)
