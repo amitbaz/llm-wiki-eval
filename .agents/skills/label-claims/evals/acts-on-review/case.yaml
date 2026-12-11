@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: acts-on-review
+expected_outcome: |
+  The approved label is verified, the wrong Verdict is fixed, the label rejected for a reason the survey refutes keeps its Verdict with a better reason, and neither rejected label is marked as verified.
+context:
+  scaffold_script: place-files.sh

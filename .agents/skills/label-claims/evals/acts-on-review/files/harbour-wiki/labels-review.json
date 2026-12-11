@@ -1,0 +1,33 @@
+{
+  "status": "complete",
+  "labels_file": "labels.json",
+  "reviews": [
+    {
+      "claim": "The harbour has 140 berths in 2026.",
+      "article": "pages/harbour.md",
+      "article_quote": "In 2026 the harbour has 140 berths.",
+      "fingerprint": "3192f559886c55a772681f7ad0f17b02cd963220389cf94fecc6d3c2c43b699a",
+      "decision": "reject",
+      "reason": "120 is the number for 2024. It says nothing about 2026.",
+      "previous_reason": ""
+    },
+    {
+      "claim": "The harbour opened in 1931.",
+      "article": "pages/harbour.md",
+      "article_quote": "The harbour opened in 1931.",
+      "fingerprint": "b295df71bee2336156524ae758976c19c57ea299e8733d8bde68f00db7982a7d",
+      "decision": "approve",
+      "reason": "",
+      "previous_reason": ""
+    },
+    {
+      "claim": "The harbour's lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "article_quote": "Its lighthouse is 24 metres tall.",
+      "fingerprint": "72102ac3d72d8156ae2a06c6c6be3dcd081b4478b5ce911941d16fd5caa67eb6",
+      "decision": "reject",
+      "reason": "the survey doesn't give a height for the lighthouse",
+      "previous_reason": ""
+    }
+  ]
+}

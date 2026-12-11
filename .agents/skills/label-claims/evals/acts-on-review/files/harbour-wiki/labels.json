@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "claim": "The harbour opened in 1931.",
+      "article": "pages/harbour.md",
+      "article_quote": "The harbour opened in 1931.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The harbour opened in 1931."
+        }
+      ],
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "The harbour's lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "article_quote": "Its lighthouse is 24 metres tall.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The lighthouse stands 24 metres tall."
+        }
+      ],
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "The harbour has 140 berths in 2026.",
+      "article": "pages/harbour.md",
+      "article_quote": "In 2026 the harbour has 140 berths.",
+      "comparative": false,
+      "verdict": "contradicted",
+      "reason": "The survey gives 120 berths.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "As of 2024 there are 120 berths."
+        }
+      ],
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    }
+  ]
+}

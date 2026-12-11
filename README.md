@@ -224,7 +224,16 @@ judge, and a human verifies every one:
    Every `article_quote` must be in its Article and every evidence quote in its Raw Source,
    character for character, and the Article must link to that Raw Source. A Claim may be labeled only once. A Supported or
    Contradicted label needs at least one evidence quote.
-3. Read each label against its quotes and set its `verified_by` to `"human"`.
+3. Review the labels on the web page the skill opens. It shows each label with its quotes marked in
+   the surrounding text; approve it, with a comment if you like, or reject it with a reason, and then submit. The agent marks the
+   approved labels `verified_by: "human"`, fixes the rejected ones and asks you again about those. To
+   open the page yourself:
+
+   ```sh
+   uv run python .agents/skills/label-claims/scripts/review_labels.py open path/to/wiki-project labels.json
+   ```
+
+   The review is saved beside the labels file, in `labels-review.json`.
 
 `bench --labels labels.json` refuses the file, before any LLM call, unless every label is valid and
 has `verified_by: "human"`. It records how many there are of each Verdict under `labels` in

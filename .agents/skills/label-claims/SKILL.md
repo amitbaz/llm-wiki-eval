@@ -1,16 +1,19 @@
 ---
 name: label-claims
-description: Propose Labeled Claims for an LLM-compiled wiki - extract about 20 Claims from its Articles, propose a Verdict for each with verbatim evidence from the Raw Sources, and write a labels file that `llm-wiki-eval labels validate` accepts and a human then verifies. Use whenever the user wants to label claims, create or extend a labels file, build ground truth or a gold set for the judge or the benchmark, or propose verdicts for a wiki, even if they don't say "Labeled Claims".
+description: Propose Labeled Claims for an LLM-compiled wiki - extract about 20 Claims from its Articles, propose a Verdict for each with verbatim evidence from the Raw Sources, write a labels file that `llm-wiki-eval labels validate` accepts, and open a web page where a human approves or rejects each one. Use whenever the user wants to label claims, create or extend a labels file, build ground truth or a gold set for the judge or the benchmark, propose verdicts for a wiki, or review labels or act on a submitted labels review, even if they don't say "Labeled Claims".
 ---
 
 # Label Claims
 
 The evaluator's LLM judge is measured against these labels. You propose them, a
-human verifies them. So a wrong label costs more than a missing one, and every quote has to let the
+human verifies them on a review page. So a wrong label costs more than a missing one, and every quote has to let the
 human confirm your Verdict in seconds.
 
 Terms in capitals are defined in `GLOSSARY.md` at the root of the `llm-wiki-eval` repo. Run the
 commands below from that repo, with absolute paths.
+
+If the labels already exist and the user only wants to review them, go to step 6; if they have
+submitted a review, go to step 7.
 
 ## 1. Settle the inputs
 
@@ -109,7 +112,7 @@ cannot be quoted; explain it in `reason`.
   file: same case, punctuation, Markdown and spacing, with a line break written as `\n`.
 - `evidence` needs at least one quote unless the Verdict is `not_found`, where `[]` is fine.
 - Leave out `effort` if you have no such setting or cannot tell it. No other fields are allowed.
-- `verified_by` stays `null`. Only a human's own check may set it to `"human"`; the benchmark relies
+- `verified_by` stays `null`. Only a human's own review may set it to `"human"`; the benchmark relies
   on that to not grade a model against another model.
 
 ## 5. Validate
@@ -124,12 +127,55 @@ It checks the schema and that every quote is verbatim. If a quote is rejected, g
 and copy it again. If no passage says what you remembered, the Verdict is wrong, so change that
 rather than hunt for a quote that passes. Repeat until it reports all labels valid.
 
-## 6. Hand over to the human
+## 6. Let the human review
 
-Show the path of the file, the count per Verdict, and first the labels that need the most care:
-every `contradicted` and `not_found`, every Comparative Claim, and any you were unsure of. Ask the
-user to check each label against its quotes and set `verified_by` to `"human"` on those they agree
-with. `bench --labels <labels file>` refuses the file until all are.
+Open the review page on the validated file. Add `--wiki-dir` and `--raw-dir` as in step 5.
 
-List separately any mistakes you noticed in the Wiki, and any linked Raw Sources that disagree where
-the Article gives only one side.
+```sh
+uv run python .agents/skills/label-claims/scripts/review_labels.py open <wiki root> <labels file>
+```
+
+It opens a browser page that shows every label without `verified_by: "human"`, one at a time, with
+its quotes marked in the surrounding text. The human approves each, with a comment if they like, or rejects it with a reason, then
+clicks **Submit review**. The command runs until then, which can take an hour, so run it in the
+background if your harness can, and read the address it prints from its output.
+
+While it runs, tell the user:
+
+- that the page is open, its address, and that progress is saved, so they can stop and come back
+- the count per Verdict, and which labels you were unsure of and why
+- any mistakes you noticed in the Wiki, and any linked Raw Sources that disagree where the Article
+  gives only one side
+
+If your harness wakes you when a background command ends, wait for that; otherwise ask the user to
+tell you when they have submitted. If the command was stopped early, run it again: it picks up where
+the human left off.
+
+With no browser on this machine, or nobody there to review, do not leave the page running. Give the
+user the command instead.
+
+## 7. Act on the review
+
+The review is in `<labels file name>-review.json` beside the labels file: a `decision` and a `reason`
+(the comment, if approved) per label, and `status: "complete"` once submitted. Only the page writes this file. Never write or
+edit it, or set `verified_by` yourself: that would pass your own opinion off as the human's.
+
+```sh
+uv run python .agents/skills/label-claims/scripts/review_labels.py apply <labels file>
+```
+
+This sets `verified_by` to `"human"` on the approved labels and prints the rejected ones with their
+reasons, and any comments on approved ones. For each rejected label, read the Raw Sources again with the reason in mind:
+
+- **The reason holds**: fix the label, or remove it if the Claim is not worth labeling. If the same
+  mistake is in other labels, fix those too, and set a changed label's `verified_by` back to `null`.
+- **The Raw Sources say otherwise**: keep the Verdict, and answer the objection in the label's
+  `reason` and `evidence`. The human decides again, so do not give in to a reason the text refutes.
+
+Act on a comment on an approved label too, or answer it. The human approved the label as it stands, so
+leave it alone unless the comment asks for a change; a label you change needs a new review, so set its
+`verified_by` back to `null`.
+
+Then validate (step 5) and open the page again (step 6). It shows only the labels still waiting, each
+with the reason it was rejected for. Repeat until none are left, and tell the user what you changed.
+`bench --labels <labels file>` refuses the file until every label is verified.
