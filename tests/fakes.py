@@ -31,6 +31,8 @@ class FakeLLM:
     """(claim, text found only in one Raw Source) -> (answer, reason). Unscripted: SUPPORTED."""
     requotes: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
     """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
+    queries: dict[str, str] = field(default_factory=dict[str, str])
+    """Claim -> the search query given when asked to reformulate it. Unscripted: empty."""
     name: str = "fake-llm"
     calls: int = 0
     prompts: list[str] = field(default_factory=list[str])
@@ -56,6 +58,9 @@ class FakeLLM:
             return schema.model_validate({"claims": self._claims(prompt)})
         if "article_quote" in fields:
             return schema.model_validate({"article_quote": self._requote(prompt)})
+        if "query" in fields:
+            found = (query for claim, query in self.queries.items() if claim in prompt)
+            return schema.model_validate({"query": next(found, "")})
         raise AssertionError(f"unexpected request for {schema.__name__}")
 
     def _claims(self, prompt: str) -> list[dict[str, str]]:

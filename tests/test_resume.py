@@ -24,13 +24,22 @@ Widgets are heavy.
 """
 BETA = "# Beta\n\n> Raw: [one](../raw/one.md)\n\nGadgets are red.\n"
 TWO = "# Two\n\nWidgets are green.\n"
-CALLS = 1 + 3 * 2 + 1 + 1
-"""Each Article's extraction, then each Claim against each linked Raw Source."""
+THREE = "# Three\n\nGadgets come in red.\n"
+"""Linked by no Article; supports Beta's Claim."""
+CALLS = 1 + 3 * 2 + 1 + 1 + 2
+"""Each Article's extraction, then each Claim against each linked Raw Source. Beta's is Not Found
+there, so its query is reformulated and it is judged against `THREE`."""
 
 
 def a_wiki(make_wiki: MakeWiki) -> Path:
     return make_wiki(
-        {"wiki/alpha.md": ALPHA, "wiki/beta.md": BETA, "raw/one.md": RAW, "raw/two.md": TWO}
+        {
+            "wiki/alpha.md": ALPHA,
+            "wiki/beta.md": BETA,
+            "raw/one.md": RAW,
+            "raw/two.md": TWO,
+            "raw/three.md": THREE,
+        }
     )
 
 
@@ -84,7 +93,10 @@ def test_a_resumed_run_gives_the_findings_of_an_uninterrupted_one(
     evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed, retrieval=retrieval)
 
     assert findings(resumed) == findings(whole)
-    assert len(findings(resumed)["findings"]) == 2
+    assert [finding["type"] for finding in findings(resumed)["findings"]] == [
+        "blended_contradiction",
+        "misattributed_claim",
+    ]
 
 
 @pytest.mark.parametrize("method", ["put", "put_writes"])

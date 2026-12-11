@@ -4,11 +4,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from conftest import RAW, MakeWiki, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
 
 from llm_wiki_eval.cli import evaluate
-from llm_wiki_eval.core import Providers
+from llm_wiki_eval.core import Providers, RetrievalMode
 
 ARTICLE = """# Widgets
 
@@ -434,3 +435,175 @@ def test_report_shows_a_blended_contradiction_with_both_raw_sources(
         "(Judged against the whole Raw Source.)\n"
         "  - No `Status: Disputed` block marks the disagreement."
     ) in report
+
+
+MISLINKED = """# Widgets
+
+> Raw: [boxes](../../raw/widgets/boxes.md)
+
+Widgets are blue.
+"""
+BOXES_RAW = "# Boxes\n\nWidgets come in boxes.\n"
+COLOURS_RAW = "# Colours\n\nWidgets are blue.\n"
+
+
+def mislinked_wiki(make_wiki: MakeWiki, **others: str) -> Path:
+    """The Article links to a Raw Source on boxes; `others` are Raw Sources it does not link to."""
+    unlinked = {f"raw/widgets/{name}.md": text for name, text in others.items()}
+    return make_wiki(
+        {"wiki/widgets/colour.md": MISLINKED, "raw/widgets/boxes.md": BOXES_RAW, **unlinked}
+    )
+
+
+def mislinked_llm(*verdicts: tuple[str, str, str]) -> FakeLLM:
+    """The linked Raw Source has nothing on the Claim; `verdicts` gives, for text of an unlinked
+    one, the answer and reason."""
+    claim = "Widgets are blue."
+    return FakeLLM(
+        claims={"# Widgets": [(claim, claim)]},
+        verdicts={
+            (claim, "Widgets come in boxes."): (NOT_FOUND, "No colour."),
+            **{(claim, marker): (answer, reason) for marker, answer, reason in verdicts},
+        },
+    )
+
+
+@pytest.mark.parametrize("retrieval", RetrievalMode)
+def test_a_claim_only_an_unlinked_raw_source_supports_is_misattributed(
+    make_wiki: MakeWiki, tmp_path: Path, retrieval: RetrievalMode
+) -> None:
+    wiki = mislinked_wiki(make_wiki, colours=COLOURS_RAW)
+    before = tree_hash(wiki)
+    llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out, retrieval=retrieval)
+
+    assert output(out)["findings"] == [
+        {
+            "type": "misattributed_claim",
+            "location": {"path": "wiki/widgets/colour.md", "line": 5},
+            "claim": "Widgets are blue.",
+            "article_quote": "Widgets are blue.",
+            "supported_by": {
+                "raw_source": "raw/widgets/colours.md",
+                "verdict": "supported",
+                "reason": "It says blue.",
+                "passage": None,
+            },
+            "sources": [
+                {
+                    "raw_source": "raw/widgets/boxes.md",
+                    "verdict": "not_found",
+                    "reason": "No colour.",
+                    "passage": None,
+                }
+            ],
+        }
+    ]
+    assert output(out)["raw_sources"] == {
+        "raw/widgets/boxes.md": BOXES_RAW,
+        "raw/widgets/colours.md": COLOURS_RAW,
+    }
+    [article] = output(out)["articles"]
+    assert article["faithfulness_score"] == 0.0, "its linked Raw Sources do not support it"
+    assert tree_hash(wiki) == before
+
+
+def test_a_misattributed_claim_names_the_passage_that_supports_it(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    filler = "\n\n".join(f"Part {n} is about levers and springs. " * 20 for n in range(12))
+    wiki = mislinked_wiki(make_wiki, colours=f"# Colours\n\n{filler}\n\nWidgets are blue.\n")
+    llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    passage = finding["supported_by"]["passage"]
+    assert "Widgets are blue." in passage
+    assert "Part 3 " not in passage
+
+
+def test_an_unlinked_raw_source_worded_like_the_reformulated_query_is_found(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = mislinked_wiki(make_wiki, paint="# Paint\n\nEvery gizmo gets an azure coat.\n")
+    llm = mislinked_llm(("azure coat", SUPPORTED, "Azure is blue."))
+    llm.queries = {"Widgets are blue.": "gizmo azure"}
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    assert finding["type"] == "misattributed_claim"
+    assert finding["supported_by"]["raw_source"] == "raw/widgets/paint.md"
+
+
+@pytest.mark.parametrize("answer", [NOT_FOUND, CONTRADICTED])
+def test_a_claim_no_raw_source_at_all_supports_is_unsupported_and_not_found(
+    make_wiki: MakeWiki, tmp_path: Path, answer: str
+) -> None:
+    wiki = mislinked_wiki(make_wiki, colours="# Colours\n\nWidgets have colours.\n")
+    out = tmp_path / "out"
+
+    llm = mislinked_llm(("# Colours", answer, "Not blue."))
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    assert (finding["type"], finding["verdict"]) == ("unsupported_claim", "not_found")
+    assert [source["raw_source"] for source in finding["sources"]] == ["raw/widgets/boxes.md"]
+
+
+def test_a_claim_its_linked_raw_source_contradicts_is_unsupported_whatever_others_say(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = mislinked_wiki(make_wiki, colours=COLOURS_RAW)
+    llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
+    llm.verdicts["Widgets are blue.", "Widgets come in boxes."] = (CONTRADICTED, "Boxes are red.")
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [finding] = output(out)["findings"]
+    assert (finding["type"], finding["verdict"]) == ("unsupported_claim", "contradicted")
+
+
+def test_report_shows_a_misattributed_claim_with_the_raw_source_that_supports_it(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = mislinked_wiki(make_wiki, colours=COLOURS_RAW)
+    llm = mislinked_llm(("# Colours", SUPPORTED, "It says blue."))
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| Misattributed Claim | 1 |" in report
+    assert (
+        "- **Misattributed Claim** (line 5): Widgets are blue.\n"
+        '  - Article text: "Widgets are blue."\n'
+        "  - `raw/widgets/colours.md` (not linked): **Supported**. It says blue. "
+        "(Judged against the whole Raw Source.)\n"
+        "  - `raw/widgets/boxes.md`: **Not Found**. No colour. "
+        "(Judged against the whole Raw Source.)\n"
+        "  - The Article does not link to the Raw Source that supports the Claim."
+    ) in report
+
+
+def test_searching_the_other_raw_sources_judges_few_and_stops_at_the_first_that_supports(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    others = {f"other{n}": f"# Other {n}\n\nWidgets and blue things.\n" for n in range(9)}
+    wiki = mislinked_wiki(make_wiki, **others)
+    nowhere = mislinked_llm(("# Other", NOT_FOUND, "Not said."))
+    at_once = mislinked_llm(("# Other", SUPPORTED, "It says blue."))
+
+    evaluate(wiki, providers=Providers(llm=nowhere), output_dir=tmp_path / "nowhere")
+    evaluate(wiki, providers=Providers(llm=at_once), output_dir=tmp_path / "at-once")
+
+    # Extraction, the linked Raw Source, and the reformulated query; its passage is the same whole
+    # Raw Source, so it is not judged again. Then the others.
+    assert nowhere.calls == 3 + 3
+    assert at_once.calls == 3 + 1

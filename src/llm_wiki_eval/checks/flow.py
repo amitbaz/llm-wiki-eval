@@ -5,11 +5,14 @@ Per Article: extract its Claims. Per Claim: retrieve passages, judge the Claim a
 Routes after `judge`:
 - Supported by one linked Raw Source, Contradicted by another, not under a `Status: Disputed`
   block -> Blended Contradiction;
-- not Supported by any -> Unsupported Claim;
+- Contradicted and not Supported by any -> Unsupported Claim;
+- Not Found in all, the first time -> reformulate the query, retrieve and judge again;
+- Not Found in all, again -> search the Raw Sources the Article does not link to. One supports the
+  Claim -> Misattributed Claim, none -> Unsupported Claim;
 - otherwise -> done.
-Later routes (reformulated retrieval, whole-collection search) add branches after `judge`.
 """
 
+import operator
 from dataclasses import dataclass
 from typing import Annotated, NotRequired, TypedDict
 
@@ -17,7 +20,7 @@ from langgraph.channels import UntrackedValue  # pyright: ignore[reportMissingTy
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 
 from llm_wiki_eval.checks.checkpoints import Checkpoints, Took, measured
-from llm_wiki_eval.checks.claims import ClaimExtractor
+from llm_wiki_eval.checks.claims import ClaimExtractor, reformulate
 from llm_wiki_eval.core import (
     LLM,
     BlendedContradiction,
@@ -25,6 +28,7 @@ from llm_wiki_eval.core import (
     Finding,
     JudgedClaim,
     LLMCall,
+    MisattributedClaim,
     SourceVerdict,
     UnsupportedClaim,
     Verdict,
@@ -79,10 +83,16 @@ class ClaimState(TypedDict):
     """The Raw Sources the Article links to, by path from the Wiki root."""
     disputed: bool
     """Whether a `Status: Disputed` block in the Article covers the Claim."""
+    query: NotRequired[str]
+    """What the retry searches for; set once the Claim was Not Found in its own words."""
     passages: NotRequired[Annotated[tuple[Passage, ...], UntrackedValue]]
     """Not saved, since they can be whole Raw Sources; a resumed Claim has them retrieved again."""
     verdicts: NotRequired[tuple[SourceVerdict, ...]]
-    took: NotRequired[Took]
+    """One per linked Raw Source, in link order; the retry's replace those before it."""
+    took: NotRequired[Annotated[Took, operator.add]]
+    """Added up over the steps."""
+    supported_elsewhere: NotRequired[SourceVerdict | None]
+    """The Verdict of an unlinked Raw Source that supports the Claim, once those are searched."""
     finding: NotRequired[Finding]
 
 
@@ -95,7 +105,8 @@ class ClaimOutcome:
 
 
 class ClaimFlow:
-    """Judges one Claim against the passages retrieved from its Article's linked Raw Sources."""
+    """Judges one Claim against the passages retrieved from its Article's linked Raw Sources, then,
+    when it is Not Found there, from the others."""
 
     def __init__(self, llm: LLM, retriever: Retriever, checkpoints: Checkpoints) -> None:
         self._llm = llm
@@ -105,11 +116,17 @@ class ClaimFlow:
         graph = StateGraph(ClaimState)
         graph.add_node("retrieve", self._retrieve_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("judge", self._judge_node)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_node("reformulate", self._reformulate_node)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_node("search", self._search_node)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_node("misattributed", self._misattributed_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("blended", self._blended_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("unsupported", self._unsupported_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge(START, "retrieve")
         graph.add_edge("retrieve", "judge")
         graph.add_conditional_edges("judge", self._route)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_edge("reformulate", "retrieve")
+        graph.add_conditional_edges("search", self._route_search)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_edge("misattributed", END)
         graph.add_edge("blended", END)
         graph.add_edge("unsupported", END)
         self._graph = graph.compile(checkpointer=checkpoints.saver)  # pyright: ignore[reportUnknownMemberType]
@@ -133,36 +150,79 @@ class ClaimFlow:
         return {"passages": self._retrieve(state)}
 
     def _retrieve(self, state: ClaimState) -> tuple[Passage, ...]:
-        return self._retriever.retrieve(state["claim"].text, state["linked"])
+        query = state.get("query", state["claim"].text)
+        return self._retriever.retrieve(query, state["linked"])
+
+    def _reformulate_node(self, state: ClaimState) -> dict[str, object]:
+        query, took = measured(self._llm, lambda: reformulate(self._llm, state["claim"]))
+        return {"query": query, "took": took}
 
     def _judge_node(self, state: ClaimState) -> dict[str, object]:
         passages = state.get("passages") or self._retrieve(state)
-        verdicts, took = measured(self._llm, lambda: self._verdicts(state["claim"], passages))
+        before = {verdict.raw_source: verdict for verdict in state.get("verdicts", ())}
+
+        def verdict(passage: Passage) -> SourceVerdict:
+            """A passage the retry found again keeps its Verdict; judging it twice adds nothing."""
+            earlier = before.get(passage.raw_source)
+            if earlier and earlier.passage == _evidence(passage):
+                return earlier
+            return self._verdict(state["claim"], passage)
+
+        verdicts, took = measured(self._llm, lambda: tuple(map(verdict, passages)))
         return {"verdicts": verdicts, "took": took}
 
-    def _verdicts(self, claim: Claim, passages: tuple[Passage, ...]) -> tuple[SourceVerdict, ...]:
-        verdicts: list[SourceVerdict] = []
-        for passage in passages:
-            judgment = self._judge.judge(claim.text, passage.text)
-            verdicts.append(
-                SourceVerdict(
-                    raw_source=passage.raw_source,
-                    verdict=judgment.verdict,
-                    reason=judgment.reason,
-                    passage=None if passage.whole else passage.text,
-                )
-            )
-        return tuple(verdicts)
+    def _verdict(self, claim: Claim, passage: Passage) -> SourceVerdict:
+        judgment = self._judge.judge(claim.text, passage.text)
+        return SourceVerdict(
+            raw_source=passage.raw_source,
+            verdict=judgment.verdict,
+            reason=judgment.reason,
+            passage=_evidence(passage),
+        )
 
     @staticmethod
     def _route(state: ClaimState) -> str:
         """The node to go to next, or END."""
         judged = _judged(state)
         if not judged.supported:
-            return "unsupported"
+            if judged.contradicted_by:
+                return "unsupported"
+            return "search" if "query" in state else "reformulate"
         if judged.contradicted_by and not state["disputed"]:
             return "blended"
         return END
+
+    def _search_node(self, state: ClaimState) -> dict[str, object]:
+        claim = state["claim"]
+        query = f"{claim.text} {state.get('query', '')}"
+
+        def first_support() -> SourceVerdict | None:
+            passages = self._retriever.search(query, excluded=state["linked"])
+            verdicts = (self._verdict(claim, passage) for passage in passages)
+            return next((each for each in verdicts if each.verdict is Verdict.SUPPORTED), None)
+
+        support, took = measured(self._llm, first_support)
+        return {"supported_elsewhere": support, "took": took}
+
+    @staticmethod
+    def _route_search(state: ClaimState) -> str:
+        return "misattributed" if state.get("supported_elsewhere") else "unsupported"
+
+    @staticmethod
+    def _misattributed_node(state: ClaimState) -> dict[str, object]:
+        judged = _judged(state)
+        claim = judged.claim
+        support = state.get("supported_elsewhere")
+        assert support is not None, "routed here only when a Raw Source supports the Claim"
+        return {
+            "finding": MisattributedClaim(
+                location=claim.location,
+                claim=claim.text,
+                article_quote=claim.article_quote,
+                supported_by=support,
+                sources=judged.verdicts,
+            )
+        }
 
     @staticmethod
     def _blended_node(state: ClaimState) -> dict[str, object]:
@@ -191,6 +251,11 @@ class ClaimFlow:
                 sources=judged.verdicts,
             )
         }
+
+
+def _evidence(passage: Passage) -> str | None:
+    """As `SourceVerdict.passage` records it."""
+    return None if passage.whole else passage.text
 
 
 def _calls(state: ExtractionState | ClaimState) -> tuple[LLMCall, ...]:

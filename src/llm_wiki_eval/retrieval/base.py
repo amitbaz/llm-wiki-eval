@@ -5,7 +5,7 @@ from llm_wiki_eval.core import FrozenModel
 
 
 class Passage(FrozenModel):
-    """The text of one linked Raw Source that a Claim is judged against."""
+    """The text of one Raw Source that a Claim is judged against."""
 
     raw_source: str
     """Relative to the Wiki root."""
@@ -25,6 +25,13 @@ class IndexProgress(Protocol):
 
 
 class Retriever(Protocol):
-    def retrieve(self, claim: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
+    """`query` is a Claim, or words to find passages on it."""
+
+    def retrieve(self, query: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
         """One passage per linked Raw Source, given by path from the Wiki root, in that order."""
+        ...
+
+    def search(self, query: str, excluded: tuple[str, ...]) -> tuple[Passage, ...]:
+        """One passage for each of the few best-matching Raw Sources of the Wiki, best first,
+        leaving out those `excluded`. Empty when none shares a word with the query."""
         ...

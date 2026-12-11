@@ -106,6 +106,7 @@ def _describe(estimate: Estimate, model: str) -> str:
             f"{_tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:      {_cost(estimate, model)}",
             f"  Duration:  {_duration(duration_seconds(estimate.calls))}",
+            "  Not counted: the further search for each Claim Not Found in its linked Raw Sources.",
         ]
     )
 

@@ -20,6 +20,7 @@ __all__ = [
     "JudgedClaim",
     "LLMCall",
     "Location",
+    "MisattributedClaim",
     "Providers",
     "RetrievalMode",
     "RunUsage",
@@ -38,6 +39,7 @@ class FindingType(StrEnum):
     STRUCTURAL_DEFECT = "structural_defect"
     UNSUPPORTED_CLAIM = "unsupported_claim"
     BLENDED_CONTRADICTION = "blended_contradiction"
+    MISATTRIBUTED_CLAIM = "misattributed_claim"
 
 
 class DefectKind(StrEnum):
@@ -71,7 +73,7 @@ class Location(FrozenModel):
 
 
 class SourceVerdict(FrozenModel):
-    """The Verdict on one Claim against one linked Raw Source."""
+    """The Verdict on one Claim against one Raw Source."""
 
     raw_source: str
     """Relative to the Wiki root."""
@@ -93,6 +95,7 @@ class Claim(FrozenModel):
 class JudgedClaim(FrozenModel):
     claim: Claim
     verdicts: tuple[SourceVerdict, ...]
+    """One per linked Raw Source."""
 
     @property
     def supported(self) -> bool:
@@ -115,7 +118,7 @@ class StructuralDefect(FrozenModel):
 
 
 class UnsupportedClaim(FrozenModel):
-    """A Claim no linked Raw Source supports."""
+    """A Claim no linked Raw Source supports, nor, when Not Found, any other Raw Source searched."""
 
     type: Literal[FindingType.UNSUPPORTED_CLAIM] = FindingType.UNSUPPORTED_CLAIM
     location: Location
@@ -138,8 +141,22 @@ class BlendedContradiction(FrozenModel):
     contradicted_by: tuple[SourceVerdict, ...]
 
 
+class MisattributedClaim(FrozenModel):
+    """A Claim Not Found in any linked Raw Source that another Raw Source of the Wiki supports."""
+
+    type: Literal[FindingType.MISATTRIBUTED_CLAIM] = FindingType.MISATTRIBUTED_CLAIM
+    location: Location
+    claim: str
+    article_quote: str
+    supported_by: SourceVerdict
+    """The Raw Source the Article does not link to."""
+    sources: tuple[SourceVerdict, ...]
+    """The Verdicts of the linked Raw Sources."""
+
+
 Finding = Annotated[
-    StructuralDefect | UnsupportedClaim | BlendedContradiction, Field(discriminator="type")
+    StructuralDefect | UnsupportedClaim | BlendedContradiction | MisattributedClaim,
+    Field(discriminator="type"),
 ]
 
 
@@ -169,7 +186,7 @@ class RunUsage(FrozenModel):
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[5] = 5
+    schema_version: Literal[6] = 6
     wiki: str
     model: str | None = None
     """The LLM that extracted and judged the Claims; None when no LLM ran."""

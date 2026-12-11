@@ -1,5 +1,5 @@
-"""Unsupported Claims, Blended Contradictions and Faithfulness Scores, from Claims judged
-against linked Raw Sources."""
+"""Unsupported Claims, Blended Contradictions, Misattributed Claims and Faithfulness Scores, from
+Claims judged against Raw Sources."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,7 +9,15 @@ from typing import Protocol
 from llm_wiki_eval.checks.checkpoints import Checkpoints, open_checkpoints
 from llm_wiki_eval.checks.estimate import ALL_ARTICLES, ArticleSelection, articles_to_judge
 from llm_wiki_eval.checks.flow import ClaimFlow, ExtractionFlow
-from llm_wiki_eval.core import ArticleResult, Claim, Finding, JudgedClaim, LLMCall, Providers
+from llm_wiki_eval.core import (
+    ArticleResult,
+    Claim,
+    Finding,
+    JudgedClaim,
+    LLMCall,
+    MisattributedClaim,
+    Providers,
+)
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
 from llm_wiki_eval.wiki import Article, Wiki
 
@@ -70,8 +78,8 @@ SILENT: Progress = _Silent()
 
 
 class FaithfulnessCheck:
-    """Unsupported Claims and Blended Contradictions: Claims of each Article judged against each
-    of its linked Raw Sources.
+    """Unsupported Claims, Blended Contradictions and Misattributed Claims: Claims of each Article
+    judged against each of its linked Raw Sources, then against others when Not Found there.
 
     Articles that link to no existing Raw Source are not judged (docs/adr/0004).
     """
@@ -129,13 +137,11 @@ class FaithfulnessCheck:
             progress.article_judged(result, len(found))
             articles.append(result)
             findings.extend(found)
-        judged_whole = {
-            verdict.raw_source
-            for article in articles
-            for claim in article.claims
-            for verdict in claim.verdicts
-            if verdict.passage is None
-        }
+        verdicts = [
+            *(v for article in articles for claim in article.claims for v in claim.verdicts),
+            *(each.supported_by for each in findings if isinstance(each, MisattributedClaim)),
+        ]
+        judged_whole = {verdict.raw_source for verdict in verdicts if verdict.passage is None}
         texts = {raw.path: raw.text for raw in wiki.raw_sources if raw.path in judged_whole}
         return FaithfulnessResult(
             articles=tuple(articles),

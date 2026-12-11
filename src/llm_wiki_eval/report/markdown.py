@@ -6,6 +6,7 @@ from llm_wiki_eval.core import (
     DefectKind,
     Finding,
     FindingsDocument,
+    MisattributedClaim,
     RetrievalMode,
     SourceVerdict,
     StructuralDefect,
@@ -79,6 +80,8 @@ def _title(finding: Finding) -> str:
             return f"Unsupported Claim ({_VERDICT_NAMES[finding.verdict]})"
         case BlendedContradiction():
             return "Blended Contradiction"
+        case MisattributedClaim():
+            return "Misattributed Claim"
 
 
 def _quoted(text: str, indent: str) -> str:
@@ -105,9 +108,20 @@ def _bullet(finding: Finding) -> str:
                     "  - No `Status: Disputed` block marks the disagreement.",
                 ]
             )
+        case MisattributedClaim():
+            return "\n".join(
+                [
+                    *_claim_lines(finding),
+                    _source_lines(finding.supported_by, note=" (not linked)"),
+                    *(_source_lines(source) for source in finding.sources),
+                    "  - The Article does not link to the Raw Source that supports the Claim.",
+                ]
+            )
 
 
-def _claim_lines(finding: UnsupportedClaim | BlendedContradiction) -> list[str]:
+def _claim_lines(
+    finding: UnsupportedClaim | BlendedContradiction | MisattributedClaim,
+) -> list[str]:
     line = finding.location.line
     where = f" (line {line})" if line else " (line not found)"
     return [
@@ -116,8 +130,8 @@ def _claim_lines(finding: UnsupportedClaim | BlendedContradiction) -> list[str]:
     ]
 
 
-def _source_lines(source: SourceVerdict) -> str:
-    verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
+def _source_lines(source: SourceVerdict, note: str = "") -> str:
+    verdict = f"  - `{source.raw_source}`{note}: **{_VERDICT_NAMES[source.verdict]}**. "
     if source.passage is None:
         return f"{verdict}{source.reason} (Judged against the whole Raw Source.)"
     return f"{verdict}{source.reason}\n    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n"

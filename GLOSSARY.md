@@ -35,7 +35,7 @@ The judgment of one claim against one raw source's passages: **Supported**, **Co
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:
-One reported problem in the wiki — a structural defect, unsupported claim, or blended contradiction — with its location and evidence.
+One reported problem in the wiki — a structural defect, unsupported claim, misattributed claim, or blended contradiction — with its location and evidence.
 _Avoid_: Issue, error, warning
 
 **Faithfulness Score**:

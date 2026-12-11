@@ -14,6 +14,8 @@ from llm_wiki_eval.wiki import RawSource
 
 TOP_K = 3
 """Chunks of each linked Raw Source a Claim is judged against, best first."""
+TOP_SOURCES = 3
+"""Raw Sources given by a search of all of them, best first; each costs one LLM call to judge."""
 _GAP = "[…]"
 """Marks text of the Raw Source left out of a passage."""
 _STOPWORDS = frozenset(
@@ -83,10 +85,10 @@ def _digest(text: str) -> str:
     return hashlib.sha256(f"{CHUNKER_VERSION}\0{text}".encode()).hexdigest()
 
 
-def _query(claim: str) -> str:
-    """Any word of the Claim but stopwords, each quoted so FTS5 reads none as an operator."""
+def _match(query: str) -> str:
+    """Any word of the query but stopwords, each quoted so FTS5 reads none as an operator."""
     words = dict.fromkeys(
-        word for word in re.findall(r"\w+", claim.lower()) if word not in _STOPWORDS
+        word for word in re.findall(r"\w+", query.lower()) if word not in _STOPWORDS
     )
     return " OR ".join(f'"{word}"' for word in words)
 
@@ -118,10 +120,10 @@ def largest_passage(text: str) -> int:
 
 
 class KeywordRetriever:
-    """Finds the lead and best BM25 chunks of each linked Raw Source for a Claim.
+    """Finds the lead and best BM25 chunks of Raw Sources for a query.
 
-    A Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the Claim, is
-    given whole: a retrieval miss must not pass for an Unsupported Claim. One index per Wiki, so
+    A linked Raw Source of at most `TOP_K` chunks, or with no chunk sharing a word with the query,
+    is given whole: a retrieval miss must not pass for an Unsupported Claim. One index per Wiki, so
     ranking depends only on that Wiki's Raw Sources. A Raw Source is re-chunked only when its
     text or the chunker changes.
     """
@@ -178,19 +180,37 @@ class KeywordRetriever:
             self._chunked[path] = chunk(self._texts[path])
         return self._chunked[path]
 
-    def retrieve(self, claim: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
-        return tuple(self._passage(claim, path) for path in linked)
+    def retrieve(self, query: str, linked: tuple[str, ...]) -> tuple[Passage, ...]:
+        return tuple(self._passage(query, path) for path in linked)
 
-    def _passage(self, claim: str, path: str) -> Passage:
+    def search(self, query: str, excluded: tuple[str, ...]) -> tuple[Passage, ...]:
+        """Raw Sources are ranked by their best chunk."""
+        match = _match(query)
+        if not match:
+            return ()
+        best: list[str] = []
+        with self._connect() as db:
+            ranked = db.execute(
+                "SELECT path FROM chunks WHERE chunks MATCH ? ORDER BY bm25(chunks), path",
+                (match,),
+            )
+            for (path,) in ranked:
+                if path not in excluded and path not in best:
+                    best.append(path)
+                if len(best) == TOP_SOURCES:
+                    break
+        return tuple(self._passage(query, path) for path in best)
+
+    def _passage(self, query: str, path: str) -> Passage:
         chunked = self._chunks(path)
-        query = _query(claim)
+        match = _match(query)
         best: list[tuple[int, str]] = []
-        if query and len(chunked.chunks) > TOP_K:
+        if match and len(chunked.chunks) > TOP_K:
             with self._connect() as db:
                 best = db.execute(
                     "SELECT ordinal, text FROM chunks WHERE chunks MATCH ? AND path = ? "
                     "ORDER BY bm25(chunks) LIMIT ?",
-                    (query, path, TOP_K),
+                    (match, path, TOP_K),
                 ).fetchall()
         if not best:
             return Passage(raw_source=path, text=self._texts[path], whole=True)

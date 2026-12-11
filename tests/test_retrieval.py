@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from conftest import RAW, MakeWiki, tree_hash
-from fakes import NOT_FOUND, FakeLLM
+from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM
 
 from llm_wiki_eval.cli import evaluate, main
 from llm_wiki_eval.core import Providers
@@ -148,6 +148,42 @@ def test_a_claim_matching_no_passage_is_judged_against_the_whole_raw_source(
         "No sprockets.",
         None,
     )
+
+
+REWORDED = "Widgets get an azure coat, whatever their gears, springs and levers."
+"""Shares words with the filler of `REWORDED_RAW`, and none with the sentence that backs it up."""
+REWORDED_RAW = LONG_RAW.replace("every widget blue", "every item blue")
+
+
+def rewording_llm(answer: str) -> FakeLLM:
+    """The sentence on painting gets `answer`; passages without it, Not Found."""
+    return FakeLLM(
+        claims={"# Widgets": [(REWORDED, "Widgets are painted blue")]},
+        verdicts={
+            (REWORDED, "The factory paints every item blue"): (answer, "On painting."),
+            (REWORDED, "gadget number"): (NOT_FOUND, "Nothing on coats."),
+        },
+        queries={REWORDED: "factory paints blue shipping"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [(SUPPORTED, []), (CONTRADICTED, [("unsupported_claim", "contradicted")])],
+)
+def test_a_claim_not_found_is_judged_again_against_passages_for_a_reformulated_query(
+    make_wiki: MakeWiki, tmp_path: Path, answer: str, found: list[tuple[str, str]]
+) -> None:
+    wiki = make_wiki({"wiki/widgets.md": ARTICLE, "raw/widgets.md": REWORDED_RAW})
+    llm = rewording_llm(answer)
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    [verdict] = verdicts(out)
+    assert "The factory paints every item blue before shipping." in verdict["passage"]
+    findings = json.loads((out / "findings.json").read_text(encoding="utf-8"))["findings"]
+    assert [(f["type"], f["verdict"]) for f in findings] == found
 
 
 TRANSCRIPT = " ".join(

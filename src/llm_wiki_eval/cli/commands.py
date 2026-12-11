@@ -101,9 +101,10 @@ def evaluate(
     selection: ArticleSelection = ALL_ARTICLES,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> FindingsDocument | None:
-    """Judge the Claims of each Article against its linked Raw Sources and write the reports.
+    """Judge the Claims of each Article against its linked Raw Sources, and those Not Found there
+    against others, and write the reports.
 
-    Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory. So are
+    Keyword search keeps its index in `cache_dir`, by default the user cache directory. So are
     the run's checkpoints until its reports are written: the same run, started again after an
     interruption, goes on from them.
     Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
@@ -162,9 +163,12 @@ def _judge(
     """
 
     def retriever(judged: Wiki) -> Retriever:
+        def keyword() -> Retriever:
+            return KeywordRetriever(judged.raw_sources, judged.root, cache_dir, progress)
+
         if retrieval is RetrievalMode.FULL_CONTEXT:
-            return FullTextRetriever(judged.raw_sources)
-        return KeywordRetriever(judged.raw_sources, judged.root, cache_dir, progress)
+            return FullTextRetriever(judged.raw_sources, ranked=keyword)
+        return keyword()
 
     llm = providers.llm
     started = time.monotonic()

@@ -52,14 +52,24 @@ A Claim one linked Raw Source supports and another contradicts is reported as a 
 Contradiction, naming both, unless a `Status: Disputed` block covers it: the block itself or the
 paragraph or list directly above it, where the karpathy-llm-wiki skill places it. A Claim
 without a line cannot be shown to be covered, so it is reported. Each Article gets a
-Faithfulness Score: the share of its Claims that are supported.
+Faithfulness Score: the share of its Claims that its linked Raw Sources support.
+
+A Claim Not Found in any linked Raw Source gets a second chance before it is reported:
+
+1. The LLM rewords it as a search query, and the Claim is judged again against the passages that
+   query finds in the linked Raw Sources. A passage already judged is not judged again.
+2. If it is still Not Found, all other Raw Sources are searched, and the Claim is judged against
+   the 3 that match best, until one supports it. If one does, the Claim is reported as a
+   Misattributed Claim, naming that Raw Source and passage: fix the Article's Raw Links, not the
+   Claim. Otherwise it is an Unsupported Claim.
 
 By default a Claim is judged against the passages of each linked Raw Source that match it best:
 the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each) by
 BM25 keyword search in SQLite FTS5 ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)), common
 words left out. A Raw Source of 3 chunks or fewer, or with no chunk sharing a word with the Claim,
 is judged whole, so a retrieval miss is not reported as an Unsupported Claim. Pass `--full-context` to judge every Claim against the full
-text of each linked Raw Source instead. `findings.json` records the mode under `retrieval`, and
+text of each Raw Source instead; the keyword index then only picks which unlinked Raw Sources to
+judge a Not Found Claim against. `findings.json` records the mode under `retrieval`, and
 holds the text of each Raw Source judged whole once, under `raw_sources`.
 
 The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic
@@ -89,7 +99,9 @@ them under `usage` (`cost_usd` is null for a model with no price on record), and
 shows them in its header.
 
 Keyword mode counts each Claim against its Raw Source's 3 largest chunks; a Claim sharing no word
-with any chunk is judged against the whole Raw Source, which the estimate does not foresee.
+with any chunk is judged against the whole Raw Source, which the estimate does not foresee. Nor
+does it count the second chance of Claims that are Not Found: for each, one call to reword it, up to one
+per linked Raw Source, and up to 3 for the others.
 
 ### Resume an interrupted run
 
@@ -135,7 +147,8 @@ most one per sentence, always the same ones for a given Wiki and `--seed` (0):
 | removed Disputed block | a `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
 
 A Finding catches a fault when it is of a type in that row and its quoted Article text overlaps the
-changed words (for a removed block, the statement it annotated).
+changed words (for a removed block, the statement it annotated). A Misattributed Claim catches no
+fault, since it says the Claim is true; on the unmodified copy it counts as a false alarm.
 
 - **Recall** is the share of the faults caught.
 - **Precision** is, of the Findings of the types in that row, the share on a fault of this type;
