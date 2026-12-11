@@ -1,0 +1,569 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "claim": "The V1 and V2 docs describe the same API for accessing survey results.",
+      "article": "wiki/surveyjs/accessing-survey-results.md",
+      "article_quote": "The V1 and V2 docs describe the same API",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "Neither doc says this in words: it comes from comparing them. 'API' here means only the parts these two docs cover, not all of SurveyJS. Each of those parts is in both docs: value, getValue, setValue, onValueChanging, onValueChanged, data and getPlainData. The instructions for them are the same text; only the comment that explains displayValue differs, and Boolean is written boolean.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2023-10-02-access-survey-results-v1.md",
+          "quote": "you can call the Survey's [`getValue(questionName)`](/Documentation/Library?id=surveymodel#getValue) and [`setValue(questionName, newValue)`](/Documentation/Library?id=surveymodel#setValue) methods"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "you can call the Survey's [`getValue(questionName)`](/Documentation/Library?id=surveymodel#getValue) and [`setValue(questionName, newValue)`](/Documentation/Library?id=surveymodel#setValue) methods"
+        },
+        {
+          "raw_source": "raw/surveyjs/2023-10-02-access-survey-results-v1.md",
+          "quote": "handle the Survey's [`onValueChanging`](/Documentation/Library?id=surveymodel#onValueChanging) or [`onValueChanged`](/Documentation/Library?id=surveymodel#onValueChanged) events"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "handle the Survey's [`onValueChanging`](/Documentation/Library?id=surveymodel#onValueChanging) or [`onValueChanged`](/Documentation/Library?id=surveymodel#onValueChanged) events"
+        },
+        {
+          "raw_source": "raw/surveyjs/2023-10-02-access-survey-results-v1.md",
+          "quote": "call the Survey's [`getPlainData()`](/Documentation/Library?id=surveymodel#getPlainData) method"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "call the Survey's [`getPlainData()`](/Documentation/Library?id=surveymodel#getPlainData) method"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The only thing the V2 docs change about accessing survey results is that they clarify what displayValue holds.",
+      "article": "wiki/surveyjs/accessing-survey-results.md",
+      "article_quote": "V2 only clarifies what `displayValue` holds",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The comment on displayValue is the only difference of substance between the two docs. Ambiguous: V2 can be read as clarifying V1's 'converted to a string', or as describing something different.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2023-10-02-access-survey-results-v1.md",
+          "quote": "displayValue: string, // Question value converted to a string"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "// Display text associated with the question value in choice-based questions\n  displayValue: string,"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "Full survey results are available as a flat array through getPlainData().",
+      "article": "wiki/surveyjs/accessing-survey-results.md",
+      "article_quote": "as a flat array through `getPlainData()`",
+      "comparative": false,
+      "verdict": "contradicted",
+      "reason": "getPlainData() does return an array, but both docs show that it is not flat: when a question has more than one value, its object holds a data array of further objects with the same structure. Neither doc calls the array flat.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2023-10-02-access-survey-results-v1.md",
+          "quote": "// Details about the values. Present only if `isNode` is `true`\n  data: Array<{ name, title, value, displayValue, isNode, data}>"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "// Details about the values. Present only if `isNode` is `true`\n  data: Array<{ name, title, value, displayValue, isNode, data}>"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "Full survey results are available as a JSON object through the survey's data property.",
+      "article": "wiki/surveyjs/accessing-survey-results.md",
+      "article_quote": "full results, available as a JSON object through the survey's `data` property",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Both docs say that the data property contains a JSON object with the answered questions.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-03-25-access-survey-results-v2.md",
+          "quote": "To access full survey results, use the Survey's [`data`](/Documentation/Library?id=surveymodel#data) property. It contains a JSON object with answered questions"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V1 and V2 docs describe conditional visibility and triggers identically.",
+      "article": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+      "article_quote": "The V1 and V2 docs describe this part identically",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "From the heading 'Conditional Visibility' to the end of the file, which includes the triggers, the text of the two docs is the same character for character. The quotes are the opening sentences of the two sections.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "You can specify whether an individual survey element is visible, read-only, or required based on a condition."
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "Triggers allow you to implement additional logic that isn't related to"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "You can specify whether an individual survey element is visible, read-only, or required based on a condition."
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "Triggers allow you to implement additional logic that isn't related to"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "A Boolean expression assigned to choicesVisibleIf, rowsVisibleIf or columnsVisibleIf filters a question's choices, rows or columns.",
+      "article": "wiki/surveyjs/conditional-visibility-and-triggers.md",
+      "article_quote": "assigned to items or to `choicesVisibleIf`, `rowsVisibleIf` or `columnsVisibleIf`, they filter choices, rows and columns",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The docs run one expression against every choice, row or column, and show only the items for which it is true.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "You can specify one expression that will run against every item (choice, row, column). If the expression evaluates to `true`, the item becomes visible."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs add placeholders that read element properties with a $ prefix.",
+      "article": "wiki/surveyjs/dynamic-texts.md",
+      "article_quote": "V2 adds placeholders that read element properties with a `$` prefix",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The V2 docs say UI texts 'support placeholders' and that this is what makes the texts dynamic. So a placeholder is the part in curly brackets, and a dynamic text is the text that holds it. The $ syntax goes 'inside a dynamic text', in curly brackets, so it is a placeholder. The V1 docs list only three kinds of placeholder and have no $ syntax. The Claim is about the docs, since they do not say which product version added the syntax.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "Survey UI texts support placeholders whose values are computed at runtime to make the texts dynamic."
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "To reference an element property inside a dynamic text or expression, use the following syntax:"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "`{$elname.propname}`"
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "You can use the following values as placeholders:\n\n- [Question Values](#question-values)\n- [Variables](#variables)\n- [Calculated Values](#calculated-values)"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "A placeholder in a SurveyJS UI text can name a variable set from JavaScript.",
+      "article": "wiki/surveyjs/dynamic-texts.md",
+      "article_quote": "A placeholder can name a question value, a variable set from JavaScript",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The docs list variables among the values usable as placeholders, and describe them as calculated in JavaScript.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "You can use the following values as placeholders:"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "Variables are used to store JavaScript-calculated values."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs extend the expression language with a noneof operator, round and trunc functions, finer date intervals and richer array functions.",
+      "article": "wiki/surveyjs/expressions.md",
+      "article_quote": "The V2 docs extend the language (a `noneof` operator, `round` and `trunc`, finer date intervals, richer array functions)",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "noneof, round and trunc appear only in the V2 docs. dateAdd and dateDiff gain hours, minutes and seconds. maxInArray and minInArray can also return another field of the item they find. The V1 docs have the narrower definitions.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "| `noneof` |"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "*Definition*: `round(num: number, precision?: number): number`"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "*Definition*: `trunc(num: number, precision?: number): number`"
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "dateAdd(date: any, numberToAdd: number, interval: \"days\" | \"months\" | \"years\"): Date"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "dateAdd(date: any, numberToAdd: number, interval: \"days\" | \"hours\" | \"minutes\" | \"seconds\" | \"months\" | \"years\"): Date"
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "maxInArray(question: expression, dataFieldName: string, filter?: expression): number"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "maxInArray(question: expression, valueField: string, returnFieldOrFilter?: string | expression, filter?: expression): number | string"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs replace the API for registering custom functions.",
+      "article": "wiki/surveyjs/expressions.md",
+      "article_quote": "replace the custom-function registration API",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The V1 docs register a function through FunctionFactory.Instance.register. The V2 docs use registerFunction instead and no longer mention FunctionFactory.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "FunctionFactory.Instance.register(\"myFunc\", myFunc);"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "registerFunction({\n  name: \"myFunc\",\n  func: myFunc\n});"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs add Promise-based async functions.",
+      "article": "wiki/surveyjs/expressions.md",
+      "article_quote": "add Promise-based async functions",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The V2 docs support async functions that return a Promise. The V1 docs show only the callback style and never mention a Promise.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+          "quote": "// Return the function result via the callback\n    this.returnResult(yourValue);"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "- Functions that return a `Promise`"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "SurveyJS expressions can call built-in or custom functions.",
+      "article": "wiki/surveyjs/expressions.md",
+      "article_quote": "call built-in or custom functions",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Both docs say this outright.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+          "quote": "expressions can use [built-in](#built-in-functions) and [custom functions](#custom-functions)"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V1 and V2 React guides follow the same steps.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "article_quote": "The V1 and V2 guides follow the same steps",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "Both guides open with the same list of five steps.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "- [Install the `survey-react-ui` npm Package](#install-the-survey-react-npm-package)\n- [Configure Styles](#configure-styles)\n- [Create a Model](#create-a-model)\n- [Render the Form](#render-the-form)\n- [Handle Form Completion](#handle-form-completion)"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "- [Install the `survey-react-ui` npm Package](#install-the-survey-react-npm-package)\n- [Configure Styles](#configure-styles)\n- [Create a Model](#create-a-model)\n- [Render the Form](#render-the-form)\n- [Handle Form Completion](#handle-form-completion)"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V1 and V2 React guides disagree on the style sheet to import, on server-side rendering, and on the command that starts the app.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "article_quote": "disagree on the style sheet to import, on server-side rendering, and on the command that starts the app",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The guides differ on all three points. The style sheet and the start command differ outright. On server-side rendering, both ask for 'use client', but V1 stops there, while V2 says SSR is not supported, warns of hydration errors and adds a dynamic import with ssr: false. Their advice differs, although V2 adds to V1's advice and does not reverse it.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "you need to explicitly mark the React component that renders a SurveyJS component as client code"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "SurveyJS components do not support server-side rendering (SSR)."
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "To ensure against those errors, use dynamic imports with `ssr: false` for React components that render SurveyJS components."
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "import 'survey-core/defaultV2.min.css';"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "import 'survey-core/survey-core.css';"
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "run `npm run start` in a command line"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "run `npm run dev` in a command line"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "Both the V1 and the V2 React guide list quick-start templates for Next.js and Remix.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "article_quote": "Both guides list quick-start templates for Next.js and Remix",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "Both templates are in the list of quick-start repositories of each guide.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "SurveyJS + Next.js Quickstart Template"
+        },
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "SurveyJS + Remix Quickstart Template"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "SurveyJS + Next.js Quickstart Template"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "SurveyJS + Remix Quickstart Template"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 React guide no longer mentions the SurveyJS + React Quickstart Template that the V1 guide lists.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "article_quote": "the V1 guide also lists a SurveyJS + React Quickstart Template, which the V2 guide no longer mentions",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The V1 guide lists three templates, with this one first. The V2 list has only the Next.js and Remix ones, and the React template is nowhere else in that guide.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+          "quote": "SurveyJS + React Quickstart Template"
+        },
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "refer to the following GitHub repositories:\n\n- <a href=\"https://github.com/surveyjs/surveyjs-nextjs\""
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "Adding a SurveyJS form to a React application takes five steps.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "article_quote": "Adding a form takes five steps",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The guides list exactly five steps.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+          "quote": "To add a form to your React application, follow the steps below:\n\n- [Install the `survey-react-ui` npm Package](#install-the-survey-react-npm-package)\n- [Configure Styles](#configure-styles)\n- [Create a Model](#create-a-model)\n- [Render the Form](#render-the-form)\n- [Handle Form Completion](#handle-form-completion)"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs no longer offer storage in the SurveyJS Service, which the V1 docs do.",
+      "article": "wiki/surveyjs/storing-survey-results.md",
+      "article_quote": "The V1 docs also offer storage in the hosted SurveyJS Service; the V2 docs no longer do",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The V1 docs offer your own database or the SurveyJS Service, with a section on each. The V2 docs offer only your own database and have no section on the Service. Their example code still uses the names surveyServiceUrl and surveyPostId, but the text does not present the Service as an option.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2024-11-13-store-survey-results-v1.md",
+          "quote": "Survey results are JSON objects that you can store in your own database or in the SurveyJS Service."
+        },
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "Survey results are JSON objects that you can store in your own database."
+        },
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "fetch(surveyServiceUrl + \"/post/\", {"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The V2 docs give only your own database as a place to store survey results.",
+      "article": "wiki/surveyjs/storing-survey-results.md",
+      "article_quote": "The V2 docs give only your own database",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The V2 docs name no other place. Not marked as a Comparative Claim, although issue #27 lists it as one: the V2 docs alone settle it, without the V1 docs.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "Survey results are JSON objects that you can store in your own database."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "The onComplete event is raised when the respondent clicks the Complete button.",
+      "article": "wiki/surveyjs/storing-survey-results.md",
+      "article_quote": "the `onComplete` event, raised when the respondent clicks the Complete button",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Both docs say this outright.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "event raised in response to a click on the Complete button"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "claim": "A NodeJS backend can clean survey results against the survey schema with clearIncorrectValues(true) before saving them.",
+      "article": "wiki/surveyjs/storing-survey-results.md",
+      "article_quote": "A NodeJS backend can clean results against the survey schema with `clearIncorrectValues(true)` before saving",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The docs describe calling this method on a NodeJS server before saving, to delete values that do not fit the schema.",
+      "evidence": [
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "If you are running a NodeJS server, you can check survey results before saving them."
+        },
+        {
+          "raw_source": "raw/surveyjs/2025-03-05-store-survey-results-v2.md",
+          "quote": "This method verifies a survey result JSON object against the survey JSON schema and deletes property values that cannot be assigned to a question"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    }
+  ]
+}

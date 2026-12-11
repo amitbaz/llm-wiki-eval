@@ -39,6 +39,12 @@ The compiled sample is frozen: Planted Faults are always applied to a copy, neve
 `wiki/index.md` and `wiki/log.md` are the skill's index and ingest log. `check` reports no
 findings on it.
 
+## Labeled Claims
+
+`labels.json` holds 21 Claims from these Articles, each with a Verdict and quotes proposed by Claude
+Opus 5.5 and verified by a human. One is Contradicted, a real mistake in the compiled Wiki:
+`accessing-survey-results.md` calls the array from `getPlainData()` flat, but it can be nested.
+
 ## Licence
 
 The SurveyJS docs are MIT licensed, Copyright (c) 2015-2025 Devsoft Baltic OÜ (the `V1` branch
