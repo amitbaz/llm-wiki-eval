@@ -22,13 +22,18 @@ from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLM, Verdict
 
-__all__ = ["Judge", "JudgeError", "Judgment"]
+__all__ = ["JUDGE_PROMPT_CHARS", "Judge", "JudgeError", "Judgment"]
 
 _VERDICTS = {
     "yes": Verdict.SUPPORTED,
     "no": Verdict.CONTRADICTED,
     "borderline": Verdict.NOT_FOUND,
 }
+JUDGE_PROMPT_CHARS = 1369
+"""DeepEval's verdict prompt without the Claim and passage, for cost estimates.
+
+tests/test_cost_guard.py fails if a DeepEval upgrade moves it by more than a tenth.
+"""
 _SUPPORTED_REASON = "The passage supports the Claim."
 """DeepEval asks for no reason when a Claim is supported; a Verdict always carries one."""
 

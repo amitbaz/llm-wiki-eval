@@ -9,6 +9,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from llm_wiki_eval.core import LLMCall
+
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
 
@@ -27,9 +29,17 @@ class FakeLLM:
     """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
     name: str = "fake-llm"
     calls: int = 0
+    prompts: list[str] = field(default_factory=list[str])
+    """Every prompt asked, in order."""
+
+    @property
+    def calls_made(self) -> tuple[LLMCall, ...]:
+        """A token a word of each prompt, and ten for each answer."""
+        return tuple(LLMCall(len(prompt.split()), 10) for prompt in self.prompts)
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         self.calls += 1
+        self.prompts.append(prompt)
         fields = schema.model_fields
         if "verdicts" in fields:
             return schema.model_validate({"verdicts": [self._verdict(prompt)]})

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from llm_wiki_eval.core.providers import LLM, Providers
+from llm_wiki_eval.core.providers import LLM, LLMCall, Providers
 
 __all__ = [
     "LLM",
@@ -17,9 +17,11 @@ __all__ = [
     "FindingsDocument",
     "FrozenModel",
     "JudgedClaim",
+    "LLMCall",
     "Location",
     "Providers",
     "RetrievalMode",
+    "RunUsage",
     "SourceVerdict",
     "StructuralDefect",
     "UnsupportedClaim",
@@ -128,6 +130,20 @@ class ArticleResult(FrozenModel):
     claims: tuple[JudgedClaim, ...]
 
 
+class RunUsage(FrozenModel):
+    """What an LLM run took, as measured."""
+
+    claims: int
+    llm_calls: int
+    input_tokens: int
+    output_tokens: int
+    """As the model provider counted them."""
+    cost_usd: float | None
+    """None when no price is on record for the model."""
+    duration_seconds: float
+    """From the first LLM call, or indexing before it, to the last Verdict."""
+
+
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
@@ -138,6 +154,8 @@ class FindingsDocument(FrozenModel):
     retrieval: RetrievalMode | None = None
     """How the passages Claims were judged against were chosen; None when no LLM ran."""
     articles_checked: int
+    usage: RunUsage | None = None
+    """What judging took; None when no LLM ran."""
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
     """Faithfulness results, one per judged Article."""

@@ -36,6 +36,9 @@ Article:
 </article>
 """
 
+EXTRACT_PROMPT_CHARS = len(_EXTRACT_PROMPT.format(article=""))
+"""The extraction prompt without the Article, for cost estimates."""
+
 
 class _ExtractedClaim(BaseModel):
     claim: str

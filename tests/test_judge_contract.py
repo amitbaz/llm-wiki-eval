@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import pytest
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import Verdict
+from llm_wiki_eval.core import LLMCall, Verdict
 from llm_wiki_eval.judge import Judge
 
 
@@ -18,6 +18,7 @@ class StubLLM:
     answer: dict[str, object]
     name: str = "stub"
     prompts: list[str] = field(default_factory=list[str])
+    calls_made: tuple[LLMCall, ...] = ()
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         self.prompts.append(prompt)

@@ -8,7 +8,7 @@ from llm_wiki_eval.retrieval.cache import (
     default_cache_dir,
 )
 from llm_wiki_eval.retrieval.full_text import FullTextRetriever
-from llm_wiki_eval.retrieval.keyword import KeywordRetriever
+from llm_wiki_eval.retrieval.keyword import KeywordRetriever, largest_passage
 
 __all__ = [
     "CACHE_DIR_VARIABLE",
@@ -20,4 +20,5 @@ __all__ = [
     "Retriever",
     "clear_cache",
     "default_cache_dir",
+    "largest_passage",
 ]

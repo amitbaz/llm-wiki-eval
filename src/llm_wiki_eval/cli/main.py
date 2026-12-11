@@ -5,9 +5,16 @@ from pathlib import Path
 
 import anthropic
 
+from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import DEFAULT_OUTPUT_DIR, CheckError, check, evaluate
-from llm_wiki_eval.cli.providers import DEFAULT_MODEL, ProviderError, anthropic_providers
-from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode
+from llm_wiki_eval.cli.providers import (
+    DEFAULT_MODEL,
+    ProviderError,
+    anthropic_providers,
+    cost_usd,
+    duration_seconds,
+)
+from llm_wiki_eval.core import ArticleResult, FindingsDocument, Providers, RetrievalMode, RunUsage
 from llm_wiki_eval.judge import JudgeError
 from llm_wiki_eval.retrieval import (
     CACHE_DIR_VARIABLE,
@@ -19,6 +26,77 @@ from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout
 
 MakeProviders = Callable[[str], Providers]
 """Builds the providers bundle for a model ID."""
+Ask = Callable[[str], bool]
+"""Asks the user a yes/no question; True for yes."""
+
+
+def _ask(question: str) -> bool:
+    try:
+        answer = input(question)
+    except EOFError:
+        return False
+    return answer.strip().lower() in {"y", "yes"}
+
+
+def _tokens(count: int) -> str:
+    if count >= 1_000_000:
+        return f"{count / 1_000_000:.1f}M"
+    if count >= 1_000:
+        return f"{count / 1_000:.0f}K"
+    return str(count)
+
+
+def _cost(estimate: Estimate, model: str) -> str:
+    cost = cost_usd(estimate.calls, model)
+    if cost is None:
+        return f"unknown: no price on record for {model}"
+    return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
+
+
+def _elapsed(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes} min {rest} s" if minutes else f"{rest} s"
+
+
+def _describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
+    """The measured values, each beside its estimate."""
+    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:,.4f}"
+    return "\n".join(
+        [
+            "Actual:",
+            f"  Articles:  {articles} (estimated {estimate.articles})",
+            f"  Claims:    {usage.claims} (estimated about {estimate.claims})",
+            f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
+            f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
+            f"(estimated {_tokens(estimate.input_tokens)}, {_tokens(estimate.output_tokens)})",
+            f"  Cost:      {cost} (estimated {_cost(estimate, model)})",
+            f"  Duration:  {_elapsed(usage.duration_seconds)} "
+            f"(estimated {_duration(duration_seconds(estimate.calls))})",
+        ]
+    )
+
+
+def _duration(seconds: float) -> str:
+    if seconds < 60:
+        return "under a minute"
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"about {minutes} minute{'' if minutes == 1 else 's'}"
+    return f"about {seconds / 3600:.1f} hours"
+
+
+def _describe(estimate: Estimate, model: str) -> str:
+    return "\n".join(
+        [
+            f"Estimate for {model} (Claims guessed from sentences, before extraction):",
+            f"  Articles:  {estimate.articles}",
+            f"  Claims:    about {estimate.claims}",
+            f"  LLM calls: about {len(estimate.calls)} ({_tokens(estimate.input_tokens)} input, "
+            f"{_tokens(estimate.output_tokens)} output tokens)",
+            f"  Cost:      {_cost(estimate, model)}",
+            f"  Duration:  {_duration(duration_seconds(estimate.calls))}",
+        ]
+    )
 
 
 def _raw_sources(count: int) -> str:
@@ -77,6 +155,13 @@ def _add_wiki_arguments(command: argparse.ArgumentParser) -> None:
     )
 
 
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, not {number}")
+    return number
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="llm-wiki-eval",
@@ -103,6 +188,25 @@ def _parser() -> argparse.ArgumentParser:
         "cache",
         help=f"manage the cache (in the user cache directory, or ${CACHE_DIR_VARIABLE} if set)",
     )
+    eval_command.add_argument(
+        "--articles",
+        metavar="GLOB",
+        help="judge only Articles whose path from wiki_root matches, such as 'wiki/tools/*'",
+    )
+    eval_command.add_argument(
+        "--max-articles",
+        type=_positive,
+        metavar="N",
+        help="judge at most N Articles that link to a Raw Source, in path order",
+    )
+    eval_command.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="show the estimate of Articles, Claims, cost and duration, and make no LLM call",
+    )
+    eval_command.add_argument(
+        "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
+    )
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
@@ -120,15 +224,38 @@ def _clear_cache() -> int:
 
 
 def main(
-    argv: Sequence[str] | None = None, *, make_providers: MakeProviders = anthropic_providers
+    argv: Sequence[str] | None = None,
+    *,
+    make_providers: MakeProviders = anthropic_providers,
+    ask: Ask = _ask,
 ) -> int:
-    """Return the exit status. Findings do not change it: the report is the interface."""
+    """Return the exit status. Findings do not change it: the report is the interface.
+
+    `eval` exits 1 when its estimate is not confirmed, and 0 after a dry run.
+    """
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
+
+    estimates: list[Estimate] = []
+
+    def confirm(estimate: Estimate) -> bool:
+        estimates.append(estimate)
+        print(_describe(estimate, args.model), flush=True)
+        if args.articles is not None and not estimate.articles:
+            print(
+                f"warning: --articles {args.articles!r} matches no Article that links to a Raw "
+                "Source",
+                file=sys.stderr,
+            )
+        if args.dry_run:
+            print("Dry run: no LLM call made.")
+            return False
+        return not estimate.calls or args.yes or ask("Judge these Articles? [y/N] ")
+
     try:
         layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
-        document: FindingsDocument
+        document: FindingsDocument | None
         if args.command == "eval":
             document = evaluate(
                 args.wiki_root,
@@ -139,12 +266,23 @@ def main(
                 retrieval=RetrievalMode.FULL_CONTEXT
                 if args.full_context
                 else RetrievalMode.KEYWORD,
+                selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
+                confirm=confirm,
             )
         else:
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
+    if document is None:
+        if args.dry_run:
+            return 0
+        print(
+            "Not confirmed; nothing was judged. Pass --yes to skip the question.", file=sys.stderr
+        )
+        return 1
+    if document.usage is not None and estimates:
+        print(_describe_actual(document.usage, document.articles_checked, estimates[0], args.model))
     count = len(document.findings)
     noun = "finding" if count == 1 else "findings"
     print(f"{count} {noun}. Report: {args.output / 'report.md'}")

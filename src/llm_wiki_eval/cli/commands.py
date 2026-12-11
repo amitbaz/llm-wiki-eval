@@ -1,15 +1,36 @@
+import time
+from collections.abc import Callable
 from pathlib import Path
 
-from llm_wiki_eval.checks import SILENT, Check, FaithfulnessCheck, Progress, StructuralCheck
-from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode
+from llm_wiki_eval.checks import (
+    ALL_ARTICLES,
+    SILENT,
+    ArticleSelection,
+    Check,
+    Estimate,
+    FaithfulnessCheck,
+    Progress,
+    StructuralCheck,
+    estimate,
+)
+from llm_wiki_eval.cli.providers import cost_usd
+from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUsage
 from llm_wiki_eval.report import write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     KeywordRetriever,
     Retriever,
     default_cache_dir,
+    largest_passage,
 )
-from llm_wiki_eval.wiki import DEFAULT_LAYOUT, Layout, UnreadableWikiFileError, Wiki, load_wiki
+from llm_wiki_eval.wiki import (
+    DEFAULT_LAYOUT,
+    Layout,
+    RawSource,
+    UnreadableWikiFileError,
+    Wiki,
+    load_wiki,
+)
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 
@@ -70,10 +91,14 @@ def evaluate(
     progress: Progress = SILENT,
     retrieval: RetrievalMode = RetrievalMode.KEYWORD,
     cache_dir: Path | None = None,
-) -> FindingsDocument:
+    selection: ArticleSelection = ALL_ARTICLES,
+    confirm: Callable[[Estimate], bool] | None = None,
+) -> FindingsDocument | None:
     """Judge the Claims of each Article against its linked Raw Sources and write the reports.
 
     Keyword retrieval keeps its index in `cache_dir`, by default the user cache directory.
+    Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
+    declines, nothing is judged or written and the result is None.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
@@ -82,18 +107,41 @@ def evaluate(
             f"cache directory {cache.resolve()} is inside the Wiki, which is never written to; "
             "point the cache elsewhere"
         )
+    if confirm is not None:
+
+        def passage_chars(raw: RawSource) -> int:
+            if retrieval is RetrievalMode.FULL_CONTEXT:
+                return len(raw.text)
+            return largest_passage(raw.text)
+
+        if not confirm(estimate(wiki, selection, passage_chars)):
+            return None
 
     def retriever(judged: Wiki) -> Retriever:
         if retrieval is RetrievalMode.FULL_CONTEXT:
             return FullTextRetriever(judged.raw_sources)
         return KeywordRetriever(judged.raw_sources, judged.root, cache, progress)
 
-    result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress)
+    llm = providers.llm
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
+    result = FaithfulnessCheck(providers, retriever).evaluate(wiki, progress, selection)
+    duration = time.monotonic() - started
+    calls = llm.calls_made[calls_before:]
+    usage = RunUsage(
+        claims=sum(len(article.claims) for article in result.articles),
+        llm_calls=len(calls),
+        input_tokens=sum(call.input_tokens for call in calls),
+        output_tokens=sum(call.output_tokens for call in calls),
+        cost_usd=cost_usd(calls, llm.name),
+        duration_seconds=round(duration, 3),
+    )
     document = FindingsDocument(
         wiki=str(wiki_root),
         model=providers.llm.name,
         retrieval=retrieval,
         articles_checked=len(result.articles),
+        usage=usage,
         findings=result.findings,
         articles=result.articles,
         raw_sources=result.raw_sources,

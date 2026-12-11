@@ -91,6 +91,32 @@ def _query(claim: str) -> str:
     return " OR ".join(f'"{word}"' for word in words)
 
 
+def _assemble(chunked: Chunked, best: list[tuple[int, str]]) -> str:
+    """The lead, then the chosen chunks in document order, marking where text is left out."""
+    parts = [chunked.lead] if chunked.lead else []
+    previous = -1
+    for ordinal, text in sorted(best):
+        if ordinal != previous + 1:
+            parts.append(_GAP)
+        parts.append(text)
+        previous = ordinal
+    if previous != len(chunked.chunks) - 1:
+        parts.append(_GAP)
+    return "\n\n".join(parts)
+
+
+def largest_passage(text: str) -> int:
+    """The most characters of a Raw Source with this text that a Claim is judged against.
+
+    A Claim sharing no word with any chunk is judged against the whole text, which is larger.
+    """
+    chunked = chunk(text)
+    if len(chunked.chunks) <= TOP_K:
+        return len(text)
+    by_size = sorted(enumerate(chunked.chunks), key=lambda item: len(item[1]), reverse=True)
+    return len(_assemble(chunked, by_size[:TOP_K]))
+
+
 class KeywordRetriever:
     """Finds the lead and best BM25 chunks of each linked Raw Source for a Claim.
 
@@ -168,13 +194,4 @@ class KeywordRetriever:
                 ).fetchall()
         if not best:
             return Passage(raw_source=path, text=self._texts[path], whole=True)
-        parts = [chunked.lead] if chunked.lead else []
-        previous = -1
-        for ordinal, text in sorted(best):
-            if ordinal != previous + 1:
-                parts.append(_GAP)
-            parts.append(text)
-            previous = ordinal
-        if previous != len(chunked.chunks) - 1:
-            parts.append(_GAP)
-        return Passage(raw_source=path, text="\n\n".join(parts), whole=False)
+        return Passage(raw_source=path, text=_assemble(chunked, best), whole=False)
