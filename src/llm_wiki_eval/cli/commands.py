@@ -38,7 +38,14 @@ from llm_wiki_eval.checks import (
     run_key,
 )
 from llm_wiki_eval.cli.providers import cost_usd
-from llm_wiki_eval.core import FindingsDocument, LLMCall, Providers, RetrievalMode, RunUsage
+from llm_wiki_eval.core import (
+    FindingsDocument,
+    LLMCall,
+    LLMUsage,
+    Providers,
+    RetrievalMode,
+    RunUsage,
+)
 from llm_wiki_eval.report import write_json, write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
@@ -269,8 +276,10 @@ def _judge(
         wiki, progress, selection, checkpoints
     )
     duration = result.earlier_seconds + time.monotonic() - started
-    claims = sum(len(article.claims) for article in result.articles)
-    usage = _usage(claims, result.calls, llm.name, duration)
+    usage = RunUsage(
+        claims=sum(len(article.claims) for article in result.articles),
+        **_usage(result.calls, llm.name, duration).model_dump(),
+    )
     return FindingsDocument(
         wiki=name,
         model=llm.name,
@@ -283,9 +292,8 @@ def _judge(
     )
 
 
-def _usage(claims: int, calls: tuple[LLMCall, ...], model: str, seconds: float) -> RunUsage:
-    return RunUsage(
-        claims=claims,
+def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
+    return LLMUsage(
         llm_calls=len(calls),
         input_tokens=sum(call.input_tokens for call in calls),
         output_tokens=sum(call.output_tokens for call in calls),
@@ -322,12 +330,7 @@ def _run_baseline(
             selection=ALL_ARTICLES,
         )
         results[copy] = run_baseline(baseline, copied, retriever, progress)
-    usage = _usage(
-        sum(result.sentences for result in results.values()),
-        llm.calls_made[calls_before:],
-        llm.name,
-        time.monotonic() - started,
-    )
+    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
     return score_baseline(baseline.name, key, results["corrupted"], results["clean"], usage)
 
 
@@ -367,7 +370,8 @@ def bench(
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
     before any LLM call unless all are valid and verified by a human.
-    A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode.
+    A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
+    once the evaluator's own scores are written.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -438,28 +442,36 @@ def bench(
                     ),
                     clean=score_clean(documents["clean"]),
                     usage=_together([each.usage for each in documents.values() if each.usage]),
-                    baseline=_run_baseline(
-                        baseline,
-                        corruption.key,
-                        copies,
-                        providers=providers,
-                        progress=progress,
-                        judging=judging,
-                        retrieval=mode,
-                        cache_dir=Path(temporary) / "cache",
-                    )
-                    if baseline
-                    else None,
                 )
             )
-    results = BenchResults(
-        wiki=str(wiki_root),
-        model=providers.llm.name,
-        seed=seed,
-        faults_per_type=faults_per_type,
-        runs=tuple(runs),
-        labels=labels,
-    )
-    write_json(corruption.key, output_dir / "answer-key.json")
-    write_json(results, output_dir / "bench.json")
+        results = BenchResults(
+            wiki=str(wiki_root),
+            model=providers.llm.name,
+            seed=seed,
+            faults_per_type=faults_per_type,
+            runs=tuple(runs),
+            labels=labels,
+        )
+        write_json(corruption.key, output_dir / "answer-key.json")
+        write_json(results, output_dir / "bench.json")
+        if baseline:
+            compared = [
+                each.model_copy(
+                    update={
+                        "baseline": _run_baseline(
+                            baseline,
+                            corruption.key,
+                            copies,
+                            providers=providers,
+                            progress=progress,
+                            judging=judging,
+                            retrieval=each.retrieval,
+                            cache_dir=Path(temporary) / "cache",
+                        )
+                    }
+                )
+                for each in runs
+            ]
+            results = results.model_copy(update={"runs": tuple(compared)})
+            write_json(results, output_dir / "bench.json")
     return results

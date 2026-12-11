@@ -14,9 +14,9 @@ from typing import Any
 from pydantic import BaseModel
 
 from llm_wiki_eval.bench.baseline import Baseline
+from llm_wiki_eval.checks import expected_tokens
 from llm_wiki_eval.core import LLM, LLMCall
 
-_CHARS_PER_TOKEN = 4
 _STATEMENTS_PROMPT_CHARS = 1691
 """Ragas's prompt that breaks an answer into statements, without the question and answer."""
 _VERDICTS_PROMPT_CHARS = 3105
@@ -37,8 +37,9 @@ class _RagasFaithfulness:
     name = "Ragas"
 
     def __init__(self, llm: LLM) -> None:
-        # Before Ragas is imported. Set in the environment to override.
-        os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
+        # Ragas takes only "true" for an opt-out, so "1" would leave its telemetry on.
+        if os.environ.get("RAGAS_DO_NOT_TRACK", "").lower() != "false":
+            os.environ["RAGAS_DO_NOT_TRACK"] = "true"
         base: Any = importlib.import_module("ragas.llms.base").InstructorBaseRagasLLM
         metric: Any = importlib.import_module("ragas.metrics.collections").Faithfulness
 
@@ -61,12 +62,6 @@ class _RagasFaithfulness:
         return None if math.isnan(value) else value
 
     def expected_calls(self, answer_chars: int, context_chars: int) -> tuple[LLMCall, ...]:
-        def tokens(chars: int) -> int:
-            return math.ceil(chars / _CHARS_PER_TOKEN)
-
-        return (
-            LLMCall(tokens(_STATEMENTS_PROMPT_CHARS + answer_chars), _STATEMENTS_TOKENS),
-            LLMCall(
-                tokens(_VERDICTS_PROMPT_CHARS + answer_chars + context_chars), _VERDICTS_TOKENS
-            ),
-        )
+        statements = expected_tokens(_STATEMENTS_PROMPT_CHARS + answer_chars)
+        verdicts = expected_tokens(_VERDICTS_PROMPT_CHARS + answer_chars + context_chars)
+        return (LLMCall(statements, _STATEMENTS_TOKENS), LLMCall(verdicts, _VERDICTS_TOKENS))

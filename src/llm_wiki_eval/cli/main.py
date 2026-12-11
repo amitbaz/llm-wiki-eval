@@ -35,6 +35,7 @@ from llm_wiki_eval.core import (
     LLM,
     ArticleResult,
     FindingsDocument,
+    LLMUsage,
     Providers,
     RetrievalMode,
     RunUsage,
@@ -205,9 +206,10 @@ def _describe_bench_run(run: BenchRun) -> str:
     if baseline:
         recall, precision = f"  {baseline.name} recall", f"  {baseline.name} precision"
         rows[0] += recall + precision
-        for number, score in enumerate(baseline.scores.values(), start=1):
-            rows[number] += f"{_percent(score.recall):>{len(recall)}}"
-            rows[number] += f"{_percent(score.precision):>{len(precision)}}"
+        for number, fault_type in enumerate(run.scores, start=1):
+            score = baseline.scores.get(fault_type)
+            rows[number] += f"{_percent(score.recall if score else None):>{len(recall)}}"
+            rows[number] += f"{_percent(score.precision if score else None):>{len(precision)}}"
     clean = run.clean
     alarms = ", ".join(
         f"{count} {detection.value.replace('_', ' ')}"
@@ -232,7 +234,7 @@ def _describe_bench_run(run: BenchRun) -> str:
     )
 
 
-def _describe_usage(usage: RunUsage) -> str:
+def _describe_usage(usage: LLMUsage) -> str:
     return (
         f"{usage.llm_calls}; {usage.input_tokens:,} input, {usage.output_tokens:,} output tokens; "
         f"cost {_dollars(usage.cost_usd)}; {_elapsed(usage.duration_seconds)}"

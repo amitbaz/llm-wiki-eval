@@ -17,6 +17,7 @@ from fakes import (
     FakeBaseline,
     FakeEmbedder,
     FakeLLM,
+    InterruptedRunError,
     providers_with,
 )
 
@@ -560,7 +561,8 @@ def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
 
 
 def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Path) -> None:
-    """Scored low: one of two swaps, one removed block's statement and one sound sentence."""
+    """Scored low: one of two swaps, one sound sentence, and one statement that lost its Disputed
+    block, which a baseline cannot report: neither a catch nor a false alarm."""
     wiki = make_wiki(FILES)
     run(wiki, tmp_path / "dry")
     swaps = planted(tmp_path / "dry", "swapped_literal")
@@ -583,7 +585,7 @@ def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Pat
         "caught_by": {"low_faithfulness": 1},
         "missed": [swaps[1]["id"]],
     }
-    assert baseline["scores"]["removed_disputed_block"]["caught"] == 1
+    assert "removed_disputed_block" not in baseline["scores"]
     assert baseline["scores"]["negated_claim"]["recall"] == 0.0
     # Eight sentences no Disputed block covers.
     assert baseline["clean"] == {
@@ -629,6 +631,21 @@ def test_the_usage_of_a_baseline_is_kept_apart(make_wiki: MakeWiki, tmp_path: Pa
     assert both["usage"]["llm_calls"] == alone["usage"]["llm_calls"]
     # One call a sentence: 8 in the clean copy; 2 invented and 2 no longer disputed in the other.
     assert both["baseline"]["usage"]["llm_calls"] == 8 + 12
+    assert "claims" not in both["baseline"]["usage"]
+
+
+def test_the_scores_of_the_evaluator_survive_a_baseline_that_fails(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+
+    with pytest.raises(InterruptedRunError):
+        run(make_wiki(FILES), out, baseline=FakeBaseline(error=InterruptedRunError()))
+
+    assert answer_key(out)
+    [scored] = read(out / "bench.json")["runs"]
+    assert scored["scores"]["swapped_literal"]["recall"] == 1.0
+    assert scored["baseline"] is None
 
 
 def test_command_adds_a_baseline_column_and_counts_it_in_the_estimate(
@@ -648,7 +665,7 @@ def test_command_adds_a_baseline_column_and_counts_it_in_the_estimate(
 
     printed = capsys.readouterr().out
     assert re.search(r"^ *Planted Fault .* Fake recall +Fake precision$", printed, re.M)
-    assert re.search(r"^ *removed Disputed block +2 +2 +100% +100% +100% +100%$", printed, re.M)
+    assert re.search(r"^ *removed Disputed block +2 +2 +100% +100% +n/a +n/a$", printed, re.M)
     assert "Clean copy, Fake: 0 of 8 sentences flagged (0%)" in printed
 
 

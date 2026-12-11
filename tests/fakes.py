@@ -118,12 +118,16 @@ class FakeBaseline:
     score: float | None = 1.0
     llm: LLM | None = None
     """Asked once per answer when given."""
+    error: Exception | None = None
+    """Raised instead of any score."""
     name: str = "Fake"
     contexts: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
     """The contexts of every answer, in order."""
 
     def faithfulness(self, question: str, answer: str, contexts: Sequence[str]) -> float | None:
         assert question
+        if self.error:
+            raise self.error
         self.contexts.append(tuple(contexts))
         if self.llm:
             self.llm.generate(answer, _Query)

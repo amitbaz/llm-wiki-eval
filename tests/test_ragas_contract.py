@@ -5,7 +5,6 @@ Skipped without the `baselines` extra, so run it when upgrading Ragas.
 
 import importlib
 import json
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -61,19 +60,22 @@ def test_has_no_score_for_an_answer_without_statements() -> None:
     assert faithfulness(StubLLM({})) is None
 
 
-def test_telemetry_is_off_unless_the_user_sets_it(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("value", "off"), [(None, True), ("", True), ("1", True), ("true", True), ("false", False)]
+)
+def test_telemetry_is_off_unless_the_user_turns_it_on(
+    monkeypatch: pytest.MonkeyPatch, value: str | None, off: bool
+) -> None:
     analytics = importlib.import_module("ragas._analytics")
-    monkeypatch.setenv("RAGAS_DO_NOT_TRACK", "")
-    monkeypatch.delenv("RAGAS_DO_NOT_TRACK")
+    monkeypatch.setenv("RAGAS_DO_NOT_TRACK", value or "")
+    if value is None:
+        monkeypatch.delenv("RAGAS_DO_NOT_TRACK")
     analytics.do_not_track.cache_clear()
 
     ragas_baseline(StubLLM({}))
 
-    assert analytics.do_not_track()
-
-    monkeypatch.setenv("RAGAS_DO_NOT_TRACK", "false")
-    ragas_baseline(StubLLM({}))
-    assert os.environ["RAGAS_DO_NOT_TRACK"] == "false"
+    assert analytics.do_not_track() is off
+    analytics.do_not_track.cache_clear()
 
 
 def test_prompt_sizes_are_on_record() -> None:

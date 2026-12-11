@@ -195,12 +195,14 @@ Ragas gives one score per answer and does not say where the problem is, so each 
 be planted in is scored as an answer of its own. Its contexts are the passages the retrieval mode
 finds for that sentence in the Article's linked Raw Sources. A score below 1.0 flags the sentence:
 
-- A flagged sentence that overlaps a fault catches it, whatever its type. Ragas cannot tell a
-  Blended Contradiction from an unsupported sentence, so this is the generous reading.
-- Any other flagged sentence is a false alarm, and counts against all four types.
+- A flagged sentence that overlaps a swapped literal, invented claim or negated claim catches it.
+- Removed Disputed blocks are not scored for Ragas (`n/a`): it cannot report that Raw Sources
+  disagree. A flagged sentence on the statement of one is neither a catch nor a false alarm.
+- Any other flagged sentence is a false alarm, and counts against all three types.
 - On the unmodified copy the false alarm rate is per sentence, not per Claim.
 
-Ragas's telemetry is off unless you set `RAGAS_DO_NOT_TRACK` yourself.
+Ragas runs after the evaluator's own scores are written to `bench.json`, so they are kept if it
+fails. Its telemetry is off unless you set `RAGAS_DO_NOT_TRACK=false`.
 
 ### Labeled Claims
 
