@@ -17,6 +17,37 @@ def _describe(finding: Finding) -> tuple[str, str]:
                 "Structural Defect: broken Raw Link",
                 f"`{finding.evidence}` points to no existing Raw Source.",
             )
+        case DefectKind.RAW_LINK_OUTSIDE_RAW:
+            return (
+                "Structural Defect: Raw Link outside raw",
+                f"`{finding.evidence}` points outside the raw folder, where Raw Sources live.",
+            )
+        case DefectKind.UNREFERENCED_RAW_SOURCE:
+            return (
+                "Structural Defect: unreferenced Raw Source",
+                "no Article links to this Raw Source, and the log does not record it as "
+                "adding no material.",
+            )
+        case DefectKind.STALE_INDEX_DATE:
+            return (
+                "Structural Defect: stale index date",
+                f"the Updated date differs from the Article's ({finding.evidence}).",
+            )
+        case DefectKind.INDEX_ENTRY_WITHOUT_ARTICLE:
+            return (
+                "Structural Defect: index entry without Article",
+                f"`{finding.evidence}` is listed but no Article file is there.",
+            )
+        case DefectKind.ARTICLE_NOT_IN_INDEX:
+            return (
+                "Structural Defect: Article not in index",
+                f"`{finding.evidence}` is not listed in the index.",
+            )
+        case DefectKind.LITERAL_NOT_IN_RAW:
+            return (
+                "Structural Defect: literal not in Raw Sources",
+                f"`{finding.evidence}` is not found verbatim in the linked Raw Sources.",
+            )
 
 
 def _bullet(finding: Finding) -> str:
@@ -26,8 +57,8 @@ def _bullet(finding: Finding) -> str:
     return f"- **{title}**{where}: {explanation}"
 
 
-def _article_of(finding: Finding) -> str:
-    return finding.location.article
+def _path_of(finding: Finding) -> str:
+    return finding.location.path
 
 
 def render_markdown(document: FindingsDocument) -> str:
@@ -44,9 +75,7 @@ def render_markdown(document: FindingsDocument) -> str:
         rows = [f"| {title} | {total} |" for title, total in sorted(totals.items())]
         blocks.append("\n".join(["| Finding | Count |", "| --- | --- |", *rows]))
         blocks.append("## Findings")
-        for article, findings in groupby(
-            sorted(document.findings, key=_article_of), key=_article_of
-        ):
-            blocks.append(f"### {article}")
+        for path, findings in groupby(sorted(document.findings, key=_path_of), key=_path_of):
+            blocks.append(f"### {path}")
             blocks.append("\n".join(_bullet(finding) for finding in findings))
     return "\n\n".join(blocks) + "\n"

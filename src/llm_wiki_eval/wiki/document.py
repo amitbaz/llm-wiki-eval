@@ -5,6 +5,7 @@ Copyright (c) 2026 Yuhan Lei). See docs/adr/0001.
 """
 
 import re
+from dataclasses import dataclass
 
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
@@ -57,14 +58,31 @@ def frontmatter_lines(text: str) -> list[tuple[int, str]]:
     return []
 
 
-def header_lines(text: str) -> list[tuple[int, str]]:
-    """The metadata header, as (line number, line) pairs.
+Line = tuple[int, str]
+"""A line of a document with its 1-based line number."""
 
-    It is the blockquote immediately after the first H1 outside a fence. A fence
-    before the blockquote starts ends the header; a fence inside it is skipped.
+
+@dataclass(frozen=True)
+class Document:
+    """A Markdown page split the way upstream does, with fenced code removed."""
+
+    title: Line | None
+    """The first H1 outside a fence."""
+    header: tuple[Line, ...]
+    """The metadata header: the blockquote immediately after the title.
+
+    A fence before the blockquote starts ends the header; a fence inside it is skipped.
     """
-    header: list[tuple[int, str]] = []
-    seen_title = False
+    body: tuple[Line, ...]
+    """Every other line outside a fence, including any before the title."""
+
+
+def parse_document(text: str) -> Document:
+    title: Line | None = None
+    header: list[Line] = []
+    preamble: list[Line] = []
+    body: list[Line] = []
+    state = "before_title"
     open_fence: str | None = None
 
     for number, line in enumerate(text.splitlines(), start=1):
@@ -74,14 +92,27 @@ def header_lines(text: str) -> list[tuple[int, str]]:
             continue
         opener = _fence_opener(line)
         if opener:
-            if seen_title and not header:
-                break
             open_fence = opener
-        elif not seen_title:
-            seen_title = line.startswith("# ")
-        elif line.strip().startswith(">"):
+            if state == "after_title":
+                state = "body"
+            continue
+        if state == "before_title":
+            if line.startswith("# "):
+                title, state = (number, line), "after_title"
+            else:
+                preamble.append((number, line))
+        elif state in {"after_title", "header"} and line.strip().startswith(">"):
             header.append((number, line))
-        elif header or line.strip():
-            break
+            state = "header"
+        elif state == "after_title" and not line.strip():
+            continue
+        else:
+            body.append((number, line))
+            state = "body"
 
-    return header
+    return Document(title=title, header=tuple(header), body=(*preamble, *body))
+
+
+def header_lines(text: str) -> list[Line]:
+    """The metadata header, as (line number, line) pairs."""
+    return list(parse_document(text).header)
