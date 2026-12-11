@@ -89,11 +89,12 @@ def _bullet(finding: Finding) -> str:
                 f'  - Article text: "{finding.article_quote}"',
             ]
             for source in finding.sources:
-                parts.append(
-                    f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
-                    f"{source.reason}"
-                )
-                parts.append(f"    Raw evidence:\n\n{_quoted(source.evidence, '    ')}\n")
+                verdict = f"  - `{source.raw_source}`: **{_VERDICT_NAMES[source.verdict]}**. "
+                if source.passage is None:
+                    parts.append(f"{verdict}{source.reason} (Judged against the whole Raw Source.)")
+                else:
+                    parts.append(f"{verdict}{source.reason}")
+                    parts.append(f"    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n")
             return "\n".join(parts)
 
 

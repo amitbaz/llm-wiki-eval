@@ -17,6 +17,8 @@ class Passage(FrozenModel):
     raw_source: str
     """Relative to the Wiki root."""
     text: str
+    whole: bool
+    """The passage is the whole Raw Source, as in full-context mode."""
 
 
 class ClaimState(TypedDict):
@@ -61,7 +63,7 @@ class ClaimFlow:
                     raw_source=passage.raw_source,
                     verdict=judgment.verdict,
                     reason=judgment.reason,
-                    evidence=passage.text,
+                    passage=None if passage.whole else passage.text,
                 )
             )
         return {"verdicts": tuple(verdicts)}

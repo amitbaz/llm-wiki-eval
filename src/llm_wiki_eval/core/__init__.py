@@ -65,8 +65,9 @@ class SourceVerdict(FrozenModel):
     """Relative to the Wiki root."""
     verdict: Verdict
     reason: str
-    evidence: str
-    """The Raw Source text the Claim was judged against."""
+    passage: str | None = None
+    """The Raw Source text the Claim was judged against; None when it was the whole Raw Source,
+    whose text is in `FindingsDocument.raw_sources`."""
 
 
 class Claim(FrozenModel):
@@ -130,3 +131,6 @@ class FindingsDocument(FrozenModel):
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
     """Faithfulness results, one per judged Article."""
+    raw_sources: dict[str, str] = Field(default_factory=dict[str, str])
+    """The text of each Raw Source judged against as a whole, by path from the Wiki root, stored
+    once however many Verdicts refer to it."""

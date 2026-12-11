@@ -22,6 +22,8 @@ from llm_wiki_eval.wiki import Article, Wiki
 class FaithfulnessResult:
     articles: tuple[ArticleResult, ...]
     findings: tuple[Finding, ...]
+    raw_sources: dict[str, str]
+    """The text of each Raw Source judged against as a whole, by path."""
 
 
 def _unsupported(judged: JudgedClaim) -> UnsupportedClaim | None:
@@ -37,11 +39,11 @@ def _unsupported(judged: JudgedClaim) -> UnsupportedClaim | None:
 
 
 def _full_text(wiki: Wiki) -> Retrieve:
-    """Full-context mode: each linked Raw Source is one passage, its whole body."""
-    bodies = {raw.path: raw.body.strip() for raw in wiki.raw_sources}
+    """Full-context mode: each linked Raw Source is one passage, its whole text."""
+    texts = {raw.path: raw.text for raw in wiki.raw_sources}
 
     def retrieve(claim: Claim, linked: tuple[str, ...]) -> tuple[Passage, ...]:
-        return tuple(Passage(raw_source=path, text=bodies[path]) for path in linked)
+        return tuple(Passage(raw_source=path, text=texts[path], whole=True) for path in linked)
 
     return retrieve
 
@@ -103,7 +105,17 @@ class FaithfulnessCheck:
             progress.article_judged(result, len(unsupported))
             articles.append(result)
             findings.extend(unsupported)
-        return FaithfulnessResult(articles=tuple(articles), findings=tuple(findings))
+        judged_whole = {
+            verdict.raw_source
+            for article in articles
+            for claim in article.claims
+            for verdict in claim.verdicts
+            if verdict.passage is None
+        }
+        texts = {raw.path: raw.text for raw in wiki.raw_sources if raw.path in judged_whole}
+        return FaithfulnessResult(
+            articles=tuple(articles), findings=tuple(findings), raw_sources=texts
+        )
 
     @staticmethod
     def _linked(article: Article, wiki: Wiki) -> tuple[str, ...]:

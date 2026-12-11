@@ -39,9 +39,10 @@ uv run llm-wiki-eval eval path/to/wiki-project
 Calls an LLM, so it costs money. For each Article with at least one Raw Link, the LLM breaks the
 Article into Claims, each tied to the Article text and line it came from (a Claim whose quote
 cannot be found is kept without a line). Each Claim is judged against the full text of each linked
-Raw Source as Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source
-supports is reported as an Unsupported Claim, with the Verdict, reason and Raw Source text of each
-linked Raw Source. Each Article gets a Faithfulness Score: the share of its Claims that are
+Raw Source (title, metadata header and code blocks included) as Supported, Contradicted or Not
+Found, with a reason. A Claim no linked Raw Source supports is reported as an Unsupported Claim,
+with the Verdict and reason of each linked Raw Source. `findings.json` holds the text of each
+judged Raw Source once, under `raw_sources`. Each Article gets a Faithfulness Score: the share of its Claims that are
 supported.
 
 The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic

@@ -53,7 +53,7 @@ def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_pat
                     "raw_source": "raw/widgets/here.md",
                     "verdict": "contradicted",
                     "reason": "They are blue.",
-                    "evidence": "Widgets are blue.",
+                    "passage": None,
                 }
             ],
         }
@@ -229,9 +229,8 @@ def test_report_shows_each_unsupported_claim_with_its_evidence(
         "### wiki/widgets/colour.md\n\n"
         "- **Unsupported Claim (Contradicted)** (line 7): Widgets are red inside.\n"
         '  - Article text: "Every widget is red inside."\n'
-        "  - `raw/widgets/here.md`: **Contradicted**. They are blue.\n"
-        "    Raw evidence:\n\n"
-        "    > Widgets are blue.\n"
+        "  - `raw/widgets/here.md`: **Contradicted**. They are blue. "
+        "(Judged against the whole Raw Source.)"
     ) in report
 
 
@@ -267,3 +266,59 @@ def test_a_quote_also_in_the_title_is_located_in_the_body(
     evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
 
     assert [claim["location"]["line"] for claim in claims_in(out)] == [5]
+
+
+CODE_RAW = """# Widgets V2
+
+> Source: https://example.com/widgets
+> Branch: V2
+
+The widget API:
+
+```js
+widget.paint("blue");
+```
+"""
+
+
+def test_judges_against_the_whole_raw_source_including_its_header_and_code(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": CODE_RAW})
+    llm = FakeLLM(
+        claims={"# Widgets": [("Widgets are red inside.", "Every widget is red inside.")]},
+        verdicts={
+            ("Widgets are red inside.", 'widget.paint("blue");'): (CONTRADICTED, "Painted blue."),
+            ("Widgets are blue.", "Branch: V2"): (CONTRADICTED, "Not in V2."),
+        },
+    )
+    llm.claims["# Widgets"].append(("Widgets are blue.", "Widgets are blue."))
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert [(f["claim"], f["sources"][0]["reason"]) for f in output(out)["findings"]] == [
+        ("Widgets are red inside.", "Painted blue."),
+        ("Widgets are blue.", "Not in V2."),
+    ]
+
+
+def test_stores_each_judged_raw_source_once(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": CODE_RAW})
+    llm = FakeLLM(
+        claims={
+            "# Widgets": [
+                ("Widgets are blue.", "Widgets are blue."),
+                ("Widgets are red inside.", "Every widget is red inside."),
+            ]
+        },
+        verdicts={("Widgets are red inside.", "Branch: V2"): (CONTRADICTED, "Blue.")},
+    )
+    out = tmp_path / "out"
+
+    evaluate(wiki, providers=Providers(llm=llm), output_dir=out)
+
+    assert output(out)["raw_sources"] == {"raw/widgets/here.md": CODE_RAW}
+    findings_file = (out / "findings.json").read_text(encoding="utf-8")
+    assert findings_file.count('widget.paint(\\"blue\\")') == 1
+    assert 'widget.paint("blue")' not in (out / "report.md").read_text(encoding="utf-8")

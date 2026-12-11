@@ -72,6 +72,7 @@ def evaluate(
         articles_checked=len(result.articles),
         findings=result.findings,
         articles=result.articles,
+        raw_sources=result.raw_sources,
     )
     write_report(document, output_dir)
     return document
