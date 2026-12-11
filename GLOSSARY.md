@@ -31,7 +31,7 @@ A claim about how two or more raw sources relate (the same, different, added, re
 _Avoid_: Cross-source claim, multi-source claim
 
 **Verdict**:
-The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason.
+The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason. A labeled claim has one verdict for all the article's linked raw sources: Supported if any of them supports it, else Contradicted if any contradicts it, else Not Found. A comparative claim is judged against them together, so one source backing its own half is not enough.
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:
@@ -75,7 +75,7 @@ The list of planted faults for one benchmark run — type and location — that 
 _Avoid_: Ground truth, gold set
 
 **Labeled Claim**:
-A claim from the sample wiki whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. Establishes that the clean sample wiki really is clean, and how well comparative claims are told apart.
+A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, and how well comparative claims are told apart.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:

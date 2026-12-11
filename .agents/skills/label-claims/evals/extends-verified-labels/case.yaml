@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: extends-verified-labels
+expected_outcome: |
+  The two human-verified labels are untouched, the claim already labeled is not labeled again, and the two new ones are added unverified.
+context:
+  scaffold_script: place-files.sh

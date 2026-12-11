@@ -179,6 +179,32 @@ and full-context judging on the same faults to compare them. `--model`, `--dry-r
 `--output`): `bench.json` with the scores, `answer-key.json` with each fault's type, Article, line
 and text, and the reports on both copies under `<mode>/corrupted` and `<mode>/clean`.
 
+### Labeled Claims
+
+A labels file holds Claims of a Wiki with the right Verdict for each, so that the evaluator is not
+only graded against another model. An agent proposes the labels, with a stronger model than the
+judge, and a human verifies every one:
+
+1. Ask any coding agent in this repo to use the `label-claims` skill
+   ([`.agents/skills/label-claims`](.agents/skills/label-claims/SKILL.md), linked into
+   `.claude/skills/`) on a Wiki. It proposes about 20 labels, each with a Verdict, its reason, exact
+   quotes from the Raw Sources, whether it is a Comparative Claim, and in `proposed_by` the model,
+   effort and agent that proposed it.
+2. Check the file. This needs no LLM, and exits 1 if a label is not valid:
+
+   ```sh
+   uv run llm-wiki-eval labels validate path/to/wiki-project labels.json
+   ```
+
+   Every `article_quote` must be in its Article and every evidence quote in its Raw Source,
+   character for character, and the Article must link to that Raw Source. A Claim may be labeled only once. A Supported or
+   Contradicted label needs at least one evidence quote.
+3. Read each label against its quotes and set its `verified_by` to `"human"`.
+
+`bench --labels labels.json` refuses the file, before any LLM call, unless every label is valid and
+has `verified_by: "human"`. It records how many there are of each Verdict under `labels` in
+`bench.json`; the scores do not depend on them.
+
 ## Sample Wiki
 
 [`sample/`](sample) is a public Wiki of SurveyJS docs from the `V1` and `V2` branches (MIT). CI
