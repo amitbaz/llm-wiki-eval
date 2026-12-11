@@ -38,12 +38,18 @@ uv run llm-wiki-eval eval path/to/wiki-project
 
 Calls an LLM, so it costs money. For each Article with at least one Raw Link, the LLM breaks the
 Article into Claims, each tied to the Article text and line it came from (a Claim whose quote
-cannot be found is kept without a line). Each Claim is judged against the full text of each linked
-Raw Source (title, metadata header and code blocks included) as Supported, Contradicted or Not
-Found, with a reason. A Claim no linked Raw Source supports is reported as an Unsupported Claim,
-with the Verdict and reason of each linked Raw Source. `findings.json` holds the text of each
-judged Raw Source once, under `raw_sources`. Each Article gets a Faithfulness Score: the share of its Claims that are
-supported.
+cannot be found is kept without a line). Each Claim is judged against each linked Raw Source as
+Supported, Contradicted or Not Found, with a reason. A Claim no linked Raw Source supports is
+reported as an Unsupported Claim, with the Verdict, reason and passage of each linked Raw Source.
+Each Article gets a Faithfulness Score: the share of its Claims that are supported.
+
+By default a Claim is judged against the passages of each linked Raw Source that match it best:
+the Raw Source's title and metadata header plus its 3 best chunks (about 1,000 characters each) by
+BM25 keyword search in SQLite FTS5 ([ADR 0003](docs/adr/0003-sqlite-not-vector-db.md)), common
+words left out. A Raw Source of 3 chunks or fewer, or with no chunk sharing a word with the Claim,
+is judged whole, so a retrieval miss is not reported as an Unsupported Claim. Pass `--full-context` to judge every Claim against the full
+text of each linked Raw Source instead. `findings.json` records the mode under `retrieval`, and
+holds the text of each Raw Source judged whole once, under `raw_sources`.
 
 The default model is Claude Haiku (`claude-haiku-5-5`); pass `--model` for another Anthropic
 model. Claims are judged with DeepEval's `FaithfulnessMetric`
@@ -51,6 +57,19 @@ model. Claims are judged with DeepEval's `FaithfulnessMetric`
 it does not read `.env` files unless you set `DEEPEVAL_TELEMETRY_OPT_OUT` or
 `DEEPEVAL_DISABLE_DOTENV` yourself. Only the Wiki's text and the prompts are sent to the model
 provider. `--raw-dir`, `--wiki-dir` and `--output` work as for `check`.
+
+### Cache
+
+The keyword index lives in the platform's user cache directory (for example
+`~/Library/Caches/llm-wiki-eval` on macOS, `~/.cache/llm-wiki-eval` on Linux), or in
+`$LLM_WIKI_EVAL_CACHE_DIR` if set; never inside the Wiki, and `eval` refuses a cache directory
+that is. A Raw Source is indexed again only when its text changes. To remove the cache:
+
+```sh
+uv run llm-wiki-eval cache clear
+```
+
+It removes only the files llm-wiki-eval made, and refuses a directory without its `CACHEDIR.TAG`.
 
 ## Sample Wiki
 

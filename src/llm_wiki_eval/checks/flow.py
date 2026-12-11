@@ -1,24 +1,16 @@
 """The per-Claim flow, a LangGraph graph: retrieve passages, then judge the Claim against each.
 
-One path for now: passages are the full text of each linked Raw Source (full-context mode). Later
-routes (reformulated retrieval, whole-collection search) add branches after `judge`.
+One path for now: one passage per linked Raw Source, from the Retriever. Later routes
+(reformulated retrieval, whole-collection search) add branches after `judge`.
 """
 
-from collections.abc import Callable
 from typing import NotRequired, TypedDict
 
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 
-from llm_wiki_eval.core import Claim, FrozenModel, JudgedClaim, SourceVerdict
+from llm_wiki_eval.core import Claim, JudgedClaim, SourceVerdict
 from llm_wiki_eval.judge import Judge
-
-
-class Passage(FrozenModel):
-    raw_source: str
-    """Relative to the Wiki root."""
-    text: str
-    whole: bool
-    """The passage is the whole Raw Source, as in full-context mode."""
+from llm_wiki_eval.retrieval import Passage, Retriever
 
 
 class ClaimState(TypedDict):
@@ -29,16 +21,12 @@ class ClaimState(TypedDict):
     verdicts: NotRequired[tuple[SourceVerdict, ...]]
 
 
-Retrieve = Callable[[Claim, tuple[str, ...]], tuple[Passage, ...]]
-"""The passages of the given Raw Sources to judge a Claim against."""
-
-
 class ClaimFlow:
     """Judges one Claim against the passages retrieved from its Article's linked Raw Sources."""
 
-    def __init__(self, judge: Judge, retrieve: Retrieve) -> None:
+    def __init__(self, judge: Judge, retriever: Retriever) -> None:
         self._judge = judge
-        self._retrieve = retrieve
+        self._retriever = retriever
         graph = StateGraph(ClaimState)
         graph.add_node("retrieve", self._retrieve_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("judge", self._judge_node)  # pyright: ignore[reportUnknownMemberType]
@@ -52,7 +40,7 @@ class ClaimFlow:
         return JudgedClaim(claim=claim, verdicts=state.get("verdicts", ()))
 
     def _retrieve_node(self, state: ClaimState) -> dict[str, object]:
-        return {"passages": self._retrieve(state["claim"], state["linked"])}
+        return {"passages": self._retriever.retrieve(state["claim"].text, state["linked"])}
 
     def _judge_node(self, state: ClaimState) -> dict[str, object]:
         verdicts: list[SourceVerdict] = []

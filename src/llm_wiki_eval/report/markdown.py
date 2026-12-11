@@ -5,10 +5,16 @@ from llm_wiki_eval.core import (
     DefectKind,
     Finding,
     FindingsDocument,
+    RetrievalMode,
     StructuralDefect,
     UnsupportedClaim,
     Verdict,
 )
+
+_RETRIEVAL_NAMES = {
+    RetrievalMode.KEYWORD: "keyword (best-matching passages of each linked Raw Source)",
+    RetrievalMode.FULL_CONTEXT: "full context (the whole text of each linked Raw Source)",
+}
 
 _VERDICT_NAMES = {
     Verdict.SUPPORTED: "Supported",
@@ -111,6 +117,8 @@ def render_markdown(document: FindingsDocument) -> str:
     header = [f"Wiki: `{document.wiki}`"]
     if document.model:
         header.append(f"Model: `{document.model}`")
+    if document.retrieval:
+        header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
     if not count:

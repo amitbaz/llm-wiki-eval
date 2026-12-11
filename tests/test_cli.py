@@ -122,7 +122,7 @@ def test_eval_reports_progress_per_article_on_stderr(
 
     main(["eval", str(wiki), "-o", str(tmp_path / "out")], make_providers=lambda _: Providers(llm))
 
-    assert capsys.readouterr().err.splitlines() == [
+    assert capsys.readouterr().err.splitlines()[2:] == [
         "[1/2] wiki/a.md",
         "      1 Claim, 0 unsupported, Faithfulness Score 100%",
         "[2/2] wiki/b.md",
