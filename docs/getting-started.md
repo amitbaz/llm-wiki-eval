@@ -116,6 +116,8 @@ Before any LLM call, it prints an estimate and asks:
 │ Duration:  about 2 minutes                                                   │
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
 │ more LLM calls plus one per linked Raw Source.                               │
+│ Not foreseen: a Comparative Claim takes one LLM call, with the whole text of │
+│ every linked Raw Source.                                                     │
 │ Claims guessed from sentences, before extraction.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Judge these Articles? [y/N]

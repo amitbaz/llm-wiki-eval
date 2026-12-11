@@ -1,6 +1,7 @@
 # Control the cost of an eval
 
-`eval` pays for at least one LLM call per Claim per linked Raw Source. These steps show how to see
+`eval` pays for at least one LLM call per Claim per linked Raw Source, or one per Comparative Claim.
+These steps show how to see
 the cost first, judge less, and avoid paying twice after an interruption.
 
 ## See the estimate without paying
@@ -20,11 +21,13 @@ Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction)
   Cost:      about $0.10
   Duration:  about 19 minutes
   Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
+  Not foreseen: a Comparative Claim takes one LLM call, with the whole text of every linked Raw Source.
 Dry run: no LLM call made.
 ```
 
 The Claim count is a guess made from the text, and is meant to err high. The extra calls for Claims
-that are Not Found are not counted, so a run can still cost more than the estimate. One run on the
+that are Not Found are not counted, nor are the longer prompts of
+[Comparative Claims](../how-it-works.md#claims-that-compare-sources), so a run can still cost more than the estimate. One run on the
 sample wiki found 142 Claims, made 347 LLM calls, cost $0.10 and took about 9 minutes.
 [How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
 

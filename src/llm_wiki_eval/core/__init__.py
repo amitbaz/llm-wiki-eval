@@ -18,6 +18,7 @@ __all__ = [
     "FindingType",
     "FindingsDocument",
     "FrozenModel",
+    "JointVerdict",
     "JudgedClaim",
     "LLMCall",
     "LLMUsage",
@@ -87,22 +88,44 @@ class SourceVerdict(FrozenModel):
     whose text is in `FindingsDocument.raw_sources`."""
 
 
+class JointVerdict(FrozenModel):
+    """The one Verdict on a Comparative Claim against several Raw Sources together, each judged
+    whole. Their texts are in `FindingsDocument.raw_sources`."""
+
+    raw_sources: tuple[str, ...]
+    """Relative to the Wiki root."""
+    verdict: Verdict
+    reason: str
+
+
 class Claim(FrozenModel):
     text: str
     article_quote: str
     """The Article text the Claim was extracted from, as the extractor quoted it."""
     location: Location
     """The line is None when the quote could not be found in the Article."""
+    comparative: bool
+    """Whether it is a Comparative Claim: about how two or more Raw Sources relate."""
 
 
 class JudgedClaim(FrozenModel):
     claim: Claim
     verdicts: tuple[SourceVerdict, ...]
-    """One per linked Raw Source."""
+    """One per linked Raw Source; none when there is a `joint_verdict`."""
+    joint_verdict: JointVerdict | None = None
+    """For a Comparative Claim of an Article that links to two or more Raw Sources."""
 
     @property
     def supported(self) -> bool:
+        if self.joint_verdict:
+            return self.joint_verdict.verdict is Verdict.SUPPORTED
         return bool(self.supported_by)
+
+    @property
+    def contradicted(self) -> bool:
+        if self.joint_verdict:
+            return self.joint_verdict.verdict is Verdict.CONTRADICTED
+        return bool(self.contradicted_by)
 
     @property
     def supported_by(self) -> tuple[SourceVerdict, ...]:
@@ -121,15 +144,23 @@ class StructuralDefect(FrozenModel):
 
 
 class UnsupportedClaim(FrozenModel):
-    """A Claim no linked Raw Source supports, nor, when Not Found, any other Raw Source searched."""
+    """A Claim no linked Raw Source supports, nor, when Not Found, any other Raw Source searched.
+
+    A Comparative Claim is not searched for in others."""
 
     type: Literal[FindingType.UNSUPPORTED_CLAIM] = FindingType.UNSUPPORTED_CLAIM
     location: Location
     claim: str
     article_quote: str
+    comparative: bool
+    """Whether it is a Comparative Claim."""
     verdict: Literal[Verdict.CONTRADICTED, Verdict.NOT_FOUND]
-    """Contradicted when any linked Raw Source contradicts the Claim, else Not Found."""
+    """Contradicted when any linked Raw Source contradicts the Claim, or all of them together do,
+    else Not Found."""
     sources: tuple[SourceVerdict, ...]
+    """Empty when there is a `joint_verdict`."""
+    joint_verdict: JointVerdict | None = None
+    """For a Claim judged against all linked Raw Sources together."""
 
 
 class BlendedContradiction(FrozenModel):
@@ -194,7 +225,7 @@ class RunUsage(LLMUsage):
 class FindingsDocument(FrozenModel):
     """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[7] = 7
+    schema_version: Literal[8] = 8
     wiki: str
     model: str | None = None
     """The LLM that extracted and judged the Claims; None when no LLM ran."""

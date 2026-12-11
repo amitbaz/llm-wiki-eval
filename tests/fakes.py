@@ -28,6 +28,8 @@ class FakeLLM:
         default_factory=dict[str, list[tuple[str, str]]]
     )
     """Text found only in one Article -> its (claim, article_quote) pairs."""
+    comparative: tuple[str, ...] = ()
+    """The claims extracted as Comparative Claims."""
     verdicts: dict[tuple[str, str], tuple[str, str]] = field(
         default_factory=dict[tuple[str, str], tuple[str, str]]
     )
@@ -66,10 +68,17 @@ class FakeLLM:
             return schema.model_validate({"query": next(found, "")})
         raise AssertionError(f"unexpected request for {schema.__name__}")
 
-    def _claims(self, prompt: str) -> list[dict[str, str]]:
+    def _claims(self, prompt: str) -> list[dict[str, Any]]:
         for marker, pairs in self.claims.items():
             if marker in prompt:
-                return [{"claim": claim, "article_quote": quote} for claim, quote in pairs]
+                return [
+                    {
+                        "claim": claim,
+                        "article_quote": quote,
+                        "comparative": claim in self.comparative,
+                    }
+                    for claim, quote in pairs
+                ]
         return []
 
     def _verdict(self, prompt: str) -> dict[str, Any]:

@@ -2,17 +2,24 @@
 
 Per Article: extract its Claims. Per Claim: retrieve passages, judge the Claim against each, route.
 
+A Comparative Claim of an Article with two or more linked Raw Sources goes to `compare` instead: it
+is judged once, against the whole text of all of them, since a passage cannot show that something is
+absent. Supported -> done, else -> Unsupported Claim.
+
 Routes after `judge`:
 - Supported by one linked Raw Source, Contradicted by another, not under a `Status: Disputed`
   block -> Blended Contradiction;
 - Contradicted and not Supported by any -> Unsupported Claim;
 - Not Found in all, the first time -> reformulate the query, retrieve and judge again;
+- Not Found in all, again, and a Comparative Claim -> Unsupported Claim: the Article does not link
+  to what it compares with;
 - Not Found in all, again -> search the Raw Sources the Article does not link to. One supports the
   Claim -> Misattributed Claim, none -> Unsupported Claim;
 - otherwise -> done.
 """
 
 import operator
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, NotRequired, TypedDict
 
@@ -26,6 +33,7 @@ from llm_wiki_eval.core import (
     BlendedContradiction,
     Claim,
     Finding,
+    JointVerdict,
     JudgedClaim,
     LLMCall,
     MisattributedClaim,
@@ -89,6 +97,8 @@ class ClaimState(TypedDict):
     """Not saved, since they can be whole Raw Sources; a resumed Claim has them retrieved again."""
     verdicts: NotRequired[tuple[SourceVerdict, ...]]
     """One per linked Raw Source, in link order; the retry's replace those before it."""
+    joint_verdict: NotRequired[JointVerdict]
+    """Set instead of `verdicts` when all linked Raw Sources were judged against together."""
     took: NotRequired[Annotated[Took, operator.add]]
     """Added up over the steps."""
     supported_elsewhere: NotRequired[SourceVerdict | None]
@@ -106,14 +116,24 @@ class ClaimOutcome:
 
 class ClaimFlow:
     """Judges one Claim against the passages retrieved from its Article's linked Raw Sources, then,
-    when it is Not Found there, from the others."""
+    when it is Not Found there, from the others. Judges a Comparative Claim against its linked Raw
+    Sources together."""
 
-    def __init__(self, llm: LLM, retriever: Retriever, checkpoints: Checkpoints) -> None:
+    def __init__(
+        self,
+        llm: LLM,
+        retriever: Retriever,
+        raw_texts: Mapping[str, str],
+        checkpoints: Checkpoints,
+    ) -> None:
+        """`raw_texts` gives the whole text of each Raw Source, by path from the Wiki root."""
         self._llm = llm
         self._judge = Judge(llm)
         self._retriever = retriever
+        self._raw_texts = raw_texts
         self._checkpoints = checkpoints
         graph = StateGraph(ClaimState)
+        graph.add_node("compare", self._compare_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("retrieve", self._retrieve_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("judge", self._judge_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("reformulate", self._reformulate_node)  # pyright: ignore[reportUnknownMemberType]
@@ -121,7 +141,8 @@ class ClaimFlow:
         graph.add_node("misattributed", self._misattributed_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("blended", self._blended_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("unsupported", self._unsupported_node)  # pyright: ignore[reportUnknownMemberType]
-        graph.add_edge(START, "retrieve")
+        graph.add_conditional_edges(START, self._route_claim)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_conditional_edges("compare", self._route_compared)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge("retrieve", "judge")
         graph.add_conditional_edges("judge", self._route)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge("reformulate", "retrieve")
@@ -145,6 +166,24 @@ class ClaimFlow:
             finding=state.get("finding"),
             calls=_calls(state),
         )
+
+    @staticmethod
+    def _route_claim(state: ClaimState) -> str:
+        together = state["claim"].comparative and len(state["linked"]) > 1
+        return "compare" if together else "retrieve"
+
+    def _compare_node(self, state: ClaimState) -> dict[str, object]:
+        linked = state["linked"]
+        texts = {path: self._raw_texts[path] for path in linked}
+        judgment, took = measured(
+            self._llm, lambda: self._judge.judge_together(state["claim"].text, texts)
+        )
+        joint = JointVerdict(raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason)
+        return {"joint_verdict": joint, "took": took}
+
+    @staticmethod
+    def _route_compared(state: ClaimState) -> str:
+        return END if _judged(state).supported else "unsupported"
 
     def _retrieve_node(self, state: ClaimState) -> dict[str, object]:
         return {"passages": self._retrieve(state)}
@@ -185,9 +224,11 @@ class ClaimFlow:
         """The node to go to next, or END."""
         judged = _judged(state)
         if not judged.supported:
-            if judged.contradicted_by:
+            if judged.contradicted:
                 return "unsupported"
-            return "search" if "query" in state else "reformulate"
+            if "query" not in state:
+                return "reformulate"
+            return "unsupported" if judged.claim.comparative else "search"
         if judged.contradicted_by and not state["disputed"]:
             return "blended"
         return END
@@ -247,8 +288,10 @@ class ClaimFlow:
                 location=claim.location,
                 claim=claim.text,
                 article_quote=claim.article_quote,
-                verdict=Verdict.CONTRADICTED if judged.contradicted_by else Verdict.NOT_FOUND,
+                comparative=claim.comparative,
+                verdict=Verdict.CONTRADICTED if judged.contradicted else Verdict.NOT_FOUND,
                 sources=judged.verdicts,
+                joint_verdict=judged.joint_verdict,
             )
         }
 
@@ -264,4 +307,8 @@ def _calls(state: ExtractionState | ClaimState) -> tuple[LLMCall, ...]:
 
 
 def _judged(state: ClaimState) -> JudgedClaim:
-    return JudgedClaim(claim=state["claim"], verdicts=state.get("verdicts", ()))
+    return JudgedClaim(
+        claim=state["claim"],
+        verdicts=state.get("verdicts", ()),
+        joint_verdict=state.get("joint_verdict"),
+    )

@@ -154,15 +154,20 @@ Fields of `findings.json`:
 
 | Field | Meaning |
 | --- | --- |
-| `schema_version` | `7`; changes when the format breaks |
+| `schema_version` | `8`; changes when the format breaks |
 | `wiki` | The `wiki_root` you passed |
 | `model` | The LLM that judged; null for `check` |
 | `retrieval` | `hybrid` or `full_context`; null for `check` |
 | `articles_checked` | Number of Articles checked or judged |
 | `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
-| `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts |
+| `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts, or its `joint_verdict` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |
+
+Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
+it. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
+but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its `reason`. For every other Claim
+`joint_verdict` is null.
 
 `cost_usd` is null for a model with no price on record. A `line` is null when the Claim's text could
 not be found in the Article.

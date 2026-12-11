@@ -83,6 +83,7 @@ SILENT: Progress = _Silent()
 class FaithfulnessCheck:
     """Unsupported Claims, Blended Contradictions and Misattributed Claims: Claims of each Article
     judged against each of its linked Raw Sources, then against others when Not Found there.
+    Comparative Claims are judged against the linked Raw Sources together.
 
     Articles that link to no existing Raw Source are not judged (docs/adr/0004).
     """
@@ -119,7 +120,8 @@ class FaithfulnessCheck:
     ) -> FaithfulnessResult:
         to_judge = articles_to_judge(wiki, selection)
         extraction = ExtractionFlow(self._llm, [article for article, _ in to_judge], checkpoints)
-        flow = ClaimFlow(self._llm, self._retriever(wiki), checkpoints)
+        raw_texts = {raw.path: raw.text for raw in wiki.raw_sources}
+        flow = ClaimFlow(self._llm, self._retriever(wiki), raw_texts, checkpoints)
         calls: list[LLMCall] = []
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
@@ -140,16 +142,19 @@ class FaithfulnessCheck:
             progress.article_judged(result, len(found))
             articles.append(result)
             findings.extend(found)
+        judged_claims = [claim for article in articles for claim in article.claims]
         verdicts = [
-            *(v for article in articles for claim in article.claims for v in claim.verdicts),
+            *(verdict for claim in judged_claims for verdict in claim.verdicts),
             *(each.supported_by for each in findings if isinstance(each, MisattributedClaim)),
         ]
         judged_whole = {verdict.raw_source for verdict in verdicts if verdict.passage is None}
-        texts = {raw.path: raw.text for raw in wiki.raw_sources if raw.path in judged_whole}
+        for claim in judged_claims:
+            if claim.joint_verdict:
+                judged_whole.update(claim.joint_verdict.raw_sources)
         return FaithfulnessResult(
             articles=tuple(articles),
             findings=tuple(findings),
-            raw_sources=texts,
+            raw_sources={path: raw_texts[path] for path in raw_texts if path in judged_whole},
             calls=tuple(calls),
             earlier_seconds=checkpoints.earlier_seconds,
         )

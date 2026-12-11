@@ -18,6 +18,13 @@ title, metadata lines (lines starting with ">") or links.
 For each claim, give `article_quote`: the shortest span of the article that states it, copied
 character for character, without changing case, punctuation or spacing.
 
+Also give `comparative`: true only if the claim is about how two or more of the article's sources
+(such as two versions of the docs, or two guides) relate to each other: they say the same, they
+differ or disagree, one adds, replaces, extends, drops or no longer mentions something the other
+has, or both contain something. Such a claim can only be checked by reading those sources side by
+side. It is false for a claim that one source can settle alone, even if it names that source or its
+version, and for a claim that compares things other than sources.
+
 Article:
 <article>
 {article}
@@ -53,6 +60,7 @@ EXTRACT_PROMPT_CHARS = len(_EXTRACT_PROMPT.format(article=""))
 class _ExtractedClaim(BaseModel):
     claim: str
     article_quote: str
+    comparative: bool
 
 
 class _ExtractedClaims(BaseModel):
@@ -97,16 +105,20 @@ class ClaimExtractor:
         extracted = self._llm.generate(
             _EXTRACT_PROMPT.format(article=article.text), _ExtractedClaims
         )
-        return [self._locate(article, item.claim, item.article_quote) for item in extracted.claims]
+        return [self._locate(article, item) for item in extracted.claims]
 
-    def _locate(self, article: Article, claim: str, quote: str) -> Claim:
+    def _locate(self, article: Article, item: _ExtractedClaim) -> Claim:
         """A quote not found in the Article is asked for once more, then kept without a line."""
+        quote = item.article_quote
         line = _line_of(article.text, quote)
         if line is None:
-            prompt = _REQUOTE_PROMPT.format(claim=claim, quote=quote, article=article.text)
+            prompt = _REQUOTE_PROMPT.format(claim=item.claim, quote=quote, article=article.text)
             requoted = self._llm.generate(prompt, _Requote).article_quote
             if (requoted_line := _line_of(article.text, requoted)) is not None:
                 quote, line = requoted, requoted_line
         return Claim(
-            text=claim, article_quote=quote, location=Location(path=article.path, line=line)
+            text=item.claim,
+            article_quote=quote,
+            location=Location(path=article.path, line=line),
+            comparative=item.comparative,
         )

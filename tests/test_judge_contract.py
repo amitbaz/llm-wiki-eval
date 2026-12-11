@@ -52,3 +52,16 @@ def test_a_supported_verdict_without_a_reason_still_carries_one() -> None:
 
     assert judgment.verdict is Verdict.SUPPORTED
     assert judgment.reason
+
+
+def test_judges_a_claim_against_several_labelled_passages_in_one_call() -> None:
+    llm = StubLLM({"verdict": "no", "reason": "Both are blue."})
+
+    judgment = Judge(llm).judge_together(
+        "V2 widgets changed colour.",
+        {"raw/v1.md": "Widgets are blue.", "raw/v2.md": "Widgets are still blue."},
+    )
+
+    assert (judgment.verdict, judgment.reason) == (Verdict.CONTRADICTED, "Both are blue.")
+    [prompt] = llm.prompts
+    assert "raw/v1.md\n\nWidgets are blue.\n\nraw/v2.md\n\nWidgets are still blue." in prompt
