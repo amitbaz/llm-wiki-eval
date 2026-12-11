@@ -44,6 +44,19 @@ def prose_lines(text: str) -> list[tuple[int, str]]:
     return prose
 
 
+def frontmatter_lines(text: str) -> list[tuple[int, str]]:
+    """The YAML frontmatter between the opening `---` and the next `---` or `...`."""
+    lines = text.splitlines()
+    if not lines or lines[0].rstrip() != "---":
+        return []
+    frontmatter: list[tuple[int, str]] = []
+    for number, line in enumerate(lines[1:], start=2):
+        if line.rstrip() in {"---", "..."}:
+            return frontmatter
+        frontmatter.append((number, line))
+    return []
+
+
 def header_lines(text: str) -> list[tuple[int, str]]:
     """The metadata header, as (line number, line) pairs.
 
