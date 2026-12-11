@@ -49,7 +49,7 @@ class Parser(argparse.ArgumentParser):
             text = Text.from_ansi(self.format_help().rstrip())
         finally:
             self.formatter_class = plain
-        facts = [("Version", version("llm-wiki-eval")), ("Writes to wiki", "never")]
+        facts = [("Version", version("llm-wiki-eval"))]
         console.print(framed(console, self.prog, text, face=logo.draw("supported"), facts=facts))
 
     def error(self, message: str) -> NoReturn:
