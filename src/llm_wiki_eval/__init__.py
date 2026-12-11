@@ -1,1 +1,1 @@
-"""Read-only faithfulness evaluator for karpathy-llm-wiki wikis."""
+"""Read-only faithfulness evaluator for LLM wikis (Karpathy's pattern)."""

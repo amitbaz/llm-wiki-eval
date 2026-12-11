@@ -5,19 +5,19 @@ Measures whether an LLM-compiled wiki faithfully reflects the raw sources it was
 ## The wiki being evaluated
 
 **Wiki**:
-A project folder in the `karpathy-llm-wiki` layout: immutable raw sources plus LLM-compiled articles, an index and a log.
+A project that follows Karpathy's LLM Wiki pattern: immutable raw sources plus LLM-compiled articles, usually with an index and a log. No particular tool or skill has to have built it.
 _Avoid_: Knowledge base, vault, corpus
 
 **Raw Source**:
-One immutable source document under `raw/` (e.g. a transcript or a docs page). The ground truth an article is judged against.
+One immutable source document of the wiki (e.g. a transcript or a docs page). The ground truth an article is judged against.
 _Avoid_: Raw file, input, document
 
 **Article**:
-One LLM-compiled page under `wiki/<topic>/`, excluding the index and the log.
+One LLM-compiled page of the wiki, excluding the index and the log.
 _Avoid_: Page, note, wiki entry
 
 **Raw Link**:
-A link in an article's `Raw:` field naming a raw source the article claims to be built from. Defines which raw sources an article is judged against.
+A link from an article to a raw source the article claims to be built from. Defines which raw sources an article is judged against.
 _Avoid_: Citation, reference
 
 ## Judging

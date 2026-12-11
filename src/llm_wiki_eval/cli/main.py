@@ -9,7 +9,7 @@ from llm_wiki_eval.cli.commands import DEFAULT_OUTPUT_DIR, CheckError, check
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="llm-wiki-eval",
-        description="Read-only faithfulness evaluator for karpathy-llm-wiki wikis.",
+        description="Read-only faithfulness evaluator for LLM wikis (Karpathy's pattern).",
     )
     commands = parser.add_subparsers(required=True, metavar="command")
     check_command = commands.add_parser("check", help="run the free, deterministic checks")

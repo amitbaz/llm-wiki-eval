@@ -1,8 +1,12 @@
 # llm-wiki-eval
 
-Read-only evaluator that measures whether an LLM-compiled wiki
-([karpathy-llm-wiki](https://github.com/Astro-Han/karpathy-llm-wiki) layout) faithfully reflects
-its raw sources. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+Read-only evaluator that measures whether an LLM-compiled wiki, built on
+[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f),
+faithfully reflects its raw sources. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+
+**Current limit:** only the layout of the
+[karpathy-llm-wiki](https://github.com/Astro-Han/karpathy-llm-wiki) skill is read: `raw/` and
+`wiki/` folders, with a `Raw:` line in each article's header.
 
 ## Check a wiki
 
