@@ -8,8 +8,8 @@ from llm_wiki_eval.bench.labels import (
     LabelsDocument,
     LabelsSummary,
     read_labels,
-    summarize,
-    unverified,
+    summarize_labels,
+    unverified_labels,
 )
 from llm_wiki_eval.bench.score import (
     BenchResults,
@@ -39,6 +39,6 @@ __all__ = [
     "read_labels",
     "score",
     "score_clean",
-    "summarize",
-    "unverified",
+    "summarize_labels",
+    "unverified_labels",
 ]

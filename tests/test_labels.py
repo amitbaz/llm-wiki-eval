@@ -71,7 +71,14 @@ def test_accepts_labels_whose_quotes_are_verbatim(make_wiki: MakeWiki, tmp_path:
     no_effort = label(proposed_by={"model": "some-model-1", "agent": "codex"})
 
     document = validate_labels(
-        wiki, write(tmp_path / "labels.json", label(), comparative, not_found, no_effort)
+        wiki,
+        write(
+            tmp_path / "labels.json",
+            label(),
+            comparative,
+            not_found | {"claim": "B."},
+            no_effort | {"claim": "C."},
+        ),
     )
 
     assert [each.comparative for each in document.labels] == [False, True, False, False]
@@ -117,7 +124,9 @@ def test_accepts_labels_whose_quotes_are_verbatim(make_wiki: MakeWiki, tmp_path:
 def test_rejects_a_bad_label_naming_it(
     make_wiki: MakeWiki, tmp_path: Path, bad: dict[str, Any], problem: str
 ) -> None:
-    found = problems(make_wiki(FILES), write(tmp_path / "labels.json", label(), bad))
+    found = problems(
+        make_wiki(FILES), write(tmp_path / "labels.json", label(claim="Another."), bad)
+    )
 
     assert "labels[1]" in found
     assert "labels[0]" not in found
@@ -157,7 +166,7 @@ def test_labels_follow_the_folder_names_of_the_wiki(make_wiki: MakeWiki, tmp_pat
 def test_command_reports_valid_labels_and_how_many_await_a_human(
     make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    labels = write(tmp_path / "labels.json", label(), label(verified_by=None))
+    labels = write(tmp_path / "labels.json", label(), label(claim="B.", verified_by=None))
 
     status = main(["labels", "validate", str(make_wiki(FILES)), str(labels)])
 
@@ -168,7 +177,9 @@ def test_command_reports_valid_labels_and_how_many_await_a_human(
 def test_command_lists_every_problem_and_exits_1(
     make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    labels = write(tmp_path / "labels.json", label(article_quote="Made up."), label(evidence=[]))
+    labels = write(
+        tmp_path / "labels.json", label(article_quote="Made up."), label(claim="B.", evidence=[])
+    )
 
     status = main(["labels", "validate", str(make_wiki(FILES)), str(labels)])
 
@@ -191,7 +202,7 @@ def test_command_explains_a_missing_labels_file_and_exits_2(
 def test_bench_refuses_labels_a_human_did_not_verify(
     make_wiki: MakeWiki, tmp_path: Path, verifier: str | None
 ) -> None:
-    labels = write(tmp_path / "labels.json", label(), label(verified_by=verifier))
+    labels = write(tmp_path / "labels.json", label(), label(claim="B.", verified_by=verifier))
     llm = FakeLLM()
 
     with pytest.raises(CheckError, match=r"labels\[1\].*verified_by"):
@@ -235,7 +246,10 @@ def test_bench_records_the_human_verified_labels(
     make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     labels = write(
-        tmp_path / "labels.json", label(), label(), label(verdict="not_found", evidence=[])
+        tmp_path / "labels.json",
+        label(),
+        label(claim="B."),
+        label(claim="C.", verdict="not_found", evidence=[]),
     )
     out = tmp_path / "out"
 
@@ -250,3 +264,11 @@ def test_bench_records_the_human_verified_labels(
         "verdicts": {"supported": 2, "not_found": 1},
     }
     assert "3 human-verified labels: 2 supported, 1 not found" in capsys.readouterr().out
+
+
+def test_rejects_a_claim_labeled_twice(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    again = label(verdict="not_found", evidence=[])
+
+    found = problems(make_wiki(FILES), write(tmp_path / "labels.json", label(), again))
+
+    assert found == "labels[1]: the same Claim of wiki/press.md is already in labels[0]"

@@ -181,7 +181,7 @@ judge, and a human verifies every one:
    ```
 
    Every `article_quote` must be in its Article and every evidence quote in its Raw Source,
-   character for character, and the Article must link to that Raw Source. A Supported or
+   character for character, and the Article must link to that Raw Source. A Claim may be labeled only once. A Supported or
    Contradicted label needs at least one evidence quote.
 3. Read each label against its quotes and set its `verified_by` to `"human"`.
 

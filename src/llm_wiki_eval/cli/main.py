@@ -5,7 +5,13 @@ from pathlib import Path
 
 import anthropic
 
-from llm_wiki_eval.bench import BenchResults, BenchRun, FaultType, InvalidLabelsError, unverified
+from llm_wiki_eval.bench import (
+    BenchResults,
+    BenchRun,
+    FaultType,
+    InvalidLabelsError,
+    unverified_labels,
+)
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import (
     DEFAULT_BENCH_DIR,
@@ -226,7 +232,7 @@ def _print_bench(results: BenchResults, output_dir: Path) -> None:
     print(f"Results: {output_dir / 'bench.json'}")
 
 
-def _add_layout_arguments(command: argparse.ArgumentParser) -> None:
+def _add_wiki_location_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("wiki_root", type=Path, help="folder holding the raw and wiki folders")
     command.add_argument(
         "--wiki-dir",
@@ -247,7 +253,7 @@ def _add_wiki_arguments(
     output: Path = DEFAULT_OUTPUT_DIR,
     outputs: str = "report.md and findings.json",
 ) -> None:
-    _add_layout_arguments(command)
+    _add_wiki_location_arguments(command)
     command.add_argument(
         "-o",
         "--output",
@@ -355,7 +361,7 @@ def _parser() -> argparse.ArgumentParser:
     validate_command = labels_actions.add_parser(
         "validate", help="check the schema of a labels file and that every quote is verbatim"
     )
-    _add_layout_arguments(validate_command)
+    _add_wiki_location_arguments(validate_command)
     validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
@@ -385,7 +391,7 @@ def _validate_labels(wiki_root: Path, labels_file: Path, layout: Layout) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     count = len(document.labels)
-    waiting = len(unverified(document))
+    waiting = len(unverified_labels(document))
     print(f"{count} label{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
     return 0
 

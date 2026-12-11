@@ -31,7 +31,7 @@ A claim about how two or more raw sources relate (the same, different, added, re
 _Avoid_: Cross-source claim, multi-source claim
 
 **Verdict**:
-The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason.
+The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason. A labeled claim has one verdict for all the article's linked raw sources: Supported if any of them supports it, else Contradicted if any contradicts it, else Not Found.
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:

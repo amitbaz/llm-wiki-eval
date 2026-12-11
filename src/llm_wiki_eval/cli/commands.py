@@ -14,8 +14,8 @@ from llm_wiki_eval.bench import (
     read_labels,
     score,
     score_clean,
-    summarize,
-    unverified,
+    summarize_labels,
+    unverified_labels,
 )
 from llm_wiki_eval.checks import (
     ALL_ARTICLES,
@@ -137,13 +137,13 @@ def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
         document = read_labels(labels_file, wiki)
     except InvalidLabelsError as error:
         raise CheckError(f"{labels_file} is not valid:\n{error}") from error
-    if waiting := unverified(document):
+    if waiting := unverified_labels(document):
         positions = ", ".join(f"labels[{index}]" for index in waiting)
         raise CheckError(
             f"{labels_file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return summarize(document)
+    return summarize_labels(document)
 
 
 def evaluate(

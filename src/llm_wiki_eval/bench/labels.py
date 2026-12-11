@@ -82,22 +82,26 @@ def read_labels(path: Path, wiki: Wiki) -> LabelsDocument:
         raise InvalidLabelsError(
             tuple(f"{_location(each['loc'])}: {each['msg']}" for each in error.errors())
         ) from error
-    problems = tuple(
-        f"labels[{index}]: {problem}"
-        for index, label in enumerate(document.labels)
-        for problem in _problems(label, wiki)
-    )
+    problems: list[str] = []
+    seen: dict[tuple[str, str], int] = {}
+    for index, label in enumerate(document.labels):
+        problems += [f"labels[{index}]: {problem}" for problem in _problems(label, wiki)]
+        first = seen.setdefault((label.article, label.claim), index)
+        if first != index:
+            problems.append(
+                f"labels[{index}]: the same Claim of {label.article} is already in labels[{first}]"
+            )
     if problems:
-        raise InvalidLabelsError(problems)
+        raise InvalidLabelsError(tuple(problems))
     return document
 
 
-def unverified(document: LabelsDocument) -> list[int]:
+def unverified_labels(document: LabelsDocument) -> list[int]:
     """The positions of the labels no human has verified."""
     return [index for index, label in enumerate(document.labels) if label.verified_by != HUMAN]
 
 
-def summarize(document: LabelsDocument) -> LabelsSummary:
+def summarize_labels(document: LabelsDocument) -> LabelsSummary:
     counts = Counter(label.verdict for label in document.labels)
     return LabelsSummary(
         claims=len(document.labels),
