@@ -1,5 +1,6 @@
 """An interrupted `eval` resumes where it stopped."""
 
+import itertools
 import json
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import pytest
 from conftest import RAW, MakeWiki, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, InterruptedRunError
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from llm_wiki_eval.cli import CheckError, evaluate, main
 from llm_wiki_eval.cli.providers import ProviderError
@@ -83,6 +85,46 @@ def test_a_resumed_run_gives_the_findings_of_an_uninterrupted_one(
 
     assert findings(resumed) == findings(whole)
     assert len(findings(resumed)["findings"]) == 2
+
+
+@pytest.mark.parametrize("method", ["put", "put_writes"])
+@pytest.mark.parametrize("saved", [False, True])
+def test_resumes_from_an_interruption_around_any_checkpoint_write(
+    make_wiki: MakeWiki, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, saved: bool
+) -> None:
+    """A step's results and the checkpoint after it are written separately, so a run can stop
+    between the two."""
+    wiki = a_wiki(make_wiki)
+    whole, resumed = tmp_path / "whole", tmp_path / "resumed"
+    evaluate(wiki, providers=Providers(an_llm()), output_dir=whole)
+    write = getattr(SqliteSaver, method)
+
+    def interrupted_at(nth: int) -> bool:
+        """Whether the run got as far as its nth write, and so was interrupted."""
+        writes = itertools.count()
+
+        def cut_short(*args: Any, **kwargs: Any) -> Any:
+            number = next(writes)
+            if number < nth or (number == nth and saved):
+                result = write(*args, **kwargs)
+                if number < nth:
+                    return result
+            raise InterruptedRunError
+
+        with monkeypatch.context() as patch:
+            patch.setattr(SqliteSaver, method, cut_short)
+            try:
+                evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed)
+            except InterruptedRunError:
+                return True
+        return False
+
+    interruptions = 0
+    while interrupted_at(interruptions):
+        evaluate(wiki, providers=Providers(an_llm()), output_dir=resumed)
+        assert findings(resumed) == findings(whole), f"interrupted at write {interruptions}"
+        interruptions += 1
+    assert interruptions > CALLS
 
 
 def test_only_unfinished_claims_are_judged_again(make_wiki: MakeWiki, tmp_path: Path) -> None:

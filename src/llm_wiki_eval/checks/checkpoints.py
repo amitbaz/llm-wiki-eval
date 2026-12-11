@@ -93,7 +93,9 @@ class Checkpoints:
         if took := saved.values.get("took"):
             self.earlier_seconds += took.seconds
         started = saved.created_at is not None
-        if started and not saved.next:
+        # `next` alone is also empty when the last step's results are saved but not yet the
+        # checkpoint after it; the step is then still among the tasks, and the graph goes on.
+        if started and not saved.next and not saved.tasks:
             return saved.values
         # Without a new input, LangGraph goes on from the last saved step. "sync" saves each step
         # before the next starts, so even a killed process loses only the step it was in.
