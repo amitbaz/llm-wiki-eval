@@ -1,18 +1,25 @@
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
+    AnswerKey,
+    Baseline,
+    BaselineResult,
+    BaselineRun,
     BenchResults,
     BenchRun,
     InvalidLabelsError,
     LabelsDocument,
     LabelsSummary,
     copy_wiki,
+    expected_baseline_calls,
     plant,
     read_labels,
+    run_baseline,
     score,
+    score_baseline,
     score_clean,
     summarize_labels,
     unverified_labels,
@@ -31,7 +38,14 @@ from llm_wiki_eval.checks import (
     run_key,
 )
 from llm_wiki_eval.cli.providers import cost_usd
-from llm_wiki_eval.core import FindingsDocument, Providers, RetrievalMode, RunUsage
+from llm_wiki_eval.core import (
+    FindingsDocument,
+    LLMCall,
+    LLMUsage,
+    Providers,
+    RetrievalMode,
+    RunUsage,
+)
 from llm_wiki_eval.report import write_json, write_report
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
@@ -191,13 +205,40 @@ def evaluate(
     return document
 
 
-def _estimate(wiki: Wiki, retrieval: RetrievalMode, selection: ArticleSelection) -> Estimate:
-    def passage_chars(raw: RawSource) -> int:
-        if retrieval is RetrievalMode.FULL_CONTEXT:
-            return len(raw.text)
-        return largest_passage(raw.text)
+def _passage_chars(retrieval: RetrievalMode) -> Callable[[RawSource], int]:
+    """The most characters of a Raw Source that a Claim is judged against."""
+    if retrieval is RetrievalMode.FULL_CONTEXT:
+        return lambda raw: len(raw.text)
+    return lambda raw: largest_passage(raw.text)
 
-    return estimate(wiki, selection, passage_chars)
+
+def _estimate(wiki: Wiki, retrieval: RetrievalMode, selection: ArticleSelection) -> Estimate:
+    return estimate(wiki, selection, _passage_chars(retrieval))
+
+
+def _retriever(
+    wiki: Wiki,
+    *,
+    providers: Providers,
+    progress: Progress,
+    retrieval: RetrievalMode,
+    cache_dir: Path,
+    embeddings_dir: Path,
+    selection: ArticleSelection,
+) -> Retriever:
+    """Writes only to the two caches: the keyword index to `cache_dir`, embeddings to
+    `embeddings_dir`."""
+    if retrieval is RetrievalMode.FULL_CONTEXT:
+        return FullTextRetriever(wiki, cache_dir, progress)
+    linked = [path for _, paths in articles_to_judge(wiki, selection) for path in paths]
+    return HybridRetriever(
+        wiki,
+        linked,
+        providers.embedder,
+        SqliteVectorStore(embeddings_dir),
+        cache_dir,
+        progress,
+    )
 
 
 def _judge(
@@ -212,23 +253,21 @@ def _judge(
     selection: ArticleSelection,
     checkpoints: Path | None = None,
 ) -> FindingsDocument:
-    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches: the
-    keyword index to `cache_dir`, embeddings to `embeddings_dir`.
+    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches; see
+    `_retriever`.
 
     Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
     """
 
     def retriever(judged: Wiki) -> Retriever:
-        if retrieval is RetrievalMode.FULL_CONTEXT:
-            return FullTextRetriever(judged, cache_dir, progress)
-        linked = [path for _, paths in articles_to_judge(judged, selection) for path in paths]
-        return HybridRetriever(
+        return _retriever(
             judged,
-            linked,
-            providers.embedder,
-            SqliteVectorStore(embeddings_dir),
-            cache_dir,
-            progress,
+            providers=providers,
+            progress=progress,
+            retrieval=retrieval,
+            cache_dir=cache_dir,
+            embeddings_dir=embeddings_dir,
+            selection=selection,
         )
 
     llm = providers.llm
@@ -237,14 +276,9 @@ def _judge(
         wiki, progress, selection, checkpoints
     )
     duration = result.earlier_seconds + time.monotonic() - started
-    calls = result.calls
     usage = RunUsage(
         claims=sum(len(article.claims) for article in result.articles),
-        llm_calls=len(calls),
-        input_tokens=sum(call.input_tokens for call in calls),
-        output_tokens=sum(call.output_tokens for call in calls),
-        cost_usd=cost_usd(calls, llm.name),
-        duration_seconds=round(duration, 3),
+        **_usage(result.calls, llm.name, duration).model_dump(),
     )
     return FindingsDocument(
         wiki=name,
@@ -256,6 +290,48 @@ def _judge(
         articles=result.articles,
         raw_sources=result.raw_sources,
     )
+
+
+def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
+    return LLMUsage(
+        llm_calls=len(calls),
+        input_tokens=sum(call.input_tokens for call in calls),
+        output_tokens=sum(call.output_tokens for call in calls),
+        cost_usd=cost_usd(calls, model),
+        duration_seconds=round(seconds, 3),
+    )
+
+
+def _run_baseline(
+    baseline: Baseline,
+    key: AnswerKey,
+    copies: Mapping[str, Wiki],
+    *,
+    providers: Providers,
+    progress: Progress,
+    judging: Callable[[str], None],
+    retrieval: RetrievalMode,
+    cache_dir: Path,
+) -> BaselineRun:
+    """Scores both copies with the baseline, whose LLM calls go through `providers.llm`."""
+    llm = providers.llm
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
+    results: dict[str, BaselineResult] = {}
+    for copy, copied in copies.items():
+        judging(f"{copy} copy with {baseline.name}, {retrieval.value.replace('_', ' ')}")
+        retriever = _retriever(
+            copied,
+            providers=providers,
+            progress=SILENT,  # The evaluator has just indexed the same copy.
+            retrieval=retrieval,
+            cache_dir=cache_dir,
+            embeddings_dir=default_cache_dir(),
+            selection=ALL_ARTICLES,
+        )
+        results[copy] = run_baseline(baseline, copied, retriever, progress)
+    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    return score_baseline(baseline.name, key, results["corrupted"], results["clean"], usage)
 
 
 def _together(usages: Sequence[RunUsage]) -> RunUsage:
@@ -280,6 +356,7 @@ def bench(
     faults_per_type: int = 10,
     retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
     labels_file: Path | None = None,
+    baseline: Baseline | None = None,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
     confirm: Callable[[Estimate], bool] | None = None,
@@ -293,6 +370,8 @@ def bench(
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
     before any LLM call unless all are valid and verified by a human.
+    A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
+    once the evaluator's own scores are written.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -324,7 +403,14 @@ def bench(
             expected = Estimate(
                 articles=sum(each.articles for each in estimates),
                 claims=sum(each.claims for each in estimates),
-                calls=tuple(call for each in estimates for call in each.calls),
+                calls=tuple(call for each in estimates for call in each.calls)
+                + tuple(
+                    call
+                    for mode in retrieval
+                    for copied in copies.values()
+                    if baseline
+                    for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
+                ),
             )
             if not confirm(expected):
                 return None
@@ -358,14 +444,34 @@ def bench(
                     usage=_together([each.usage for each in documents.values() if each.usage]),
                 )
             )
-    results = BenchResults(
-        wiki=str(wiki_root),
-        model=providers.llm.name,
-        seed=seed,
-        faults_per_type=faults_per_type,
-        runs=tuple(runs),
-        labels=labels,
-    )
-    write_json(corruption.key, output_dir / "answer-key.json")
-    write_json(results, output_dir / "bench.json")
+        results = BenchResults(
+            wiki=str(wiki_root),
+            model=providers.llm.name,
+            seed=seed,
+            faults_per_type=faults_per_type,
+            runs=tuple(runs),
+            labels=labels,
+        )
+        write_json(corruption.key, output_dir / "answer-key.json")
+        write_json(results, output_dir / "bench.json")
+        if baseline:
+            compared = [
+                each.model_copy(
+                    update={
+                        "baseline": _run_baseline(
+                            baseline,
+                            corruption.key,
+                            copies,
+                            providers=providers,
+                            progress=progress,
+                            judging=judging,
+                            retrieval=each.retrieval,
+                            cache_dir=Path(temporary) / "cache",
+                        )
+                    }
+                )
+                for each in runs
+            ]
+            results = results.model_copy(update={"runs": tuple(compared)})
+            write_json(results, output_dir / "bench.json")
     return results

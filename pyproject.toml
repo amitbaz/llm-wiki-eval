@@ -18,6 +18,11 @@ dependencies = [
 [project.scripts]
 llm-wiki-eval = "llm_wiki_eval.cli:main"
 
+[project.optional-dependencies]
+baselines = [
+    "ragas==0.4.4",
+]
+
 [build-system]
 requires = ["uv_build>=0.10.4,<0.11.0"]
 build-backend = "uv_build"

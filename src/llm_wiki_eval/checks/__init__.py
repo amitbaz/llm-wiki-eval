@@ -8,6 +8,7 @@ from llm_wiki_eval.checks.estimate import (
     Estimate,
     articles_to_judge,
     estimate,
+    expected_tokens,
 )
 from llm_wiki_eval.checks.faithfulness import (
     SILENT,
@@ -29,5 +30,6 @@ __all__ = [
     "StructuralCheck",
     "articles_to_judge",
     "estimate",
+    "expected_tokens",
     "run_key",
 ]

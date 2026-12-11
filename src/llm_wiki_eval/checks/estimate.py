@@ -97,7 +97,8 @@ def expected_claims(article: Article) -> int:
     return math.ceil(sentences * CLAIMS_PER_SENTENCE)
 
 
-def _tokens(chars: int) -> int:
+def expected_tokens(chars: int) -> int:
+    """About how many tokens a text of this many characters is."""
     return math.ceil(chars / CHARS_PER_TOKEN)
 
 
@@ -119,14 +120,14 @@ def estimate(
         claims += expected
         calls.append(
             LLMCall(
-                input_tokens=_tokens(EXTRACT_PROMPT_CHARS + len(article.text)),
+                input_tokens=expected_tokens(EXTRACT_PROMPT_CHARS + len(article.text)),
                 output_tokens=expected * EXTRACTED_TOKENS_PER_CLAIM,
             )
         )
         claim_chars = len(article.text) // max(expected, 1)
         calls.extend(
             LLMCall(
-                input_tokens=_tokens(JUDGE_PROMPT_CHARS + claim_chars + sizes[path]),
+                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + sizes[path]),
                 output_tokens=VERDICT_TOKENS,
             )
             for _ in range(expected)

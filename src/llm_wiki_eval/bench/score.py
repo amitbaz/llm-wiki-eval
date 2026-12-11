@@ -2,11 +2,13 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
+from llm_wiki_eval.bench.baseline import BaselineResult
 from llm_wiki_eval.bench.labels import LabelsSummary
 from llm_wiki_eval.bench.sentences import line_spans
 from llm_wiki_eval.core import (
@@ -15,6 +17,7 @@ from llm_wiki_eval.core import (
     Finding,
     FindingsDocument,
     FrozenModel,
+    LLMUsage,
     MisattributedClaim,
     RetrievalMode,
     RunUsage,
@@ -25,12 +28,15 @@ from llm_wiki_eval.wiki import Wiki
 
 
 class Detection(StrEnum):
-    """The Findings about faithfulness. All but a Misattributed Claim can report a Planted Fault."""
+    """The Findings about faithfulness, all but a Misattributed Claim able to report a Planted
+    Fault, and what a baseline reports instead."""
 
     LITERAL_NOT_IN_RAW = "literal_not_in_raw"
     UNSUPPORTED_CLAIM = "unsupported_claim"
     BLENDED_CONTRADICTION = "blended_contradiction"
     MISATTRIBUTED_CLAIM = "misattributed_claim"
+    LOW_FAITHFULNESS = "low_faithfulness"
+    """A sentence a baseline scored below 1.0."""
 
 
 _DETECTED_BY = {
@@ -39,10 +45,19 @@ _DETECTED_BY = {
     FaultType.NEGATED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
     FaultType.REMOVED_DISPUTED_BLOCK: {Detection.BLENDED_CONTRADICTION},
 }
+_DETECTED_BY_BASELINE = {
+    FaultType.SWAPPED_LITERAL: {Detection.LOW_FAITHFULNESS},
+    FaultType.INVENTED_CLAIM: {Detection.LOW_FAITHFULNESS},
+    FaultType.NEGATED_CLAIM: {Detection.LOW_FAITHFULNESS},
+}
+"""A low score says only that something is unsupported, not that Raw Sources disagree. The statement
+a removed Disputed block covered can be many sentences long, so a low score on one of them would
+often be chance."""
 
 
 class FaultScore(FrozenModel):
-    """How one Planted Fault type was detected."""
+    """How one Planted Fault type was detected. A baseline's flagged sentences are
+    counted as its Findings."""
 
     planted: int
     caught: int
@@ -75,6 +90,29 @@ class CleanScore(FrozenModel):
     """flagged_claims / claims; None with no Claims."""
 
 
+class BaselineCleanScore(FrozenModel):
+    """What a baseline reported on the unmodified copy, all of it taken for false alarms."""
+
+    sentences: int
+    flagged_sentences: int
+    """Sentences scored below 1.0."""
+    false_alarm_rate: float | None
+    """flagged_sentences / sentences; None with no sentences."""
+
+
+class BaselineRun(FrozenModel):
+    """The scores of an off-the-shelf metric on the same Planted Faults. It scores each sentence,
+    against the passages the run's retrieval mode gives; one scored below 1.0 is taken for a
+    Finding on that sentence."""
+
+    name: str
+    scores: dict[FaultType, FaultScore]
+    """Without removed Disputed blocks, which a baseline cannot report."""
+    clean: BaselineCleanScore
+    usage: LLMUsage
+    """What scoring both copies took."""
+
+
 class BenchRun(FrozenModel):
     """The scores of one retrieval mode."""
 
@@ -82,7 +120,9 @@ class BenchRun(FrozenModel):
     scores: dict[FaultType, FaultScore]
     clean: CleanScore
     usage: RunUsage
-    """What judging the corrupted and the clean copy took together."""
+    """What judging the corrupted and the clean copy took together, without the baseline."""
+    baseline: BaselineRun | None = None
+    """None when the run had no baseline."""
 
 
 class BenchResults(FrozenModel):
@@ -132,30 +172,58 @@ def _ratio(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None
 
 
+@dataclass(frozen=True)
+class _Flag:
+    """A Finding, or what a baseline reports instead, as far as scoring needs it."""
+
+    detection: Detection
+    path: str
+    span: tuple[int, int] | None
+
+
 def score(
     key: AnswerKey, corrupted: Wiki, findings: Iterable[Finding]
 ) -> dict[FaultType, FaultScore]:
     """Matches each Finding to the faults of a type it can report whose text it overlaps."""
     texts = {article.path: article.text for article in corrupted.articles}
+    flags = [
+        _Flag(
+            detection,
+            finding.location.path,
+            _span(finding, texts.get(finding.location.path, "")),
+        )
+        for finding in findings
+        if (detection := _detection(finding))
+    ]
+    return _score(key, flags, _DETECTED_BY)
+
+
+def _score(
+    key: AnswerKey,
+    flags: Iterable[_Flag],
+    detected_by: Mapping[FaultType, set[Detection]],
+) -> dict[FaultType, FaultScore]:
+    """`detected_by` tells what can report each type of fault. Types not in it are not scored, and
+    what is reported on one is neither a match nor a false alarm."""
     matching: Counter[FaultType] = Counter()
     false_alarms: Counter[Detection] = Counter()
     caught_by: dict[int, set[Detection]] = {fault.id: set() for fault in key.faults}
-    for finding in findings:
-        detection = _detection(finding)
-        if detection is None:
-            continue
-        span = _span(finding, texts.get(finding.location.path, ""))
+    for flag in flags:
+        detection, span = flag.detection, flag.span
         touched = [
             fault
             for fault in key.faults
-            if fault.location.path == finding.location.path
+            if fault.location.path == flag.path
             and span is not None
             and span[0] < fault.span[1]
             and fault.span[0] < span[1]
         ]
-        hits = [fault for fault in touched if detection in _DETECTED_BY[fault.type]]
+        hits = [fault for fault in touched if detection in detected_by.get(fault.type, ())]
         # Removing a block changes no text, so other Findings there are about the Wiki as it was.
-        changed = any(fault.type is not FaultType.REMOVED_DISPUTED_BLOCK for fault in touched)
+        changed = any(
+            fault.type is not FaultType.REMOVED_DISPUTED_BLOCK or fault.type not in detected_by
+            for fault in touched
+        )
         for fault in hits:
             caught_by[fault.id].add(detection)
         matching.update({fault.type for fault in hits})
@@ -165,7 +233,7 @@ def score(
     def of_type(fault_type: FaultType) -> FaultScore:
         faults: list[PlantedFault] = [fault for fault in key.faults if fault.type is fault_type]
         caught = [fault for fault in faults if caught_by[fault.id]]
-        alarms = sum(false_alarms[detection] for detection in _DETECTED_BY[fault_type])
+        alarms = sum(false_alarms[detection] for detection in detected_by[fault_type])
         detections = Counter(detection for fault in caught for detection in caught_by[fault.id])
         return FaultScore(
             planted=len(faults),
@@ -178,7 +246,7 @@ def score(
             missed=tuple(fault.id for fault in faults if not caught_by[fault.id]),
         )
 
-    return {fault_type: of_type(fault_type) for fault_type in FaultType}
+    return {fault_type: of_type(fault_type) for fault_type in detected_by}
 
 
 def score_clean(document: FindingsDocument) -> CleanScore:
@@ -196,4 +264,28 @@ def score_clean(document: FindingsDocument) -> CleanScore:
         claims=claims,
         flagged_claims=flagged,
         false_alarm_rate=_ratio(flagged, claims),
+    )
+
+
+def score_baseline(
+    name: str,
+    key: AnswerKey,
+    corrupted: BaselineResult,
+    clean: BaselineResult,
+    usage: LLMUsage,
+) -> BaselineRun:
+    """Matches each flagged sentence to the faults of a type it can report that it overlaps."""
+    flags = [
+        _Flag(Detection.LOW_FAITHFULNESS, sentence.path, sentence.span)
+        for sentence in corrupted.flagged
+    ]
+    return BaselineRun(
+        name=name,
+        scores=_score(key, flags, _DETECTED_BY_BASELINE),
+        clean=BaselineCleanScore(
+            sentences=clean.sentences,
+            flagged_sentences=len(clean.flagged),
+            false_alarm_rate=_ratio(len(clean.flagged), clean.sentences),
+        ),
+        usage=usage,
     )

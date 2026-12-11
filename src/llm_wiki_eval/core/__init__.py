@@ -20,6 +20,7 @@ __all__ = [
     "FrozenModel",
     "JudgedClaim",
     "LLMCall",
+    "LLMUsage",
     "Location",
     "MisattributedClaim",
     "Providers",
@@ -169,11 +170,9 @@ class ArticleResult(FrozenModel):
     claims: tuple[JudgedClaim, ...]
 
 
-class RunUsage(FrozenModel):
-    """What an LLM run took, as measured, over all its attempts when it was resumed. LLM calls of a
-    step an interruption cut short are made again and counted once."""
+class LLMUsage(FrozenModel):
+    """What a run's LLM calls took, as measured."""
 
-    claims: int
     llm_calls: int
     input_tokens: int
     output_tokens: int
@@ -181,8 +180,15 @@ class RunUsage(FrozenModel):
     cost_usd: float | None
     """None when no price is on record for the model."""
     duration_seconds: float
-    """From the first LLM call, or indexing before it, to the last Verdict. A resumed run adds the
-    time of the steps finished before the interruption."""
+    """From the first LLM call, or indexing before it, to the last result."""
+
+
+class RunUsage(LLMUsage):
+    """What judging took, over all its attempts when it was resumed. LLM calls of a step an
+    interruption cut short are made again and counted once; the time of the steps finished before
+    the interruption is added."""
+
+    claims: int
 
 
 class FindingsDocument(FrozenModel):
