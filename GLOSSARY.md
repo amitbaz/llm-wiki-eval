@@ -17,7 +17,7 @@ One LLM-compiled page of the wiki, excluding the index and the log.
 _Avoid_: Page, note, wiki entry
 
 **Raw Link**:
-A link from an article to a raw source the article claims to be built from. Defines which raw sources an article is judged against.
+A link from an article to a raw source, read as the article's claim to be built from it. Defines which raw sources an article is judged against.
 _Avoid_: Citation, reference
 
 ## Judging
@@ -75,5 +75,5 @@ A claim from the sample wiki whose verdict and evidence quote were proposed by a
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:
-A wiki-shape problem detectable without judgment: broken raw link, missing Raw field, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
+A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
 _Avoid_: Lint error
