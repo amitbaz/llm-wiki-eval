@@ -1,0 +1,79 @@
+# llm-wiki-eval
+
+Measures whether an LLM-compiled wiki faithfully reflects the raw sources it was compiled from.
+
+## The wiki being evaluated
+
+**Wiki**:
+A project folder in the `karpathy-llm-wiki` layout: immutable raw sources plus LLM-compiled articles, an index and a log.
+_Avoid_: Knowledge base, vault, corpus
+
+**Raw Source**:
+One immutable source document under `raw/` (e.g. a transcript or a docs page). The ground truth an article is judged against.
+_Avoid_: Raw file, input, document
+
+**Article**:
+One LLM-compiled page under `wiki/<topic>/`, excluding the index and the log.
+_Avoid_: Page, note, wiki entry
+
+**Raw Link**:
+A link in an article's `Raw:` field naming a raw source the article claims to be built from. Defines which raw sources an article is judged against.
+_Avoid_: Citation, reference
+
+## Judging
+
+**Claim**:
+One self-contained factual assertion extracted from an article — the unit that gets judged.
+_Avoid_: Statement, fact, sentence
+
+**Verdict**:
+The judgment of one claim against one raw source's passages: **Supported**, **Contradicted** (the passages say otherwise), or **Not Found** (the passages don't back it up). Always carries a reason.
+_Avoid_: Score, label, yes/no/borderline
+
+**Finding**:
+One reported problem in the wiki — a structural defect, unsupported claim, or blended contradiction — with its location and evidence.
+_Avoid_: Issue, error, warning
+
+**Faithfulness Score**:
+For one article, the share of its claims that are supported by its linked raw sources.
+_Avoid_: Accuracy, quality score
+
+## Failure modes
+
+**Unsupported Claim**:
+A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted.
+_Avoid_: Hallucination (too vague), error
+
+**Misattributed Claim**:
+A claim its linked raw sources don't support, but some other raw source in the wiki does — the fault is the article's raw links, not the claim.
+_Avoid_: Wrong citation, wrong raw link
+
+**Blended Contradiction**:
+Raw sources disagree on a point and the article states one merged or one-sided version without a `Status: Disputed` block.
+_Avoid_: Conflict, inconsistency
+
+**Omission**:
+Material in a raw source that no article carries. Recognised but not measured yet.
+_Avoid_: Missing detail, coverage gap
+
+## Measuring the evaluator
+
+**Benchmark**:
+A run of the evaluator over the public sample wiki with planted faults, scored against the answer key. Measures the evaluator, not the wiki.
+_Avoid_: Test run, eval run
+
+**Planted Fault**:
+A deliberate, known corruption injected into a clean copy of the sample wiki: swapped literal, invented claim, negated claim, or removed `Disputed` block.
+_Avoid_: Mutation, seeded bug, synthetic error
+
+**Answer Key**:
+The list of planted faults for one benchmark run — type and location — that findings are scored against.
+_Avoid_: Ground truth, gold set
+
+**Labeled Claim**:
+A claim from the sample wiki whose verdict and evidence quote were proposed by an agent and verified by a human. Establishes that the clean sample wiki really is clean.
+_Avoid_: Gold label, annotation
+
+**Structural Defect**:
+A wiki-shape problem detectable without judgment: broken raw link, missing Raw field, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
+_Avoid_: Lint error
