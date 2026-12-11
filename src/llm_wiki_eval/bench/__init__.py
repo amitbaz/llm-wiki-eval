@@ -3,6 +3,14 @@
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.copy import copy_wiki
 from llm_wiki_eval.bench.inject import Corruption, plant
+from llm_wiki_eval.bench.labels import (
+    InvalidLabelsError,
+    LabelsDocument,
+    LabelsSummary,
+    read_labels,
+    summarize,
+    unverified,
+)
 from llm_wiki_eval.bench.score import (
     BenchResults,
     BenchRun,
@@ -22,9 +30,15 @@ __all__ = [
     "Detection",
     "FaultScore",
     "FaultType",
+    "InvalidLabelsError",
+    "LabelsDocument",
+    "LabelsSummary",
     "PlantedFault",
     "copy_wiki",
     "plant",
+    "read_labels",
     "score",
     "score_clean",
+    "summarize",
+    "unverified",
 ]

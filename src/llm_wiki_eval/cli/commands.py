@@ -3,7 +3,20 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from llm_wiki_eval.bench import BenchResults, BenchRun, copy_wiki, plant, score, score_clean
+from llm_wiki_eval.bench import (
+    BenchResults,
+    BenchRun,
+    InvalidLabelsError,
+    LabelsDocument,
+    LabelsSummary,
+    copy_wiki,
+    plant,
+    read_labels,
+    score,
+    score_clean,
+    summarize,
+    unverified,
+)
 from llm_wiki_eval.checks import (
     ALL_ARTICLES,
     SILENT,
@@ -61,19 +74,27 @@ def _is_inside_wiki(path: Path, wiki_root: Path, layout: Layout) -> bool:
     )
 
 
-def _load(wiki_root: Path, output_dir: Path, layout: Layout) -> Wiki:
-    """The Wiki, once it is known the run can write its reports without touching it."""
+def _require_wiki(wiki_root: Path, layout: Layout) -> None:
     if not (wiki_root / layout.wiki_dir).is_dir():
         raise CheckError(f"no {layout.wiki_dir.as_posix()}/ directory under {wiki_root}")
+
+
+def _read(wiki_root: Path, layout: Layout) -> Wiki:
+    try:
+        return load_wiki(wiki_root, layout)
+    except UnreadableWikiFileError as error:
+        raise CheckError(str(error)) from error
+
+
+def _load(wiki_root: Path, output_dir: Path, layout: Layout) -> Wiki:
+    """The Wiki, once it is known the run can write its reports without touching it."""
+    _require_wiki(wiki_root, layout)
     if _is_inside_wiki(output_dir, wiki_root, layout):
         raise CheckError(
             f"output directory {output_dir.resolve()} is inside the Wiki, which is never "
             "written to; pass --output with a directory outside it"
         )
-    try:
-        return load_wiki(wiki_root, layout)
-    except UnreadableWikiFileError as error:
-        raise CheckError(str(error)) from error
+    return _read(wiki_root, layout)
 
 
 def _refuse_cache_inside_wiki(cache_dir: Path, wiki_root: Path, layout: Layout) -> None:
@@ -97,6 +118,32 @@ def check(
     )
     write_report(document, output_dir)
     return document
+
+
+def validate_labels(
+    wiki_root: Path, labels_file: Path, *, layout: Layout = DEFAULT_LAYOUT
+) -> LabelsDocument:
+    """Check a Wiki's Labeled Claims: their schema, and that every quote is verbatim.
+
+    Raises InvalidLabelsError with every problem found. Labels no human has verified yet are valid.
+    """
+    _require_wiki(wiki_root, layout)
+    return read_labels(labels_file, _read(wiki_root, layout))
+
+
+def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
+    """The labels the Benchmark may use: valid, and each verified by a human."""
+    try:
+        document = read_labels(labels_file, wiki)
+    except InvalidLabelsError as error:
+        raise CheckError(f"{labels_file} is not valid:\n{error}") from error
+    if waiting := unverified(document):
+        positions = ", ".join(f"labels[{index}]" for index in waiting)
+        raise CheckError(
+            f"{labels_file}: {positions} not verified by a human; check each, then set its "
+            'verified_by to "human"'
+        )
+    return summarize(document)
 
 
 def evaluate(
@@ -231,6 +278,7 @@ def bench(
     seed: int = 0,
     faults_per_type: int = 10,
     retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
+    labels_file: Path | None = None,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
     confirm: Callable[[Estimate], bool] | None = None,
@@ -242,7 +290,8 @@ def bench(
     `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`.
+    in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
+    before any LLM call unless all are valid and verified by a human.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -252,6 +301,7 @@ def bench(
             )
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
+    labels = _verified_labels(labels_file, wiki) if labels_file else None
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(
@@ -313,6 +363,7 @@ def bench(
         seed=seed,
         faults_per_type=faults_per_type,
         runs=tuple(runs),
+        labels=labels,
     )
     write_json(corruption.key, output_dir / "answer-key.json")
     write_json(results, output_dir / "bench.json")

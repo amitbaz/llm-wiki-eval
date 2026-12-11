@@ -5,7 +5,7 @@ from pathlib import Path
 
 import anthropic
 
-from llm_wiki_eval.bench import BenchResults, BenchRun, FaultType
+from llm_wiki_eval.bench import BenchResults, BenchRun, FaultType, InvalidLabelsError, unverified
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import (
     DEFAULT_BENCH_DIR,
@@ -14,6 +14,7 @@ from llm_wiki_eval.cli.commands import (
     bench,
     check,
     evaluate,
+    validate_labels,
 )
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
@@ -216,14 +217,16 @@ def _print_bench(results: BenchResults, output_dir: Path) -> None:
             f"{', '.join(short)}",
             file=sys.stderr,
         )
+    if results.labels:
+        verdicts = ", ".join(
+            f"{count} {verdict.value.replace('_', ' ')}"
+            for verdict, count in results.labels.verdicts.items()
+        )
+        print(f"{results.labels.claims} human-verified labels: {verdicts}")
     print(f"Results: {output_dir / 'bench.json'}")
 
 
-def _add_wiki_arguments(
-    command: argparse.ArgumentParser,
-    output: Path = DEFAULT_OUTPUT_DIR,
-    outputs: str = "report.md and findings.json",
-) -> None:
+def _add_layout_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("wiki_root", type=Path, help="folder holding the raw and wiki folders")
     command.add_argument(
         "--wiki-dir",
@@ -237,6 +240,14 @@ def _add_wiki_arguments(
         default=DEFAULT_LAYOUT.raw_dir,
         help="folder of Raw Sources, relative to wiki_root (default: %(default)s)",
     )
+
+
+def _add_wiki_arguments(
+    command: argparse.ArgumentParser,
+    output: Path = DEFAULT_OUTPUT_DIR,
+    outputs: str = "report.md and findings.json",
+) -> None:
+    _add_layout_arguments(command)
     command.add_argument(
         "-o",
         "--output",
@@ -332,6 +343,20 @@ def _parser() -> argparse.ArgumentParser:
     bench_command.add_argument(
         "--seed", type=int, default=0, help="chooses the Planted Faults (default: %(default)s)"
     )
+    bench_command.add_argument(
+        "--labels",
+        type=Path,
+        metavar="FILE",
+        help="Labeled Claims of the Wiki to count in the results; refused unless each is valid "
+        "and verified by a human",
+    )
+    labels_command = commands.add_parser("labels", help="work with Labeled Claims")
+    labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
+    validate_command = labels_actions.add_parser(
+        "validate", help="check the schema of a labels file and that every quote is verbatim"
+    )
+    _add_layout_arguments(validate_command)
+    validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
@@ -345,6 +370,23 @@ def _clear_cache() -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     print(f"Cleared the cache at {cache_dir}" if cleared else f"No cache at {cache_dir}")
+    return 0
+
+
+def _validate_labels(wiki_root: Path, labels_file: Path, layout: Layout) -> int:
+    try:
+        document = validate_labels(wiki_root, labels_file, layout=layout)
+    except InvalidLabelsError as error:
+        print(f"{labels_file} is not valid:", file=sys.stderr)
+        for problem in error.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    except (CheckError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    count = len(document.labels)
+    waiting = len(unverified(document))
+    print(f"{count} label{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
     return 0
 
 
@@ -364,11 +406,16 @@ def main(
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
 
+    `labels validate` exits 1 when the labels are not valid.
     `eval` and `bench` exit 1 when the estimate is not confirmed, and 0 after a dry run.
     """
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
+
+    layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
+    if args.command == "labels":
+        return _validate_labels(args.wiki_root, args.labels_file, layout)
 
     estimates: list[Estimate] = []
 
@@ -387,7 +434,6 @@ def main(
         return not estimate.calls or args.yes or ask("Judge these Articles? [y/N] ")
 
     try:
-        layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
         if args.command == "bench":
             results = bench(
                 args.wiki_root,
@@ -397,6 +443,7 @@ def main(
                 seed=args.seed,
                 faults_per_type=args.faults_per_type,
                 retrieval=_BENCH_MODES[args.retrieval],
+                labels_file=args.labels,
                 progress=_PrintedProgress(),
                 judging=lambda copy: print(f"Judging the {copy}", file=sys.stderr, flush=True),
                 confirm=confirm,

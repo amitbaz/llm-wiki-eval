@@ -1,6 +1,15 @@
 """The application entry points and the command line around them."""
 
-from llm_wiki_eval.cli.commands import CheckError, bench, check, evaluate
+from llm_wiki_eval.bench import InvalidLabelsError
+from llm_wiki_eval.cli.commands import CheckError, bench, check, evaluate, validate_labels
 from llm_wiki_eval.cli.main import main
 
-__all__ = ["CheckError", "bench", "check", "evaluate", "main"]
+__all__ = [
+    "CheckError",
+    "InvalidLabelsError",
+    "bench",
+    "check",
+    "evaluate",
+    "main",
+    "validate_labels",
+]

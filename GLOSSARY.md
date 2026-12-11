@@ -75,7 +75,7 @@ The list of planted faults for one benchmark run — type and location — that 
 _Avoid_: Ground truth, gold set
 
 **Labeled Claim**:
-A claim from the sample wiki whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. Establishes that the clean sample wiki really is clean, and how well comparative claims are told apart.
+A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, and how well comparative claims are told apart.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:
