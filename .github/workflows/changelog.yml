@@ -1,0 +1,27 @@
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    # A skipped job passes as a required check.
+    if: >-
+      !contains(github.event.pull_request.labels.*.name, 'skip-changelog') &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit and its parents; the first parent is the base branch.
+          fetch-depth: 2
+      - name: Check that the pull request changes CHANGELOG.md
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- CHANGELOG.md; then
+            echo "::error::Add a line under Unreleased in CHANGELOG.md, or add the skip-changelog label if users won't notice this change."
+            exit 1
+          fi
