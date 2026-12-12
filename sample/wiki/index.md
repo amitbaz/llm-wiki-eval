@@ -54,3 +54,16 @@ NASA's CHAPEA simulated Mars missions, compiled from NASA articles and podcast t
 | [Life in the Habitat](mars-analog/life-in-the-habitat.md) | The crew of CHAPEA Mission 2 described their days before, during and after a year in a simulated Mars habitat | 2026-12-12 |
 | [The Mars Dune Alpha Habitat](mars-analog/mars-dune-alpha-habitat.md) | Mars Dune Alpha is the 3D-printed habitat where CHAPEA crews live | 2026-12-12 |
 | [Selecting an Analog Crew](mars-analog/selecting-an-analog-crew.md) | NASA chose the crew for CHAPEA Mission 2 much as it chooses astronauts, with educational and medical requirements and testing at Johnson Space Center | 2026-12-12 |
+
+## python-packaging
+
+Standards for Python packaging, compiled from Python Enhancement Proposals (PEPs).
+
+| Article | Summary | Updated |
+|---------|---------|---------|
+| [Build System Requirements](python-packaging/build-system-requirements.md) | PEP 518 introduced `pyproject.toml`, a file in which a project lists what must be installed before its build system can run | 2026-12-12 |
+| [Declaring Dependencies](python-packaging/declaring-dependencies.md) | Python has several standard places to declare dependencies, each for a different purpose: what a package needs to run, what it needs to build, what its developers need, and what a single script needs | 2026-12-12 |
+| [License Metadata](python-packaging/license-metadata.md) | PEP 639 gives Python packages one precise way to state their license: an SPDX license expression, such as `MIT AND (Apache-2.0 OR BSD-2-Clause)`, with the license texts shipped alongside | 2026-12-12 |
+| [The Package Index API](python-packaging/package-index-api.md) | Installers such as pip find packages through the "simple" repository API, named after PyPI's base URL, `https://pypi.org/simple/`. PEP 503 documented it as a set of HTML pages | 2026-12-12 |
+| [Project Metadata in pyproject.toml](python-packaging/project-metadata.md) | PEP 621 defines the `[project]` table of `pyproject.toml`, where a project records its core metadata, such as its name, version and dependencies, in a form every build back-end understands | 2026-12-12 |
+| [The Wheel Format](python-packaging/wheel-format.md) | A wheel is a ZIP archive with the extension `.whl` that holds a Python package almost exactly as it will be installed | 2026-12-12 |

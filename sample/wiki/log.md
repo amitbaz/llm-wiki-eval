@@ -161,3 +161,37 @@
 - Disposition: New
 - Raw: raw/mars-analog/2025-12-05-hwhap-transcript-chapea-mission-2.md
 - Raw: raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md
+
+## [2026-12-12] ingest | Build System Requirements
+- Disposition: New
+- Raw: raw/python-packaging/2016-05-10-pep-0518-specifying-minimum-build-system-requirements-for-py.md
+
+## [2026-12-12] ingest | Declaring Dependencies
+- Disposition: New
+- Raw: raw/python-packaging/2020-06-22-pep-0621-storing-project-metadata-in-pyproject-toml.md
+- Raw: raw/python-packaging/2023-08-04-pep-0723-inline-script-metadata.md
+- Raw: raw/python-packaging/2023-11-20-pep-0735-dependency-groups-in-pyproject-toml.md
+- Raw: raw/python-packaging/2016-05-10-pep-0518-specifying-minimum-build-system-requirements-for-py.md
+
+## [2026-12-12] ingest | License Metadata
+- Disposition: New
+- Raw: raw/python-packaging/2019-08-15-pep-0639-improving-license-clarity-with-better-package-metad.md
+- Raw: raw/python-packaging/2020-06-22-pep-0621-storing-project-metadata-in-pyproject-toml.md
+
+## [2026-12-12] ingest | The Package Index API
+- Disposition: New
+- Raw: raw/python-packaging/2015-09-04-pep-0503-simple-repository-api.md
+- Raw: raw/python-packaging/2021-05-10-pep-0658-serve-distribution-metadata-in-the-simple-repositor.md
+- Raw: raw/python-packaging/2022-05-04-pep-0691-json-based-simple-api-for-python-package-indexes.md
+
+## [2026-12-12] ingest | Project Metadata in pyproject.toml
+- Disposition: New
+- Raw: raw/python-packaging/2020-06-22-pep-0621-storing-project-metadata-in-pyproject-toml.md
+- Raw: raw/python-packaging/2019-08-15-pep-0639-improving-license-clarity-with-better-package-metad.md
+- Raw: raw/python-packaging/2016-05-10-pep-0518-specifying-minimum-build-system-requirements-for-py.md
+
+## [2026-12-12] ingest | The Wheel Format
+- Disposition: New
+- Raw: raw/python-packaging/2012-09-20-pep-0427-the-wheel-binary-package-format-1-0.md
+- Raw: raw/python-packaging/2019-08-15-pep-0639-improving-license-clarity-with-better-package-metad.md
+- Raw: raw/python-packaging/2021-05-10-pep-0658-serve-distribution-metadata-in-the-simple-repositor.md
