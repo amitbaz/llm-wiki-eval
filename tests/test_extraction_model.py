@@ -114,7 +114,7 @@ def test_each_models_calls_are_recorded_at_its_own_price(
     run(models, "eval", a_wiki(make_wiki), out, "--extraction-model", SONNET)
 
     def tokens(model: str) -> tuple[int, int, int, int]:
-        calls = models.asked[model].calls_made
+        calls = models.asked[model].every_call
         return (
             sum(c.input_tokens - c.cache_write_tokens - c.cache_read_tokens for c in calls),
             sum(c.cache_write_tokens for c in calls),

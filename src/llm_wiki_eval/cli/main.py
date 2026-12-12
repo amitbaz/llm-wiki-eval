@@ -238,6 +238,14 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
     )
+    command.add_argument(
+        "--concurrency",
+        type=_positive,
+        default=DEFAULT_CONCURRENCY,
+        metavar="N",
+        help="make up to N LLM calls at once, for Articles and Claims in any order. Raise it if "
+        "your Anthropic rate limits allow; the results are the same (default: %(default)s)",
+    )
 
 
 def _add_extraction_argument(command: argparse.ArgumentParser) -> None:
@@ -247,6 +255,9 @@ def _add_extraction_argument(command: argparse.ArgumentParser) -> None:
         help="Anthropic model ID that extracts Claims from Articles (default: the --model)",
     )
 
+
+DEFAULT_CONCURRENCY = 4
+"""Within the lowest rate limits of the Anthropic API."""
 
 _BENCH_MODES = {
     "hybrid": (RetrievalMode.HYBRID,),
@@ -587,6 +598,7 @@ def main(
                     baseline=baseline,
                     progress=progress,
                     judging=progress.judging,
+                    concurrency=args.concurrency,
                     confirm=confirm,
                 )
             if results is None:
@@ -604,6 +616,7 @@ def main(
                     layout=layout,
                     progress=progress,
                     judging=progress.judging,
+                    concurrency=args.concurrency,
                     confirm=confirm,
                 )
             if judged is None:
@@ -623,6 +636,7 @@ def main(
                     if args.full_context
                     else RetrievalMode.HYBRID,
                     selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
+                    concurrency=args.concurrency,
                     confirm=confirm,
                 )
         else:

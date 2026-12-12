@@ -90,7 +90,7 @@ def test_prints_the_tokens_read_from_the_cache_beside_the_estimate(
     )
 
     estimate, actual = capsys.readouterr().out.split("Actual")
-    read = sum(call.cache_read_tokens for call in llm.calls_made)
+    read = sum(call.cache_read_tokens for call in llm.every_call)
     assert "of it cached," in estimate
     assert f"input, {read:,} of it cached," in actual
 

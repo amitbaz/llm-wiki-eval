@@ -19,6 +19,8 @@ from llm_wiki_eval.checks import (
     CallTexts,
     Checkpoints,
     Progress,
+    Step,
+    Workers,
     expected_tokens,
     judging_order,
     line_of,
@@ -193,18 +195,22 @@ def expected_judge_calls(cases: Sequence[JudgeCase]) -> tuple[LLMCall, ...]:
 
 
 def judge_cases(
-    llm: LLM, cases: Sequence[JudgeCase], progress: Progress, checkpoints: Checkpoints
+    llm: LLM,
+    cases: Sequence[JudgeCase],
+    progress: Progress,
+    checkpoints: Checkpoints,
+    concurrency: int = 1,
 ) -> tuple[tuple[JudgedClaim | NotJudgedClaim, ...], tuple[LLMCall, ...]]:
     """The judge's Verdicts on each Claim, in the order given, or why it has none; and the LLM calls
     behind them, including those made before an interruption. Claims that share Raw Sources are
-    judged one after another, to find them in the provider's prompt cache.
+    judged one after another, to find them in the provider's prompt cache. At most `concurrency`
+    LLM calls are made at once.
     `progress` is told of each Claim as if it were an Article of its own. Each judged Claim is saved
     in `checkpoints`, which must be for these cases only."""
-    judge, comparison = Judge(llm), ComparisonJudge(llm)
     judged_against = [case.judged_against for case in cases]
     shared = shared_texts(judged_against)
 
-    def judged(case: JudgeCase) -> JudgedClaim:
+    def judged(judge: Judge, comparison: ComparisonJudge, case: JudgeCase) -> JudgedClaim:
         if case.compared:
             [texts] = case.judged_against
             joint = comparison.judge(
@@ -227,16 +233,31 @@ def judge_cases(
 
     results: dict[int, JudgedClaim | NotJudgedClaim] = {}
     calls: list[LLMCall] = []
-    for number, position in enumerate(judging_order(judged_against), start=1):
-        case = cases[position]
-        progress.article_started(case.claim.location.path, number, len(cases))
-        step = checkpoints.step(llm, str(position), partial(judged, case))
-        calls.extend(step.calls)
-        if step.result:
-            results[position] = step.result
-        else:
-            assert step.not_judged, "a step without a result has a reason"
-            results[position] = NotJudgedClaim(claim=case.claim, reason=step.not_judged)
+    order = judging_order(judged_against)
+    with Workers(concurrency, progress.stopping) as workers:
+        limited = workers.limited(llm)
+        judge, comparison = Judge(limited), ComparisonJudge(limited)
+
+        def step(numbered: tuple[int, int]) -> Step[JudgedClaim]:
+            number, position = numbered
+            case = cases[position]
+            path = case.claim.location.path
+            progress.article_started(path, number, len(cases))
+            done = checkpoints.step(
+                limited, str(position), partial(judged, judge, comparison, case)
+            )
+            progress.article_done(path)
+            return done
+
+        for position, done in zip(order, workers.map(step, enumerate(order, start=1)), strict=True):
+            calls.extend(done.calls)
+            if done.result:
+                results[position] = done.result
+            else:
+                assert done.not_judged, "a step without a result has a reason"
+                results[position] = NotJudgedClaim(
+                    claim=cases[position].claim, reason=done.not_judged
+                )
     return tuple(results[position] for position in range(len(cases))), tuple(calls)
 
 

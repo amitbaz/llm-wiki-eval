@@ -20,6 +20,8 @@ _OWNER_LINE = "created by llm-wiki-eval"
 _RETRIEVAL = "retrieval"
 _CHECKPOINTS = "checkpoints"
 _MODELS = "models"
+_BUSY_SECONDS = 60
+"""How long to wait while another thread or run writes to the same file."""
 
 
 class NotACacheError(Exception):
@@ -40,8 +42,8 @@ def prepare_index(cache_dir: Path, name: str) -> Path:
 
 @contextmanager
 def connect(database: Path) -> Generator[sqlite3.Connection]:
-    """A connection whose changes are saved if nothing is raised."""
-    with closing(sqlite3.connect(database)) as connection, connection:
+    """A connection of its own, for one thread, whose changes are saved if nothing is raised."""
+    with closing(sqlite3.connect(database, timeout=_BUSY_SECONDS)) as connection, connection:
         yield connection
 
 

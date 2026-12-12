@@ -160,17 +160,20 @@ writing to it a quarter more than the normal price.
 So only a text that at least two Claims of an Article are judged against is cached: a Raw Source given
 whole, or a passage that several Claims have in common. Those Claims are judged one after another,
 because the cache drops a text 5 minutes after its last use. `labels judge` does the same for the
-Claims of a labels file. Texts under 512 tokens are too short for the cache.
+Claims of a labels file.
+
+A text can only be read from the cache once the first answer about it has begun. So when several LLM
+calls are made at once, the first call with a text goes alone, and the others with that text wait for
+its answer. No saving is lost, only a second or so per text, which calls about other texts fill. Texts under 512 tokens are too short for the cache.
 
 ## Why the estimate is rough
 
 The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
 sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It also
 allows for the numbers, and for a second call per Article about a fifth of its sentences, though that is
-only made when some were left out or lost a detail. It assumes
-2.3 characters per token, as in that run, one call at a time, and the 3 largest chunks of each Raw
-Source. It expects whole Raw Sources to be read from the cache, but not passages, although some Claims
-do share one.
+only made when some were left out or lost a detail. It assumes 2.3 characters per token, as in that run,
+as many calls at once as `--concurrency` allows, and the 3 largest chunks of each Raw Source. It expects
+whole Raw Sources to be read from the cache, but not passages, although some Claims do share one.
 
 When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
 Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of

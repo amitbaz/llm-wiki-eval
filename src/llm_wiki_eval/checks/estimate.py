@@ -59,6 +59,8 @@ class Estimate:
     judging_calls: tuple[LLMCall, ...]
     """All calls but those that extract Claims, which another model may make."""
     extraction_calls: tuple[LLMCall, ...] = ()
+    concurrency: int = 1
+    """The most LLM calls made at once."""
 
     @property
     def calls(self) -> tuple[LLMCall, ...]:

@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -16,8 +17,17 @@ class LLMCall:
     cache_read_tokens: int = 0
 
 
+class CallLog(threading.local):
+    """The calls an LLM made, each thread seeing only its own: so that work done at the same time on
+    several threads can each tell which calls it made."""
+
+    def __init__(self) -> None:
+        self.calls: list[LLMCall] = []
+
+
 class LLM(Protocol):
-    """A language model that answers a prompt with an instance of a schema."""
+    """A language model that answers a prompt with an instance of a schema. Several threads may ask
+    it at once."""
 
     @property
     def name(self) -> str:
@@ -26,7 +36,8 @@ class LLM(Protocol):
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
-        """Every call made so far, in order, with the tokens the provider counted."""
+        """Every call that the thread asking for them has made so far, in order, with the tokens the
+        provider counted."""
         ...
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:

@@ -54,6 +54,7 @@ It takes the options of `check`, and:
 | `--extraction-model` | the `--model` | Anthropic model ID that extracts Claims from Articles |
 | `--dry-run` | off | Print the estimate and make no LLM call |
 | `-y`, `--yes` | off | Judge without asking to confirm the estimate |
+| `--concurrency` | `4` | The most LLM calls to [make at once](how-to/control-eval-cost.md#make-a-run-faster); the results are the same |
 | `--full-context` | off | Judge each Claim against the whole text of each Raw Source |
 | `--articles` | all | Judge only Articles whose path from `wiki_root` matches this pattern; `*` also crosses folders |
 | `--max-articles` | all | Judge at most this many Articles that link to a Raw Source, in path order |
@@ -66,8 +67,8 @@ Scores the evaluator on Planted Faults in a copy of the Wiki. Calls an LLM.
 uv run llm-wiki-eval bench [options] wiki_root
 ```
 
-It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and
-`--output` like `eval`, except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
+It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--concurrency`, `--wiki-dir`,
+`--raw-dir` and `--output` like `eval`, except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -129,8 +130,8 @@ uv run llm-wiki-eval labels judge [options] --ragtruth FILE
 Give both to score them in one run. `--ragtruth` takes a selection such as `ragtruth/selection.json`,
 which you [build from a download](../ragtruth/README.md) first.
 
-It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
-except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
+It takes `--model`, `--dry-run`, `--yes`, `--concurrency`, `--wiki-dir`, `--raw-dir` and `--output`
+like `eval`, except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
 label is valid and verified by a human. An interrupted run
 [resumes](how-to/control-eval-cost.md#resume-an-interrupted-run) when you run the same command again.
 

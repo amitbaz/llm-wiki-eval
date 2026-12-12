@@ -8,6 +8,11 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `eval`, `bench` and `labels judge` make several LLM calls at once, 4 unless you pass
+  `--concurrency`. The results and the cost are the same. With 16, a `bench` that took 2 hours is
+  estimated at about 8 minutes. When Anthropic is overloaded or you are over your rate limit, calls are
+  made again for a few minutes before the run stops
+  ([#79](https://github.com/amitbaz/llm-wiki-eval/issues/79)).
 - The review page of the `label-claims` skill also opens a contradictions file, so you can approve or
   reject each statement with both quotes in view
   ([#71](https://github.com/amitbaz/llm-wiki-eval/issues/71)).

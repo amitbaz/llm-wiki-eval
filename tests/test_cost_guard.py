@@ -446,6 +446,69 @@ def test_anthropic_llm_counts_cached_tokens_as_input_and_apart() -> None:
     assert read.calls_made == (LLMCall(1020, 7, cache_read_tokens=1000),)
 
 
+NO_HEADERS = dict[str, str]()
+
+
+@pytest.mark.parametrize("status", [429, 529])
+def test_anthropic_llm_waits_as_long_as_asked_when_the_api_is_busy(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+
+    answer = replying(busy=[(status, {"retry-after": "7"})] * 9).generate("question", Answer)
+
+    assert answer == Answer(answer="yes")
+    assert waits == [7] * 9
+
+
+def test_anthropic_llm_waits_longer_each_time_when_not_told_how_long(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+
+    replying(busy=[(529, NO_HEADERS)] * 9).generate("question", Answer)
+
+    assert len(waits) == 9
+    assert sum(waits) > 30
+
+
+def test_anthropic_llm_gives_up_when_the_api_stays_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+
+    with pytest.raises(anthropic.RateLimitError):
+        replying(busy=[(429, NO_HEADERS)] * 1000).generate("question", Answer)
+
+    assert 120 < sum(waits) < 600
+
+
+def test_anthropic_llm_does_not_wait_for_hours(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Such as until a spending limit is reset."""
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+
+    with pytest.raises(anthropic.RateLimitError):
+        replying(busy=[(429, {"retry-after": "86400"})] * 1000).generate("question", Answer)
+
+    assert waits == []
+
+
+def test_anthropic_llm_does_not_retry_other_errors_for_long(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+
+    with pytest.raises(anthropic.AuthenticationError):
+        replying(busy=[(401, NO_HEADERS)] * 1000).generate("question", Answer)
+    with pytest.raises(anthropic.InternalServerError):
+        replying(busy=[(500, NO_HEADERS)] * 1000).generate("question", Answer)
+
+    assert len(waits) == 2
+
+
 @pytest.mark.parametrize(
     ("model", "call", "dollars"),
     [
@@ -471,14 +534,20 @@ def replying(
     stop_reason: str = "end_turn",
     content: Sequence[str] = ('{"answer": "yes"}',),
     requests: list[dict[str, Any]] | None = None,
+    busy: Sequence[tuple[int, dict[str, str]]] = (),
     **usage: int,
 ) -> AnthropicLLM:
     """The real client, with the same fake reply to every request in place of the network. As in the
-    API, `input_tokens` leaves out those written to the cache or read from it."""
+    API, `input_tokens` leaves out those written to the cache or read from it. The first replies are
+    errors with the statuses and headers in `busy`."""
+    errors = iter(busy)
 
     def reply(request: httpx2.Request) -> httpx2.Response:
         if requests is not None:
             requests.append(json.loads(request.content))
+        if error := next(errors, None):
+            status, headers = error
+            return httpx2.Response(status, headers=headers, json={"error": {"message": "No."}})
         message = {
             "id": "msg_1",
             "type": "message",

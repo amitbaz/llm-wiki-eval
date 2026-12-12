@@ -275,6 +275,23 @@ def test_articles_that_do_not_fit_are_counted(
     assert f"{30 - shown} more" in results
 
 
+def test_articles_judged_at_once_fit_and_each_is_shown_done(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
+) -> None:
+    terminal = screen(width=100, height=24)
+    names = [f"a{number:02}" for number in range(30)]
+    llm = FakeLLM(claims={f"# {name}": [BLUE] for name in names}, pause=0.02)
+
+    run_eval(linked_wiki(make_wiki, *names), tmp_path / "out", llm, "--concurrency", "16")
+
+    frames = re.split(r"╭[^\n]*llm-wiki-eval", terminal.shown_err)[1:]
+    assert max(frame.count("\n") for frame in frames) < 24
+    assert re.search(r"\d+ more judging", terminal.shown_err)
+    assert max(frame.count(" judging ") for frame in frames) > 1
+    assert "30/30" in frames[-1]
+    assert "judging" not in frames[-1]
+
+
 def test_articles_with_similar_names_can_be_told_apart_at_80_columns(
     make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
 ) -> None:

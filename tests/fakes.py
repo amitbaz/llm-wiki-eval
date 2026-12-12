@@ -5,6 +5,8 @@ it is answering is read off the schema's fields and the prompt, as a model would
 """
 
 import re
+import threading
+import time
 import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -12,7 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLM, BrokenAnswerError, LLMCall, NotJudgedReason, Providers
+from llm_wiki_eval.core import LLM, BrokenAnswerError, CallLog, LLMCall, NotJudgedReason, Providers
 
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
@@ -73,27 +75,49 @@ class FakeLLM:
     fail_after: int | None = None
     """Answers this many calls, then raises `error`."""
     error: BaseException = field(default_factory=InterruptedRunError)
+    pause: float = 0
+    """Seconds each answer takes, so that calls made at once overlap."""
+    most_at_once: int = 0
+    """The most calls that were in progress at the same time."""
+    every_call: list[LLMCall] = field(default_factory=list[LLMCall])
+    """Those of all threads, in the order they started."""
+    _log: CallLog = field(default_factory=CallLog)
+    _running: int = 0
+    _cached: set[str] = field(default_factory=set[str])
+    _lock: threading.Lock = field(default_factory=threading.Lock)
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
+        return tuple(self._log.calls)
+
+    def _count(self, prompt: str, shared: str) -> None:
         """A token a word of each prompt, and ten for each answer. Like a provider, caches what is
-        marked as shared the first time, and finds it there after that."""
-        cached: set[str] = set()
-        calls: list[LLMCall] = []
-        for prompt, shared in zip(self.prompts, self.shared, strict=True):
-            size = len(shared.split())
-            written, read = (0, size) if shared in cached else (size, 0)
-            calls.append(LLMCall(len(prompt.split()), 10, written, read))
-            cached.add(shared)
-        return tuple(calls)
+        marked as shared, and finds it there once a call that did so was answered."""
+        size = len(shared.split())
+        written, read = (0, size) if shared in self._cached else (size, 0)
+        call = LLMCall(len(prompt.split()), 10, written, read)
+        self._log.calls.append(call)
+        self.every_call.append(call)
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
         assert prompt.startswith(shared)
-        if self.fail_after is not None and self.calls >= self.fail_after:
-            raise self.error
-        self.calls += 1
-        self.prompts.append(prompt)
-        self.shared.append(shared)
+        with self._lock:
+            if self.fail_after is not None and self.calls >= self.fail_after:
+                raise self.error
+            self.calls += 1
+            self.prompts.append(prompt)
+            self.shared.append(shared)
+            self._count(prompt, shared)
+            self._running += 1
+            self.most_at_once = max(self.most_at_once, self._running)
+        if self.pause:
+            time.sleep(self.pause)
+        with self._lock:
+            self._running -= 1
+            self._cached.add(shared)
+            return self._answer(prompt, schema)
+
+    def _answer[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         for texts, reason in self.broken.items():
             if all(text in prompt for text in texts):
                 raise BrokenAnswerError(reason)
