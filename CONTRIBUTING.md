@@ -27,6 +27,8 @@ with it: `uv run --extra baselines pytest`.
 
 `main` is protected: every change goes through a pull request, and the `checks` job must pass.
 
+To open one:
+
 1. Create a branch from `main`.
 2. Make one logical change, with tests for any change in behavior.
 3. Start each commit subject with a verb, such as "Add", "Fix" or "Remove", and end it with the issue
@@ -70,10 +72,10 @@ the commands, their options and exit codes, and the output files. Until 1.0.0, u
 Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
 
 1. Create the branch `release-X.Y.Z`.
-2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`. Skip this for 0.1.0, which is
-   already set.
+2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`.
 3. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
-   `## Unreleased` above it. Update the version in the README's install command.
+   `## Unreleased` above it. Update the version in the README's install command, and the notes in the
+   README and `docs/strengths-and-limits.md` that their numbers are newer than the last release.
 4. Open a pull request and merge it once `checks` passes.
 5. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
    the merged commit and publish the release:

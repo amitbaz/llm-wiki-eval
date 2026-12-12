@@ -23,7 +23,7 @@ _Avoid_: Citation, reference
 ## Judging
 
 **Claim**:
-One self-contained factual assertion extracted from an article — the unit that gets judged.
+One self-contained factual assertion extracted from an article. It is the unit that gets judged.
 _Avoid_: Statement, fact, sentence
 
 **Unchecked Sentence**:
@@ -43,7 +43,7 @@ The judgment of one claim against one raw source's passages: **Supported**, **Co
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:
-One reported problem in the wiki — a structural defect, unsupported claim, misattributed claim, or blended contradiction — with its location and evidence.
+One reported problem in the wiki, with its location and evidence: a structural defect, unsupported claim, misattributed claim, or blended contradiction.
 _Avoid_: Issue, error, warning
 
 **Faithfulness Score**:
@@ -53,11 +53,11 @@ _Avoid_: Accuracy, quality score
 ## Failure modes
 
 **Unsupported Claim**:
-A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted — and that is not a misattributed claim.
+A statement in an article that its linked raw sources do not support, whether invented, distorted, or contradicted, and that is not a misattributed claim.
 _Avoid_: Hallucination (too vague), error
 
 **Misattributed Claim**:
-A claim its linked raw sources don't support, but some other raw source in the wiki does — the fault is the article's raw links, not the claim.
+A claim its linked raw sources don't support, but some other raw source in the wiki does. The fault is the article's raw links, not the claim.
 _Avoid_: Wrong citation, wrong raw link
 
 **Blended Contradiction**:
@@ -87,7 +87,7 @@ The copy of the wiki that a benchmark plants no faults in. Every finding on it i
 _Avoid_: Clean copy, control
 
 **Answer Key**:
-The list of planted faults for one benchmark run — type and location — that findings are scored against.
+The list of planted faults for one benchmark run, with the type and location of each, that findings are scored against.
 _Avoid_: Ground truth, gold set
 
 **Baseline**:
@@ -95,7 +95,7 @@ An off-the-shelf metric, such as Ragas Faithfulness, scored against the same ans
 _Avoid_: Competitor, reference
 
 **Labeled Claim**:
-A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, how well comparative claims are told apart, and how often the judge is right.
+A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes which of these claims are mistakes in the unmodified wiki, how well comparative claims are told apart, and how often the judge is right.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:
