@@ -13,6 +13,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
   out the planted detail, or the judge accepted the Claim. `bench.json` lists the outcome of every
   Planted Fault ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
+  not judged, with the reason, and show how many Claims were judged and supported beside each
+  Faithfulness Score. The report also says that Omissions are not measured
+  ([#60](https://github.com/amitbaz/llm-wiki-eval/issues/60)).
 
 ### Changed
 
