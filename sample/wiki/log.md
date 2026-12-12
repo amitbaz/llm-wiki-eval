@@ -122,3 +122,42 @@
 - Disposition: New
 - Raw: raw/monetary-policy/2024-09-18-fomc-statement.md
 - Raw: raw/monetary-policy/2024-09-18-chair-press-conference-transcript.md
+
+## [2026-12-12] ingest | CHAPEA Mission 2
+- Disposition: New
+- Raw: raw/mars-analog/2025-11-25-chapea-crew-begins-second-mission.md
+- Raw: raw/mars-analog/2026-05-07-mars-mission-marks-200-days-inside-habitat.md
+- Raw: raw/mars-analog/2026-10-19-mars-crew-marks-one-year-inside-habitat.md
+- Raw: raw/mars-analog/2026-12-11-hwhap-transcript-chapea-2-back-on-earth.md
+
+## [2026-12-12] ingest | The CHAPEA Program
+- Disposition: New
+- Raw: raw/mars-analog/2021-02-04-about-chapea.md
+- Raw: raw/mars-analog/2023-02-28-chapea-mission-1.md
+- Raw: raw/mars-analog/2023-02-28-chapea-habitat.md
+- Raw: raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md
+
+## [2026-12-12] ingest | Communication Delay
+- Disposition: New
+- Raw: raw/mars-analog/2025-12-05-hwhap-transcript-chapea-mission-2.md
+- Raw: raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md
+- Raw: raw/mars-analog/2026-12-11-hwhap-transcript-chapea-2-back-on-earth.md
+- Raw: raw/mars-analog/2025-11-25-chapea-crew-begins-second-mission.md
+- Raw: raw/mars-analog/2026-10-19-mars-crew-marks-one-year-inside-habitat.md
+
+## [2026-12-12] ingest | Life in the Habitat
+- Disposition: New
+- Raw: raw/mars-analog/2025-12-05-hwhap-transcript-chapea-mission-2.md
+- Raw: raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md
+- Raw: raw/mars-analog/2026-12-11-hwhap-transcript-chapea-2-back-on-earth.md
+
+## [2026-12-12] ingest | The Mars Dune Alpha Habitat
+- Disposition: New
+- Raw: raw/mars-analog/2023-02-28-chapea-habitat.md
+- Raw: raw/mars-analog/2021-02-04-about-chapea.md
+- Raw: raw/mars-analog/2026-12-11-hwhap-transcript-chapea-2-back-on-earth.md
+
+## [2026-12-12] ingest | Selecting an Analog Crew
+- Disposition: New
+- Raw: raw/mars-analog/2025-12-05-hwhap-transcript-chapea-mission-2.md
+- Raw: raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md

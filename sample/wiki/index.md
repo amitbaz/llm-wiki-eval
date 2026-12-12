@@ -41,3 +41,16 @@ The Federal Reserve's interest rate decisions and strategy, compiled from FOMC s
 | [Longer-Run Goals and Strategy](monetary-policy/longer-run-goals-and-strategy.md) | The FOMC publishes a statement of its longer-run goals and strategy, first adopted on January 24, 2012 and reviewed each January | 2026-12-12 |
 | [The Neutral Rate](monetary-policy/neutral-rate.md) | The neutral rate is the level of the policy rate that neither restrains nor stimulates the economy | 2026-12-12 |
 | [The September 2024 Rate Cut](monetary-policy/september-2024-rate-cut.md) | On September 18, 2024 the FOMC lowered its policy rate by ½ percentage point, to 4¾ percent to 5 percent | 2026-12-12 |
+
+## mars-analog
+
+NASA's CHAPEA simulated Mars missions, compiled from NASA articles and podcast transcripts.
+
+| Article | Summary | Updated |
+|---------|---------|---------|
+| [CHAPEA Mission 2](mars-analog/chapea-mission-2.md) | CHAPEA Mission 2 was NASA's second 378-day simulated Mars mission | 2026-12-12 |
+| [The CHAPEA Program](mars-analog/chapea-program.md) | CHAPEA (Crew Health and Performance Exploration Analog) is a series of NASA missions that simulate year-long stays on Mars | 2026-12-12 |
+| [Communication Delay](mars-analog/communication-delay.md) | Signals between Earth and Mars take minutes to arrive, so a Mars crew cannot talk with mission control in real time | 2026-12-12 |
+| [Life in the Habitat](mars-analog/life-in-the-habitat.md) | The crew of CHAPEA Mission 2 described their days before, during and after a year in a simulated Mars habitat | 2026-12-12 |
+| [The Mars Dune Alpha Habitat](mars-analog/mars-dune-alpha-habitat.md) | Mars Dune Alpha is the 3D-printed habitat where CHAPEA crews live | 2026-12-12 |
+| [Selecting an Analog Crew](mars-analog/selecting-an-analog-crew.md) | NASA chose the crew for CHAPEA Mission 2 much as it chooses astronauts, with educational and medical requirements and testing at Johnson Space Center | 2026-12-12 |
