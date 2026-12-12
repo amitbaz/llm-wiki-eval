@@ -49,6 +49,7 @@ from llm_wiki_eval.cli.help import Parser
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
     Models,
+    NoCredentialsError,
     ProviderError,
     default_providers,
 )
@@ -643,7 +644,9 @@ def main(
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         _print_error(str(error))
-        if args.command != "check" and not isinstance(error, (CheckError, OSError)):
+        if args.command != "check" and not isinstance(
+            error, (CheckError, OSError, NoCredentialsError)
+        ):
             print(HOW_TO_RESUME, file=sys.stderr)
         return 2
     except KeyboardInterrupt:

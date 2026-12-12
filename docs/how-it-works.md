@@ -71,7 +71,7 @@ also miss a negation that was lost.
 
 ### When the LLM gives no usable answer
 
-An answer can be cut off, refused or unreadable. The same question would probably get the same answer,
+An answer can be cut off, refused or unreadable, or a question can be too long for the LLM. The same question would probably get the same answer,
 so it is not asked again, also not when an interrupted run is resumed. If it happens in the
 first call that extracts Claims, the Article is not judged. In the second call, the
 sentences left out stay unchecked, and the others keep their first Claims. If it happens at any step of

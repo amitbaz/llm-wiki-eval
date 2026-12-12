@@ -211,6 +211,8 @@ class NotJudgedReason(StrEnum):
     CUT_OFF_ANSWER = "cut_off_answer"
     REFUSED_ANSWER = "refused_answer"
     UNREADABLE_ANSWER = "unreadable_answer"
+    PROMPT_TOO_LONG = "prompt_too_long"
+    """The LLM gave no answer, because the question does not fit its context window."""
 
 
 class NotJudgedClaim(FrozenModel):
@@ -263,7 +265,7 @@ class ArticleResult(FrozenModel):
 
 
 class BrokenAnswerError(Exception):
-    """The LLM answered one question with nothing usable. Other questions can still be answered, so
+    """The LLM gave nothing usable for one question. Other questions can still be answered, so
     unlike a lost connection this need not stop a run."""
 
     def __init__(self, reason: NotJudgedReason) -> None:

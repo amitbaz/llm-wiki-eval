@@ -1,6 +1,7 @@
 """`eval` shows an estimate and asks before it spends on LLM calls."""
 
 import json
+import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -289,6 +290,45 @@ def test_judge_prompt_size_is_on_record() -> None:
     assert abs(len(prompt) - JUDGE_PROMPT_CHARS) <= JUDGE_PROMPT_CHARS // 10
 
 
+@pytest.mark.parametrize("command", ["eval", "bench", "labels judge"])
+def test_a_run_without_an_api_key_stops_before_it_starts(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    for name in [name for name in os.environ if name.startswith("ANTHROPIC_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("HOME", str(tmp_path / "no-profiles"))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    article = "# A\n\n> Raw: [o](../raw/o.md)\n\nWidgets are blue.\n"
+    wiki = make_wiki({"wiki/a.md": article, "raw/o.md": RAW})
+    labels = tmp_path / "labels.json"
+    label = {
+        "claim": "Widgets are blue.",
+        "article": "wiki/a.md",
+        "article_quote": "Widgets are blue.",
+        "comparative": False,
+        "verdict": "supported",
+        "reason": "It says so.",
+        "evidence": [{"raw_source": "raw/o.md", "quote": "Widgets are blue."}],
+        "proposed_by": {"model": "some-model-1", "agent": "codex"},
+        "verified_by": "human",
+    }
+    labels.write_text(json.dumps({"schema_version": 1, "labels": [label]}), encoding="utf-8")
+    arguments = [*command.split(), str(wiki), *([str(labels)] if "labels" in command else [])]
+
+    status = main([*arguments, "-o", str(tmp_path / "out"), "--yes"], make_baseline=lambda _: None)
+
+    assert status == 2
+    error = capsys.readouterr().err
+    assert "ANTHROPIC_API_KEY" in error
+    assert "Claims judged so far" not in error
+    assert not (tmp_path / "cache").exists(), "nothing was indexed"
+
+
 def test_dry_run_needs_no_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
@@ -562,4 +602,35 @@ def replying(
 
     http_client = httpx2.Client(transport=httpx2.MockTransport(reply))
     client = anthropic.Anthropic(api_key="not-a-key", http_client=http_client)
+    return AnthropicLLM("claude-haiku-5-5", client=client)
+
+
+TOO_LONG = "prompt is too long: 1200000 tokens > 1000000 maximum"
+
+
+@pytest.mark.parametrize(
+    ("status", "message"), [(400, TOO_LONG), (413, "Request exceeds the maximum size")]
+)
+def test_a_prompt_rejected_for_its_length_is_one_question_without_an_answer(
+    status: int, message: str
+) -> None:
+    llm = rejecting(status, message)
+
+    with pytest.raises(BrokenAnswerError) as raised:
+        llm.generate("A question", Answer)
+
+    assert raised.value.reason is NotJudgedReason.PROMPT_TOO_LONG
+
+
+def test_another_rejected_request_stops_the_run() -> None:
+    with pytest.raises(anthropic.BadRequestError):
+        rejecting(400, "Your credit balance is too low").generate("A question", Answer)
+
+
+def rejecting(status: int, message: str) -> AnthropicLLM:
+    error = {"type": "error", "error": {"type": "invalid_request_error", "message": message}}
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(status, json=error))
+    client = anthropic.Anthropic(
+        api_key="not-a-key", http_client=httpx2.Client(transport=transport)
+    )
     return AnthropicLLM("claude-haiku-5-5", client=client)

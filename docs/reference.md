@@ -232,8 +232,9 @@ Fields of `findings.json`:
 | `cut_off_answer` | The LLM's answer was cut off, for example because it was too long |
 | `refused_answer` | The LLM refused to answer |
 | `unreadable_answer` | The LLM's answer was not in the format asked for |
+| `prompt_too_long` | The question did not fit the LLM's context window, for example with `--full-context` |
 
-The last three also apply to Claims. The run goes on after such an answer. A problem that every call
+The last four also apply to Claims. The run goes on after each. A problem that every call
 would have, such as a wrong API key, no credit or a lost connection, stops the run instead.
 
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats

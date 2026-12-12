@@ -36,7 +36,7 @@ HOW_TO_RESUME = "Claims judged so far are saved. Run the same command again to r
 
 STOPPING = "Stopping: waiting a few seconds for LLM calls in progress. Ctrl-C again stops now."
 
-ARTICLE_NOT_JUDGED = "Not judged: broken LLM answer"
+ARTICLE_NOT_JUDGED = "Not judged: no usable LLM answer"
 
 
 def tokens(count: int) -> str:

@@ -86,6 +86,12 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
+- Without an API key, `eval`, `bench` and `labels judge` now say to set `ANTHROPIC_API_KEY` and stop
+  before they start, instead of showing a Python traceback
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
+- A question that is too long for the model no longer stops the run. Its Claim or Article is shown as
+  not judged, with the reason `prompt_too_long`
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 - `bench` no longer counts a Planted Fault as caught by a Claim about another part of its sentence when
   the LLM's quote was not in the Article. `findings.json` marks such Claims with
   `sentence_quoted_instead` ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).

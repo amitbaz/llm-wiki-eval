@@ -2,6 +2,7 @@
 
 import os
 import random
+import re
 import threading
 import time
 from collections.abc import Sequence
@@ -120,6 +121,10 @@ class ProviderError(Exception):
     """A provider cannot be used at all, so the run cannot go on."""
 
 
+class NoCredentialsError(ProviderError):
+    """No LLM call can be made, so the run does not start."""
+
+
 _BUSY_WAITS = (1, 2, 4, 8, 15, 30, 45, 60, 60, 60)
 """Seconds to wait before each retry while the API is overloaded or over the account's rate limit,
 unless it says how long. Both pass in minutes; after about five, the run stops."""
@@ -157,6 +162,19 @@ _BROKEN_BY = {
 """Stop reasons after which there is no whole answer to read."""
 
 
+_TOO_LONG_RE = re.compile(r"prompt is too long|exceeds? context limit", re.IGNORECASE)
+"""How the API words the one error 400 that is about a prompt's length."""
+
+
+def _is_too_long(error: anthropic.APIError) -> bool:
+    """Whether only this prompt was refused, for its length, and others can still be answered."""
+    if not isinstance(error, anthropic.APIStatusError):
+        return False
+    return error.status_code == 413 or (
+        error.status_code == 400 and _TOO_LONG_RE.search(str(error)) is not None
+    )
+
+
 def _content(prompt: str, shared: str) -> str | list[TextBlockParam]:
     """The prompt, its shared start marked to be cached. The API ignores the mark on a start too
     short to cache."""
@@ -188,11 +206,24 @@ class AnthropicLLM:
     def name(self) -> str:
         return self._model
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
+    def require_credentials(self) -> None:
+        """Raises `NoCredentialsError` when the SDK finds none, which it would only notice at the
+        first call."""
+        client = self._connected()
+        headers = {name.lower() for name, value in client.default_headers.items() if value}
+        if client.credentials is None and not headers & {"x-api-key", "authorization"}:
+            raise NoCredentialsError(
+                "no API key for Anthropic: set ANTHROPIC_API_KEY, then run the same command again"
+            )
+
+    def _connected(self) -> anthropic.Anthropic:
         with self._making_client:
             # One for all threads, which share its connections.
-            client = self._client = self._client or anthropic.Anthropic()
-        message = self._ask(client, prompt, schema, shared)
+            self._client = self._client or anthropic.Anthropic()
+            return self._client
+
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
+        message = self._ask(self._connected(), prompt, schema, shared)
         usage = message.usage
         written = usage.cache_creation_input_tokens or 0
         read = usage.cache_read_input_tokens or 0
@@ -234,6 +265,8 @@ class AnthropicLLM:
                     },
                 )
             except anthropic.APIError as error:
+                if _is_too_long(error):
+                    raise BrokenAnswerError(NotJudgedReason.PROMPT_TOO_LONG) from error
                 failures += 1
                 wait = _wait_before_retry(error, failures)
                 if wait is None:
@@ -278,4 +311,5 @@ class LocalEmbedder:
 
 def default_providers(model: str) -> Providers:
     """The Anthropic model of this ID, and the local embedder."""
-    return Providers(llm=AnthropicLLM(model), embedder=LocalEmbedder())
+    llm = AnthropicLLM(model)
+    return Providers(llm=llm, embedder=LocalEmbedder(), require_ready=llm.require_credentials)

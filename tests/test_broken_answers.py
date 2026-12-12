@@ -63,6 +63,7 @@ def run(wiki: Path, out: Path, llm: FakeLLM) -> dict[str, Any]:
         (CUT_OFF, "The LLM's answer was cut off."),
         (REFUSED, "The LLM refused to answer."),
         (UNREADABLE, "The LLM's answer could not be read."),
+        (NotJudgedReason.PROMPT_TOO_LONG, "The question was too long for the LLM."),
     ],
 )
 def test_an_article_whose_extraction_got_a_broken_answer_is_not_judged(
@@ -146,7 +147,7 @@ def test_the_command_says_what_was_not_judged(
 
     printed = capsys.readouterr()
     assert status == 0
-    assert "      Not judged: broken LLM answer\n" in printed.err
+    assert "      Not judged: no usable LLM answer\n" in printed.err
     assert "      0 Claims, 1 not judged, 0 Findings, Faithfulness Score n/a\n" in printed.err
     assert "Not judged: 1 Article, 1 Claim. The report says why.\n" in printed.out
 

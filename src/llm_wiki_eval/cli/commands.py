@@ -264,6 +264,7 @@ def judge_labels(
     )
     if confirm is not None and not confirm(expected):
         return None
+    providers.require_ready()
 
     with _resumable(cache, run) as checkpoints:
 
@@ -351,10 +352,11 @@ def evaluate(
     run = evaluation_key(wiki, selection, providers, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
-    if confirm is not None and not confirm(
-        replace(_estimate(wiki, retrieval, selection), concurrency=concurrency)
-    ):
+    expected = replace(_estimate(wiki, retrieval, selection), concurrency=concurrency)
+    if confirm is not None and not confirm(expected):
         return None
+    if expected.calls:
+        providers.require_ready()
     with _resumable(cache, run) as checkpoints:
         document = _judge(
             wiki,
@@ -662,6 +664,7 @@ def bench(
             )
             if not confirm(expected):
                 return None
+        providers.require_ready()
 
         checkpoints = resumable.enter_context(_resumable(cache, run))
 

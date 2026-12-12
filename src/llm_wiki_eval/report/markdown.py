@@ -36,6 +36,7 @@ _NOT_JUDGED_REASONS = {
     NotJudgedReason.CUT_OFF_ANSWER: "The LLM's answer was cut off.",
     NotJudgedReason.REFUSED_ANSWER: "The LLM refused to answer.",
     NotJudgedReason.UNREADABLE_ANSWER: "The LLM's answer could not be read.",
+    NotJudgedReason.PROMPT_TOO_LONG: "The question was too long for the LLM.",
 }
 
 

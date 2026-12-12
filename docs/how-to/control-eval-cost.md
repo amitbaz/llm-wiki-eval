@@ -107,7 +107,7 @@ If a run stops early (a lost connection, Ctrl-C, a crash), run the same command 
 were already judged are kept, and only the rest are judged. The estimate still covers the whole run,
 so less is left than it says.
 
-A cut-off, refused or unreadable LLM answer does not stop the run. The Article or Claim is listed in
+A cut-off, refused or unreadable LLM answer, or a question too long for the LLM, does not stop the run. The Article or Claim is listed in
 the report as not judged, and resuming does not ask about it again. To ask again, run `eval` again once
 it has finished.
 

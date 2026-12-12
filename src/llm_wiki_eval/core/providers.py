@@ -1,5 +1,5 @@
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -44,8 +44,9 @@ class LLM(Protocol):
         """`shared` is the start of the prompt, up to where it differs from that of other calls.
 
         The provider may cache it, which costs a little more the first time and much less after.
-        Raises `BrokenAnswerError` for an answer that is cut off, refused or not in the schema; any
-        other error means that no question can be answered now."""
+        Raises `BrokenAnswerError` for an answer that is cut off, refused or not in the schema, and
+        for a prompt that is too long. Any other error means that no question can be answered
+        now."""
         ...
 
 
@@ -70,6 +71,9 @@ class Providers:
     """Judges Claims, and extracts them too unless there is an `extraction_llm`."""
     embedder: Embedder
     extraction_llm: LLM | None = None
+    require_ready: Callable[[], None] = lambda: None
+    """Raises an error when no call can be made, such as for want of an API key. Asked once a run is
+    sure to make LLM calls, before it does any work."""
 
     @property
     def extractor(self) -> LLM:
