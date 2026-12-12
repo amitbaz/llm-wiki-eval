@@ -85,6 +85,14 @@ frozen: Planted Faults are always applied to a copy, never to these files. `wiki
 Claude Opus 5.5 and verified by a human. One is Contradicted, a real mistake in the compiled Wiki:
 `accessing-survey-results.md` calls the array from `getPlainData()` flat, but it can be nested.
 
+## Contradictions
+
+`contradictions.json` holds 9 statements that one linked Raw Source supports and another contradicts,
+for `bench --contradictions` to plant: 4 in the SurveyJS Articles, 2 each in `mars-analog` and
+`python-packaging`, and 1 in `earthquakes`. Claude Opus 5.5 proposed them, and a human verified each
+one. An independent LLM review, by Claude Sonnet 5.5, served as a second opinion. Only the human's
+decision counts.
+
 ## Licences
 
 Every Raw Source may be shared here. Each licence was read at its source on 2026-12-12, except the

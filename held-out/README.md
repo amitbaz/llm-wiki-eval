@@ -56,6 +56,19 @@ ingest log.
 | `high-tide-flooding.md` | `2015` | The year comes from a source's Published date, not its text. |
 | `async-fn-in-traits.md` | "some type that behaves like this" | The Article's own paraphrase, in quotation marks. |
 
+## Labeled Claims and contradictions
+
+| File | Holds | Used by |
+| --- | --- | --- |
+| `labels.json` | 20 Labeled Claims from all five topics: 17 Supported, 3 Not Found | `bench --labels`, `labels judge` |
+| `contradictions.json` | 11 statements that one linked Raw Source supports and another contradicts: 5 in `digital-identity`, 3 in `kubernetes`, 2 in `supreme-court`, 1 in `rust-language` | `bench --contradictions` |
+
+The 3 Not Found Claims are real mistakes: the Articles say more than their Raw Sources do. They stay as
+they are, because this Wiki is frozen.
+
+Claude Opus 5.5 proposed every entry, and a human verified each one. An independent LLM review, by
+Claude Sonnet 5.5, served as a second opinion. Only the human's decision counts.
+
 ## Licences
 
 Every Raw Source may be shared here. Each licence was read at its source on 2026-12-12.
