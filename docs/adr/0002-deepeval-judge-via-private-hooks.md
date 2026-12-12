@@ -4,5 +4,5 @@ We judge claims with DeepEval's `FaithfulnessMetric` because it is the only cand
 
 ## Considered Options
 
-- **DeepEval public API, one test case per claim** — fully supported, but ~3 LLM calls per claim and truths extraction still runs.
-- **Ragas Faithfulness + our own contradiction prompt** — clean public API for custom claims, but binary verdicts only and a 452 MB LangChain-heavy install. Kept as an optional benchmark baseline (`[baselines]` extra) instead.
+- **DeepEval public API, one test case per claim:** fully supported, but ~3 LLM calls per claim and truths extraction still runs.
+- **Ragas Faithfulness + our own contradiction prompt:** clean public API for custom claims, but binary verdicts only and a 452 MB LangChain-heavy install. Kept as an optional benchmark baseline (`[baselines]` extra) instead.
