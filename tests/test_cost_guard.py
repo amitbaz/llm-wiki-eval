@@ -1,13 +1,12 @@
 """`eval` shows an estimate and asks before it spends on LLM calls."""
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import anthropic
+import httpx2
 import pytest
 from conftest import RAW, MakeWiki
 from fakes import FakeLLM, providers_with
@@ -16,7 +15,7 @@ from pydantic import BaseModel
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli import check, evaluate, main
 from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM, cost_usd
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS, Judge
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue. Widgets are round.\n"
@@ -202,10 +201,11 @@ SAMPLE = Path(__file__).parent.parent / "sample"
 
 
 def test_estimate_is_close_to_the_recorded_run_of_the_sample(tmp_path: Path) -> None:
-    """The run of 2026-12-12 in docs/results, from before prompts were cached."""
+    """The run of 2026-12-12 in docs/results, from before prompts were cached and when the sample
+    had only its SurveyJS Articles."""
     claims, llm_calls, input_tokens, output_tokens = 214, 414, 1_716_412, 73_746
 
-    estimate = estimate_of(SAMPLE, tmp_path / "out")
+    estimate = estimate_of(SAMPLE, tmp_path / "out", "wiki/surveyjs/*")
 
     for expected, measured in (
         (estimate.claims, claims),
@@ -372,37 +372,8 @@ class Answer(BaseModel):
     answer: str
 
 
-@dataclass
-class FakeMessages:
-    """The Anthropic Messages API: always the same reply, with these tokens."""
-
-    usage: SimpleNamespace
-    requests: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
-
-    def parse(self, **request: Any) -> SimpleNamespace:
-        self.requests.append(request)
-        return SimpleNamespace(
-            parsed_output=Answer(answer="yes"), stop_reason="end_turn", usage=self.usage
-        )
-
-
-def reported(fresh: int, output: int, written: int | None, read: int | None) -> SimpleNamespace:
-    """Usage as the API reports it: `input_tokens` leaves out those written or read."""
-    return SimpleNamespace(
-        input_tokens=fresh,
-        output_tokens=output,
-        cache_creation_input_tokens=written,
-        cache_read_input_tokens=read,
-    )
-
-
-def anthropic_llm(messages: FakeMessages) -> AnthropicLLM:
-    client = SimpleNamespace(messages=messages)
-    return AnthropicLLM("claude-haiku-5-5", client=cast(anthropic.Anthropic, client))
-
-
 def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
-    llm = anthropic_llm(FakeMessages(reported(120, 7, None, None)))
+    llm = replying()
 
     llm.generate("question", Answer)
     llm.generate("question", Answer)
@@ -410,14 +381,50 @@ def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
     assert llm.calls_made == (LLMCall(120, 7), LLMCall(120, 7))
 
 
+@pytest.mark.parametrize(
+    ("stop_reason", "content", "reason"),
+    [
+        ("max_tokens", ['{"answer": "ye'], NotJudgedReason.CUT_OFF_ANSWER),
+        ("max_tokens", [], NotJudgedReason.CUT_OFF_ANSWER),
+        ("model_context_window_exceeded", ['{"ans'], NotJudgedReason.CUT_OFF_ANSWER),
+        ("refusal", ["I can't help with that."], NotJudgedReason.REFUSED_ANSWER),
+        ("refusal", [], NotJudgedReason.REFUSED_ANSWER),
+        ("end_turn", ["yes"], NotJudgedReason.UNREADABLE_ANSWER),
+        ("end_turn", ['{"reply": "yes"}'], NotJudgedReason.UNREADABLE_ANSWER),
+        ("end_turn", [], NotJudgedReason.UNREADABLE_ANSWER),
+    ],
+)
+def test_anthropic_llm_recognizes_a_broken_answer_and_counts_its_tokens(
+    stop_reason: str, content: list[str], reason: NotJudgedReason
+) -> None:
+    llm = replying(stop_reason, content)
+
+    with pytest.raises(BrokenAnswerError) as broken:
+        llm.generate("question", Answer)
+
+    assert broken.value.reason is reason
+    assert llm.calls_made == (LLMCall(120, 7),)
+
+
+def test_anthropic_llm_reads_an_answer_in_the_schema_it_asked_for() -> None:
+    requests: list[dict[str, Any]] = []
+
+    answer = replying(requests=requests).generate("question", Answer)
+
+    assert answer == Answer(answer="yes")
+    [request] = requests
+    assert request["output_config"]["format"]["type"] == "json_schema"
+    assert list(request["output_config"]["format"]["schema"]["properties"]) == ["answer"]
+
+
 def test_anthropic_llm_marks_the_shared_start_of_a_prompt_as_cacheable() -> None:
-    messages = FakeMessages(reported(1, 1, 0, 0))
-    llm = anthropic_llm(messages)
+    requests: list[dict[str, Any]] = []
+    llm = replying(requests=requests)
 
     llm.generate("The source. The claim.", Answer, shared="The source.")
     llm.generate("The source. The claim.", Answer)
 
-    marked, plain = (request["messages"][0]["content"] for request in messages.requests)
+    marked, plain = (request["messages"][0]["content"] for request in requests)
     assert marked == [
         {"type": "text", "text": "The source.", "cache_control": {"type": "ephemeral"}},
         {"type": "text", "text": " The claim."},
@@ -426,8 +433,8 @@ def test_anthropic_llm_marks_the_shared_start_of_a_prompt_as_cacheable() -> None
 
 
 def test_anthropic_llm_counts_cached_tokens_as_input_and_apart() -> None:
-    written = anthropic_llm(FakeMessages(reported(20, 7, 1000, 0)))
-    read = anthropic_llm(FakeMessages(reported(20, 7, 0, 1000)))
+    written = replying(input_tokens=20, cache_creation_input_tokens=1000)
+    read = replying(input_tokens=20, cache_read_input_tokens=1000)
 
     for llm in (written, read):
         llm.generate("question", Answer)
@@ -455,3 +462,32 @@ def test_anthropic_llm_counts_cached_tokens_as_input_and_apart() -> None:
 )
 def test_cached_tokens_have_their_own_prices(model: str, call: LLMCall, dollars: float) -> None:
     assert cost_usd((call,), model) == pytest.approx(dollars)
+
+
+def replying(
+    stop_reason: str = "end_turn",
+    content: Sequence[str] = ('{"answer": "yes"}',),
+    requests: list[dict[str, Any]] | None = None,
+    **usage: int,
+) -> AnthropicLLM:
+    """The real client, with the same fake reply to every request in place of the network. As in the
+    API, `input_tokens` leaves out those written to the cache or read from it."""
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        if requests is not None:
+            requests.append(json.loads(request.content))
+        message = {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-haiku-5-5",
+            "content": [{"type": "text", "text": text} for text in content],
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 120, "output_tokens": 7, **usage},
+        }
+        return httpx2.Response(200, json=message)
+
+    http_client = httpx2.Client(transport=httpx2.MockTransport(reply))
+    client = anthropic.Anthropic(api_key="not-a-key", http_client=http_client)
+    return AnthropicLLM("claude-haiku-5-5", client=client)

@@ -9,6 +9,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from pydantic import computed_field
+
 from llm_wiki_eval.bench.labels import Evidence, LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
@@ -22,6 +24,7 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.core import (
     LLM,
+    BrokenAnswerError,
     Claim,
     FrozenModel,
     JointVerdict,
@@ -29,6 +32,7 @@ from llm_wiki_eval.core import (
     LLMCall,
     LLMUsage,
     Location,
+    NotJudgedClaim,
     SourceVerdict,
     Verdict,
 )
@@ -87,7 +91,7 @@ class Disagreement(FrozenModel):
 
 class JudgeScore(FrozenModel):
     """The judge's Verdicts compared with the expected ones. "Unsupported" is either Contradicted
-    or Not Found."""
+    or Not Found. Claims that were not judged are in none of the counts but the first two."""
 
     claims: int
     verdicts: dict[Verdict, int]
@@ -106,10 +110,17 @@ class JudgeScore(FrozenModel):
     """Caught, but with the wrong kind: expected Contradicted, judged Not Found."""
     not_found_as_contradicted: int
     """Caught, but with the wrong kind: expected Not Found, judged Contradicted."""
+    claims_not_judged: tuple[NotJudgedClaim, ...]
+    """Those a broken LLM answer left without a Verdict."""
     disagreements: tuple[Disagreement, ...]
     raw_sources: dict[str, str]
     """The text of each Raw Source a disagreement was judged against, by path."""
     usage: LLMUsage
+
+    @computed_field
+    @property
+    def unjudged_claims(self) -> int:
+        return len(self.claims_not_judged)
 
 
 class JudgeResults(FrozenModel):
@@ -175,10 +186,10 @@ def expected_judge_calls(cases: Sequence[JudgeCase]) -> tuple[LLMCall, ...]:
 
 def judge_cases(
     llm: LLM, cases: Sequence[JudgeCase], progress: Progress
-) -> tuple[JudgedClaim, ...]:
-    """The judge's Verdicts on each Claim, in the order given. Claims that share Raw Sources are
-    judged one after another, to find them in the provider's prompt cache. `progress` is
-    told of each Claim as if it were an Article of its own."""
+) -> tuple[JudgedClaim | NotJudgedClaim, ...]:
+    """The judge's Verdicts on each Claim, in the order given, or why it has none. Claims that share
+    Raw Sources are judged one after another, to find them in the provider's prompt cache.
+    `progress` is told of each Claim as if it were an Article of its own."""
     judge, comparison = Judge(llm), ComparisonJudge(llm)
     judged_against = [case.judged_against for case in cases]
     shared = shared_texts(judged_against)
@@ -204,24 +215,31 @@ def judge_cases(
             )
         return JudgedClaim(claim=case.claim, verdicts=tuple(verdicts))
 
-    results: dict[int, JudgedClaim] = {}
+    results: dict[int, JudgedClaim | NotJudgedClaim] = {}
     for number, position in enumerate(judging_order(judged_against), start=1):
         case = cases[position]
         progress.article_started(case.claim.location.path, number, len(cases))
-        results[position] = judged(case)
+        try:
+            results[position] = judged(case)
+        except BrokenAnswerError as error:
+            results[position] = NotJudgedClaim(claim=case.claim, reason=error.reason)
     return tuple(results[position] for position in range(len(cases)))
 
 
 def score_judge(
-    cases: Sequence[JudgeCase], judged: Sequence[JudgedClaim], usage: LLMUsage
+    cases: Sequence[JudgeCase], judged: Sequence[JudgedClaim | NotJudgedClaim], usage: LLMUsage
 ) -> JudgeScore:
     """Compares what `judge_cases` gave for the same cases with the expected Verdicts."""
-    pairs = [(case, claim, _overall(claim)) for case, claim in zip(cases, judged, strict=True)]
+    pairs = [
+        (case, claim, _overall(claim))
+        for case, claim in zip(cases, judged, strict=True)
+        if isinstance(claim, JudgedClaim)
+    ]
     counts = Counter((case.expected, verdict) for case, _, verdict in pairs)
     expected = Counter(case.expected for case in cases)
-    supported = expected[Verdict.SUPPORTED]
+    supported = sum(case.expected is Verdict.SUPPORTED for case, _, _ in pairs)
     passed = counts[Verdict.SUPPORTED, Verdict.SUPPORTED]
-    unsupported = len(cases) - supported
+    unsupported = len(pairs) - supported
     caught = unsupported - sum(
         counts[verdict, Verdict.SUPPORTED] for verdict in (Verdict.CONTRADICTED, Verdict.NOT_FOUND)
     )
@@ -239,6 +257,7 @@ def score_judge(
         passed_share=_share(passed, supported),
         contradicted_as_not_found=counts[Verdict.CONTRADICTED, Verdict.NOT_FOUND],
         not_found_as_contradicted=counts[Verdict.NOT_FOUND, Verdict.CONTRADICTED],
+        claims_not_judged=tuple(each for each in judged if isinstance(each, NotJudgedClaim)),
         disagreements=tuple(
             Disagreement(
                 claim=case.claim,

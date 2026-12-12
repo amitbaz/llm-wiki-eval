@@ -16,6 +16,8 @@ Routes after `judge`:
 - Not Found in all, again -> search the Raw Sources the Article does not link to. One supports the
   Claim -> Misattributed Claim, none -> Unsupported Claim;
 - otherwise -> done.
+
+A broken LLM answer ends the flow at any step: the Article or Claim is then not judged.
 """
 
 import operator
@@ -38,6 +40,8 @@ from llm_wiki_eval.core import (
     JudgedClaim,
     LLMCall,
     MisattributedClaim,
+    NotJudgedClaim,
+    NotJudgedReason,
     SourceVerdict,
     UnsupportedClaim,
     Verdict,
@@ -51,12 +55,16 @@ class ExtractionState(TypedDict):
     path: str
     """The Article's."""
     claims: NotRequired[tuple[Claim, ...]]
+    not_judged: NotRequired[NotJudgedReason]
+    """Set instead of `claims` when an LLM answer was broken."""
     took: NotRequired[Took]
 
 
 @dataclass(frozen=True)
 class Extraction:
     claims: tuple[Claim, ...]
+    not_judged: NotJudgedReason | None
+    """Why the Article has no Claims to judge, when an LLM answer was broken."""
     calls: tuple[LLMCall, ...]
 
 
@@ -78,12 +86,13 @@ class ExtractionFlow:
         state: ExtractionState = self._checkpoints.run(
             self._graph, {"path": article.path}, article.path
         )
-        return Extraction(claims=state.get("claims", ()), calls=_calls(state))
+        return Extraction(
+            claims=state.get("claims", ()), not_judged=state.get("not_judged"), calls=_calls(state)
+        )
 
     def _extract_node(self, state: ExtractionState) -> dict[str, object]:
         article = self._articles[state["path"]]
-        claims, took = measured(self._llm, lambda: tuple(self._extractor.extract(article)))
-        return {"claims": claims, "took": took}
+        return measured(self._llm, lambda: {"claims": tuple(self._extractor.extract(article))})
 
 
 class ClaimState(TypedDict):
@@ -106,12 +115,14 @@ class ClaimState(TypedDict):
     """Added up over the steps."""
     supported_elsewhere: NotRequired[SourceVerdict | None]
     """The Verdict of an unlinked Raw Source that supports the Claim, once those are searched."""
+    not_judged: NotRequired[NotJudgedReason]
+    """Set when an LLM answer was broken; the Verdicts before it then do not count."""
     finding: NotRequired[Finding]
 
 
 @dataclass(frozen=True)
 class ClaimOutcome:
-    judged: JudgedClaim
+    result: JudgedClaim | NotJudgedClaim
     finding: Finding | None
     """The problem the Verdicts reveal, if any."""
     calls: tuple[LLMCall, ...]
@@ -151,7 +162,7 @@ class ClaimFlow:
         graph.add_conditional_edges("compare", self._route_compared)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge("retrieve", "judge")
         graph.add_conditional_edges("judge", self._route)  # pyright: ignore[reportUnknownMemberType]
-        graph.add_edge("reformulate", "retrieve")
+        graph.add_conditional_edges("reformulate", self._route_reformulated)  # pyright: ignore[reportUnknownMemberType]
         graph.add_conditional_edges("search", self._route_search)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge("misattributed", END)
         graph.add_edge("blended", END)
@@ -194,8 +205,9 @@ class ClaimFlow:
             },
             f"{claim.location.path}#{number}",
         )
+        reason = state.get("not_judged")
         return ClaimOutcome(
-            judged=_judged(state),
+            result=NotJudgedClaim(claim=claim, reason=reason) if reason else _judged(state),
             finding=state.get("finding"),
             calls=_calls(state),
         )
@@ -207,20 +219,25 @@ class ClaimFlow:
     def _compare_node(self, state: ClaimState) -> dict[str, object]:
         linked = state["linked"]
         texts = {path: self._raw_texts[path] for path in linked}
-        judgment, took = measured(
-            self._llm,
-            lambda: self._comparison.judge(
+
+        def compare() -> dict[str, object]:
+            judgment = self._comparison.judge(
                 state["claim"],
                 state["article_passage"],
                 texts,
                 shared=tuple(texts.values()) in self._shared,
-            ),
-        )
-        joint = JointVerdict(raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason)
-        return {"joint_verdict": joint, "took": took}
+            )
+            joint = JointVerdict(
+                raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason
+            )
+            return {"joint_verdict": joint}
+
+        return measured(self._llm, compare)
 
     @staticmethod
     def _route_compared(state: ClaimState) -> str:
+        if "not_judged" in state:
+            return END
         return END if _judged(state).supported else "unsupported"
 
     def _retrieve_node(self, state: ClaimState) -> dict[str, object]:
@@ -231,8 +248,11 @@ class ClaimFlow:
         return self._retriever.retrieve(query, state["linked"])
 
     def _reformulate_node(self, state: ClaimState) -> dict[str, object]:
-        query, took = measured(self._llm, lambda: reformulate(self._llm, state["claim"]))
-        return {"query": query, "took": took}
+        return measured(self._llm, lambda: {"query": reformulate(self._llm, state["claim"])})
+
+    @staticmethod
+    def _route_reformulated(state: ClaimState) -> str:
+        return END if "not_judged" in state else "retrieve"
 
     def _judge_node(self, state: ClaimState) -> dict[str, object]:
         passages = state.get("passages") or self._retrieve(state)
@@ -245,8 +265,7 @@ class ClaimFlow:
                 return earlier
             return self._verdict(state["claim"], passage)
 
-        verdicts, took = measured(self._llm, lambda: tuple(map(verdict, passages)))
-        return {"verdicts": verdicts, "took": took}
+        return measured(self._llm, lambda: {"verdicts": tuple(map(verdict, passages))})
 
     def _verdict(self, claim: Claim, passage: Passage) -> SourceVerdict:
         judgment = self._judge.judge(
@@ -262,6 +281,8 @@ class ClaimFlow:
     @staticmethod
     def _route(state: ClaimState) -> str:
         """The node to go to next, or END."""
+        if "not_judged" in state:
+            return END
         judged = _judged(state)
         if not judged.supported:
             if judged.contradicted:
@@ -282,11 +303,12 @@ class ClaimFlow:
             verdicts = (self._verdict(claim, passage) for passage in passages)
             return next((each for each in verdicts if each.verdict is Verdict.SUPPORTED), None)
 
-        support, took = measured(self._llm, first_support)
-        return {"supported_elsewhere": support, "took": took}
+        return measured(self._llm, lambda: {"supported_elsewhere": first_support()})
 
     @staticmethod
     def _route_search(state: ClaimState) -> str:
+        if "not_judged" in state:
+            return END
         return "misattributed" if state.get("supported_elsewhere") else "unsupported"
 
     @staticmethod

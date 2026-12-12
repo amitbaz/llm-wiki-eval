@@ -11,6 +11,7 @@ from conftest import RAW, MakeWiki
 from fakes import NOT_FOUND, FakeBaseline, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.core import NotJudgedReason
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue.\n"
 BLUE: tuple[str, str] = ("Widgets are blue.", "Widgets are blue.")
@@ -437,3 +438,20 @@ def test_piped_help_is_plain(screen: OpenScreen) -> None:
     assert piped.out.getvalue().startswith("usage: llm-wiki-eval eval [-h]")
     assert "\x1b" not in piped.out.getvalue()
     assert "╭" not in piped.out.getvalue()
+
+
+def test_what_a_broken_answer_left_unjudged_gets_no_tick(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
+) -> None:
+    terminal = screen()
+    llm = half_supported()
+    llm.broken = {
+        ("# alpha",): NotJudgedReason.REFUSED_ANSWER,
+        ("Widgets are big.", "Collected: "): NotJudgedReason.CUT_OFF_ANSWER,
+    }
+
+    run_eval(linked_wiki(make_wiki, "alpha", "beta"), tmp_path / "out", llm)
+
+    assert re.search(r"\? +alpha\.md +not judged", terminal.shown_err)
+    assert re.search(r"\? +beta\.md .*100% +1 +0 ", terminal.shown)
+    assert "Not judged: 1 Article, 1 Claim. The report says why." in terminal.shown
