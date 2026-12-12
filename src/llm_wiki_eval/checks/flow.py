@@ -19,7 +19,7 @@ Routes after `judge`:
 """
 
 import operator
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, NotRequired, TypedDict
 
@@ -135,6 +135,8 @@ class ClaimFlow:
         self._retriever = retriever
         self._raw_texts = raw_texts
         self._checkpoints = checkpoints
+        self._shared: set[tuple[str, ...]] = set()
+        """What more than one Claim is judged against; see `judging_order`."""
         graph = StateGraph(ClaimState)
         graph.add_node("compare", self._compare_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("retrieve", self._retrieve_node)  # pyright: ignore[reportUnknownMemberType]
@@ -154,6 +156,30 @@ class ClaimFlow:
         graph.add_edge("blended", END)
         graph.add_edge("unsupported", END)
         self._graph = graph.compile(checkpointer=checkpoints.saver)  # pyright: ignore[reportUnknownMemberType]
+
+    def judging_order(self, claims: Sequence[Claim], linked: tuple[str, ...]) -> list[int]:
+        """The positions of an Article's Claims in the order to run them in.
+
+        Claims judged against the same text follow the first of them, since a provider keeps a
+        cached prompt only for minutes. Such a text is from then on marked as shared when it is
+        judged against; others are not, because caching one nothing reads costs extra.
+        """
+        texts = [self._judged_against(claim, linked) for claim in claims]
+        users: dict[tuple[str, ...], list[int]] = {}
+        for position, each in enumerate(texts):
+            for text in each:
+                users.setdefault(text, []).append(position)
+        self._shared.update(text for text, positions in users.items() if len(positions) > 1)
+        return sorted(
+            range(len(claims)),
+            key=lambda position: min((users[text][0] for text in texts[position]), default=0),
+        )
+
+    def _judged_against(self, claim: Claim, linked: tuple[str, ...]) -> list[tuple[str, ...]]:
+        """The texts of the Claim's first judge calls, each with all the texts of that call."""
+        if _compared(claim, linked):
+            return [tuple(self._raw_texts[path] for path in linked)]
+        return [(passage.text,) for passage in self._retriever.retrieve(claim.text, linked)]
 
     def run(
         self,
@@ -184,15 +210,19 @@ class ClaimFlow:
 
     @staticmethod
     def _route_claim(state: ClaimState) -> str:
-        together = state["claim"].comparative and len(state["linked"]) > 1
-        return "compare" if together else "retrieve"
+        return "compare" if _compared(state["claim"], state["linked"]) else "retrieve"
 
     def _compare_node(self, state: ClaimState) -> dict[str, object]:
         linked = state["linked"]
         texts = {path: self._raw_texts[path] for path in linked}
         judgment, took = measured(
             self._llm,
-            lambda: self._comparison.judge(state["claim"], state["article_passage"], texts),
+            lambda: self._comparison.judge(
+                state["claim"],
+                state["article_passage"],
+                texts,
+                shared=tuple(texts.values()) in self._shared,
+            ),
         )
         joint = JointVerdict(raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason)
         return {"joint_verdict": joint, "took": took}
@@ -227,7 +257,9 @@ class ClaimFlow:
         return {"verdicts": verdicts, "took": took}
 
     def _verdict(self, claim: Claim, passage: Passage) -> SourceVerdict:
-        judgment = self._judge.judge(claim.text, passage.text)
+        judgment = self._judge.judge(
+            claim.text, passage.text, shared=(passage.text,) in self._shared
+        )
         return SourceVerdict(
             raw_source=passage.raw_source,
             verdict=judgment.verdict,
@@ -310,6 +342,11 @@ class ClaimFlow:
                 joint_verdict=judged.joint_verdict,
             )
         }
+
+
+def _compared(claim: Claim, linked: tuple[str, ...]) -> bool:
+    """Whether the Claim is judged against all linked Raw Sources together."""
+    return claim.comparative and len(linked) > 1
 
 
 def _evidence(passage: Passage) -> str | None:

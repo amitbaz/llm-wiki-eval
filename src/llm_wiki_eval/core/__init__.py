@@ -208,6 +208,10 @@ class LLMUsage(FrozenModel):
     input_tokens: int
     output_tokens: int
     """As the model provider counted them."""
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
+    """The input tokens written to the provider's prompt cache and read from it, each with a price
+    of its own. They are among `input_tokens`."""
     cost_usd: float | None
     """None when no price is on record for the model."""
     duration_seconds: float

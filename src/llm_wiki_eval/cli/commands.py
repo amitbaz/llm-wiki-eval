@@ -297,6 +297,8 @@ def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
         llm_calls=len(calls),
         input_tokens=sum(call.input_tokens for call in calls),
         output_tokens=sum(call.output_tokens for call in calls),
+        cache_write_tokens=sum(call.cache_write_tokens for call in calls),
+        cache_read_tokens=sum(call.cache_read_tokens for call in calls),
         cost_usd=cost_usd(calls, model),
         duration_seconds=round(seconds, 3),
     )
@@ -341,6 +343,8 @@ def _together(usages: Sequence[RunUsage]) -> RunUsage:
         llm_calls=sum(usage.llm_calls for usage in usages),
         input_tokens=sum(usage.input_tokens for usage in usages),
         output_tokens=sum(usage.output_tokens for usage in usages),
+        cache_write_tokens=sum(usage.cache_write_tokens for usage in usages),
+        cache_read_tokens=sum(usage.cache_read_tokens for usage in usages),
         cost_usd=sum(costs) if len(costs) == len(usages) else None,
         duration_seconds=round(sum(usage.duration_seconds for usage in usages), 3),
     )

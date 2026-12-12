@@ -61,10 +61,10 @@ PRICES = {
 """From https://platform.claude.com/docs/en/about-claude/pricing and, for the cache,
 https://platform.claude.com/docs/en/build-with-claude/prompt-caching, December 2026."""
 
-SECONDS_PER_CALL = 1.0
+SECONDS_PER_CALL = 0.7
 """Rough time to first token of one call, for duration estimates."""
-OUTPUT_TOKENS_PER_SECOND = 100
-"""Rough output speed, for duration estimates."""
+OUTPUT_TOKENS_PER_SECOND = 200
+"""Rough output speed, for duration estimates. Both fit the recorded runs of Claude Haiku."""
 
 
 def cost_usd(calls: tuple[LLMCall, ...], model: str) -> float | None:

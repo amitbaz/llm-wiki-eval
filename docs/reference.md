@@ -161,7 +161,7 @@ Fields of `findings.json`:
 | `model` | The LLM that judged; null for `check` |
 | `retrieval` | `hybrid` or `full_context`; null for `check` |
 | `articles_checked` | Number of Articles checked or judged |
-| `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
+| `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
 | `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts, or its `joint_verdict` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |

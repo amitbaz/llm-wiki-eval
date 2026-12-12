@@ -4,6 +4,8 @@ A Comparative Claim is judged against all linked Raw Sources together. We first 
 
 So these Claims have a prompt of their own in `judge/comparison.py`. It says that absence from a Raw Source given in full is evidence, and shows the Article passage the Claim came from. On the same test every Claim was Supported 5 of 5 times, but for one whose label calls it ambiguous (4 of 5), and 9 deliberately false Comparative Claims were never Supported. In a full run on the sample, all 28 Claims marked comparative came back Supported. All other Claims are still judged through DeepEval.
 
+The Raw Sources come before the Claim and its passage, so that the provider can cache them for the next Comparative Claim. The measurements above were made with the Claim first.
+
 ## Consequences
 
 There are two judges, so a change to what a Verdict means has to be made in both.

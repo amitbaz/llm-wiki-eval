@@ -191,11 +191,50 @@ def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path
     estimate = estimate_of(wiki, tmp_path / "out", "wiki/alpha.md")
 
     assert estimate.articles == 1
-    # Four sentences or list items, about 1.5 Claims each.
-    assert estimate.claims == 6
+    # Four sentences or list items, about 1.1 Claims each, rounded up.
+    assert estimate.claims == 5
     # One extraction, then each Claim judged against the one linked Raw Source.
-    assert len(estimate.calls) == 1 + 6
-    assert estimate.input_tokens > 6 * JUDGE_PROMPT_CHARS // 4
+    assert len(estimate.calls) == 1 + 5
+    assert estimate.input_tokens > 5 * JUDGE_PROMPT_CHARS // 4
+
+
+SAMPLE = Path(__file__).parent.parent / "sample"
+
+
+def test_estimate_is_close_to_the_recorded_run_of_the_sample(tmp_path: Path) -> None:
+    """The run of 2026-12-12 in docs/results, from before prompts were cached."""
+    claims, llm_calls, input_tokens, output_tokens = 214, 414, 1_716_412, 73_746
+
+    estimate = estimate_of(SAMPLE, tmp_path / "out")
+
+    for expected, measured in (
+        (estimate.claims, claims),
+        (len(estimate.calls), llm_calls),
+        (estimate.input_tokens, input_tokens),
+        (estimate.output_tokens, output_tokens),
+    ):
+        assert measured <= expected <= 1.25 * measured
+
+
+def test_estimate_expects_claims_to_find_whole_raw_sources_in_the_cache(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    short = "# Short\n\n" + "Widgets are blue and round. " * 60
+    links = "[w](../raw/here.md); [v](../raw/there.md)"
+    wiki = make_wiki(
+        {
+            "wiki/alpha.md": f"# Alpha\n\n> Raw: {links}\n\n{'Widgets are blue. ' * 10}\n",
+            "raw/here.md": short,
+            "raw/there.md": short,
+        }
+    )
+
+    _, *judging = estimate_of(wiki, tmp_path / "out").calls
+
+    written = [call for call in judging if call.cache_write_tokens]
+    assert len(written) == 3, "each Raw Source alone, and both together for Comparative Claims"
+    assert all(call.cache_read_tokens for call in judging if call not in written)
+    assert all(call.cache_read_tokens < call.input_tokens for call in judging)
 
 
 LONG_RAW = "# Long\n\n" + "\n\n".join(f"Widget {n} is blue and round." * 10 for n in range(200))
@@ -217,12 +256,12 @@ def test_estimate_expects_some_claims_to_compare_two_linked_raw_sources(
 
     estimate = estimate_of(wiki, tmp_path / "out")
 
-    assert estimate.claims == 30
+    assert estimate.claims == 22
     # One extraction, 15% of the Claims (rounded up) judged once against both Raw Sources, and the
-    # other 25 judged against each.
-    assert len(estimate.calls) == 1 + 5 + 25 * 2
+    # other 18 judged against each.
+    assert len(estimate.calls) == 1 + 4 + 18 * 2
     both_whole = 2 * len(LONG_RAW) // 4
-    assert sum(call.input_tokens > both_whole for call in estimate.calls) == 5
+    assert sum(call.input_tokens > both_whole for call in estimate.calls) == 4
 
 
 def test_estimate_expects_no_comparison_with_one_linked_raw_source(

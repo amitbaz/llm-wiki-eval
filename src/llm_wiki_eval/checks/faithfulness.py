@@ -134,16 +134,17 @@ class FaithfulnessCheck:
         for number, (article, linked) in enumerate(to_judge, start=1):
             progress.article_started(article.path, number, len(to_judge))
             extracted = extraction.run(article)
-            outcomes = [
-                flow.run(
-                    claim,
+            by_position = {
+                position: flow.run(
+                    claim := extracted.claims[position],
                     linked,
-                    number=index,
+                    number=position + 1,
                     disputed=_disputed(article, claim),
                     article_passage=_passage(article, claim),
                 )
-                for index, claim in enumerate(extracted.claims, start=1)
-            ]
+                for position in flow.judging_order(extracted.claims, linked)
+            }
+            outcomes = [by_position[position] for position in sorted(by_position)]
             calls.extend(extracted.calls)
             calls.extend(call for outcome in outcomes for call in outcome.calls)
             judged = [outcome.judged for outcome in outcomes]
