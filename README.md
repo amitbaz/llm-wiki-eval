@@ -87,21 +87,10 @@ follows that skill's lint rules. See
 [ADR 0001](docs/adr/0001-reimplement-upstream-evidence-checks.md). A parity test runs the upstream
 script, kept in [tests/upstream](tests/upstream), on a shared fixture Wiki.
 
-## Run the checks locally
+## Contribute
 
-Install the dependencies, then run the linters, type checker and tests:
-
-```sh
-uv sync
-uv run ruff check && uv run ruff format --check
-uv run pyright
-uv run lint-imports
-uv run pytest
-```
-
-Continuous integration (CI) runs without the `baselines` extra, which skips
-`tests/test_ragas_contract.py`. After changing the Ragas version or `bench/ragas.py`, run the tests
-with it: `uv run --extra baselines pytest`.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers running the checks, opening a pull request and releasing a
+version. [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## License
 

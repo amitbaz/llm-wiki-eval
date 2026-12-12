@@ -13,6 +13,11 @@
 
 `judge/` and `retrieval/` share a layer and don't import each other.
 
+## Changes and releases
+
+- Before opening a PR, follow "Open a pull request" in `CONTRIBUTING.md`, including its changelog line.
+- To release, follow "Release a version" in `CONTRIBUTING.md`. Draft the changelog section from the commits since the last tag, or all commits if there is no tag. If the `release-skills` skill is available, use it only for that draft and the version proposal; `CONTRIBUTING.md` overrides its other steps. Ask before pushing a tag or publishing a release.
+
 ## Agent skills
 
 ### Issue tracker
