@@ -471,7 +471,7 @@ def main(
 
     `labels validate` and `contradictions validate` exit 1 when the file is not valid.
     `eval`, `bench` and `labels judge` exit 1 when the estimate is not confirmed, and 0
-    after a dry run.
+    after a dry run. A run stopped with Ctrl-C exits 130.
     """
     args = _parser().parse_args(argv)
     if args.command == "cache":
@@ -494,7 +494,10 @@ def main(
     judged_things = "Labeled Claims" if args.command == "labels" else "Articles"
     question = f"Judge these {judged_things}? [y/N] "
 
+    confirmed = False
+
     def confirm(estimate: Estimate) -> bool:
+        nonlocal confirmed
         estimates.append(estimate)
         describe = describe_judge_estimate if args.command == "labels" else describe_estimate
         _print_estimate(describe(estimate, models))
@@ -511,7 +514,8 @@ def main(
         if args.dry_run:
             print("Dry run: no LLM call made.")
             return False
-        return not estimate.calls or args.yes or ask(question)
+        confirmed = not estimate.calls or args.yes or ask(question)
+        return confirmed
 
     try:
         if args.command == "bench":
@@ -581,6 +585,11 @@ def main(
         if args.command != "check" and not isinstance(error, (CheckError, OSError)):
             print(HOW_TO_RESUME, file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("Interrupted.", file=sys.stderr)
+        if confirmed:
+            print(HOW_TO_RESUME, file=sys.stderr)
+        return 130
     if document is None:
         return _not_judged(dry_run=args.dry_run)
     _print_findings(

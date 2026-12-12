@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import MakeWiki, tree_hash
@@ -31,7 +31,7 @@ class Bench:
         self.baseline = FakeBaseline(low=("oak",))
 
     def write_labels(self, reason: str) -> None:
-        labels = [
+        labels: list[dict[str, Any]] = [
             {
                 "claim": quote,
                 "article": article,
@@ -78,11 +78,11 @@ class Bench:
 
 def _steady(value: Any) -> Any:
     if isinstance(value, list):
-        return [_steady(each) for each in value]  # pyright: ignore[reportUnknownVariableType]
+        return list(map(_steady, cast(list[Any], value)))
     if not isinstance(value, dict):
         return value
     varying = {"duration_seconds", "cost_usd", "cache_write_tokens", "cache_read_tokens"}
-    fields: dict[str, Any] = value
+    fields = cast(dict[str, Any], value)
     return {name: _steady(each) for name, each in fields.items() if name not in varying}
 
 
