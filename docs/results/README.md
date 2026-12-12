@@ -1,8 +1,9 @@
-# Results on the sample wiki
+# Recorded results
 
-> **Made with the 6-Article version of the sample.** The [sample wiki](../../sample/README.md) has since
-> grown to 33 Articles on five topics. These runs cover only its SurveyJS Articles, which have not
-> changed. The commands below now judge all 33 Articles, so they cost more and give other numbers.
+> **The `eval` and `bench` runs used the 6-Article version of the sample.** The
+> [sample wiki](../../sample/README.md) has since grown to 33 Articles on five topics. These runs cover
+> only its SurveyJS Articles, which have not changed. Their commands below now judge all 33 Articles, so
+> they cost more and give other numbers.
 
 Two runs on the [sample wiki](../../sample/README.md) show what the evaluator finds and how far to
 trust it:
@@ -13,6 +14,9 @@ trust it:
 
 Both ran on 2026-12-12 with Claude Haiku (`claude-haiku-5-5`). Each is one run on one small wiki, and
 an LLM judges the Claims, so another run can differ.
+
+A third run tests only the judge, on [real mistakes made by LLMs](#the-judge-on-ragtruth). It caught 85
+of 100 unsupported sentences and passed 84 of 100 supported ones.
 
 ## The eval run
 
@@ -156,3 +160,75 @@ Everything flagged here is taken for a false alarm, so the 5 include the real mi
 evaluator reported in both modes.
 
 To run it on your own wiki, see [Benchmark the evaluator](../how-to/benchmark.md).
+
+## The judge on RAGTruth
+
+`labels judge` gave the judge 200 sentences that LLMs wrote from news articles and web pages, in which
+people had marked the mistakes. [The selection](../../ragtruth/README.md) explains where they come from.
+The files are in [judge-ragtruth/](judge-ragtruth).
+
+```sh
+uv run llm-wiki-eval labels judge --ragtruth ragtruth/selection.json --yes --output docs/results/judge-ragtruth
+```
+
+It ran on 2026-12-12 with Claude Haiku (`claude-haiku-5-5`), in 200 calls, for $0.06.
+
+| Against RAGTruth's labels | Result | 95% interval |
+| --- | --- | --- |
+| Unsupported Claims caught | 85 of 100 (85%) | 77% to 91% |
+| Supported Claims passed | 84 of 100 (84%) | 76% to 90% |
+
+This is the main result. The intervals here are Wilson intervals. Of the 85 caught, 21 were caught as the wrong kind: 15 Contradicted Claims
+judged Not Found, and 6 the other way round.
+
+### After an LLM's review
+
+An LLM then read all 52 disagreements against the source texts.
+[Its notes](judge-ragtruth/review.md) say who was wrong in each:
+
+| Who was wrong | Disagreements |
+| --- | --- |
+| RAGTruth's label | 27 |
+| The judge | 13 |
+| Debatable | 10 |
+| Our rewording of the sentence | 2 |
+
+With those 27 labels corrected, the 2 reworded sentences left out, and the debatable ones still counted
+under RAGTruth's label:
+
+| After an LLM's review, not checked by a human | Result | 95% interval |
+| --- | --- | --- |
+| Unsupported Claims caught | 94 of 106 (89%) | 81% to 93% |
+| Supported Claims passed | 87 of 92 (95%) | 88% to 98% |
+
+**Don't quote these as the judge's score.** Only disagreements were reviewed. Where the judge and a wrong
+label agree, nobody looked, so the corrected scores lean in the judge's favour. The reviewer is also a
+Claude model, like the judge. The intervals cover chance in choosing the sentences, not these two
+problems.
+
+**The judge's 9 wrong passes have two patterns.** In 4, one detail is wrong, such as who sued whom. In
+the other 5, something likely was added that the text doesn't say.
+
+### What it means for Wiki labels
+
+**More labels from Wikis are needed, but a small, aimed set.** RAGTruth shows that the judge catches most
+real mistakes in news and web text. It can't show that for a Wiki: it has no versions, code, Raw Links or
+Comparative Claims. The sample has 21 Labeled Claims, and only 1 is Contradicted.
+
+1. Label 30 unsupported Claims from Wikis first, about half Contradicted and half Not Found. Aim them at
+   the two patterns above. Grow to 50 if the result is unclear.
+2. Use real mistakes where there are any. Report reviewed Planted Faults separately.
+3. Have a human label some without seeing an agent's proposal. Half of these disagreements came down to
+   the label, so labels need as much care as the judge.
+4. Don't add more RAGTruth sentences. They would narrow the intervals, but not answer the Wiki question.
+
+30 is enough to spot a serious weakness, not a small change: 27 of 30 caught would still mean anything
+from 74% to 97%. The reasoning is in
+[Evaluating the evaluator](../research/evaluating-the-evaluator.md#6-labels).
+
+### What was left out of the files
+
+The source texts and the annotators' notes are not ours to publish. Two of the judge's reasons, 35 and 36,
+quoted 15 words or more in a row from a source, so they were shortened, marked `[…]`. Nothing else was
+changed. The sentences themselves are as RAGTruth's LLMs wrote them, and a few closely follow their
+source.
