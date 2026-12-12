@@ -7,6 +7,14 @@ from llm_wiki_eval.bench.baseline import (
     expected_baseline_calls,
     run_baseline,
 )
+from llm_wiki_eval.bench.compare import (
+    SIGNIFICANCE,
+    Change,
+    ComparisonError,
+    RunComparison,
+    compare_results,
+    read_results,
+)
 from llm_wiki_eval.bench.contradictions import (
     ContradictionsDocument,
     InvalidContradictionsError,
@@ -53,13 +61,16 @@ from llm_wiki_eval.bench.score import (
 
 __all__ = [
     "JUDGE_REPORT",
+    "SIGNIFICANCE",
     "AnswerKey",
     "Baseline",
     "BaselineResult",
     "BaselineRun",
     "BenchResults",
     "BenchRun",
+    "Change",
     "CleanScore",
+    "ComparisonError",
     "ContradictionsDocument",
     "Corruption",
     "Detection",
@@ -75,6 +86,8 @@ __all__ = [
     "LabelsDocument",
     "LostAt",
     "PlantedFault",
+    "RunComparison",
+    "compare_results",
     "copy_wiki",
     "describe_judge_score",
     "expected_baseline_calls",
@@ -85,6 +98,7 @@ __all__ = [
     "ragas_baseline",
     "read_contradictions",
     "read_labels",
+    "read_results",
     "render_judge_results",
     "run_baseline",
     "score",

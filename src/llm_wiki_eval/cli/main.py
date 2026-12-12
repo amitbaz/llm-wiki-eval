@@ -10,10 +10,13 @@ from llm_wiki_eval.bench import (
     JUDGE_REPORT,
     Baseline,
     BenchResults,
+    ComparisonError,
     FaultType,
     InvalidEntriesError,
     JudgeResults,
+    compare_results,
     ragas_baseline,
+    read_results,
     unverified_contradictions,
     unverified_labels,
 )
@@ -51,6 +54,7 @@ from llm_wiki_eval.cli.wording import (
     PrintedProgress,
     describe_actual,
     describe_bench_run,
+    describe_comparison,
     describe_estimate,
     describe_findings,
     describe_judge_estimate,
@@ -313,6 +317,13 @@ def _parser() -> Parser:
         help="statements to plant as blended contradictions, all of them, once; refused unless "
         "each is valid and verified by a human",
     )
+    compare_command = commands.add_parser(
+        "compare",
+        help="show whether a change helped: compare two bench.json files with the same Planted "
+        "Faults, without an LLM",
+    )
+    compare_command.add_argument("before", type=Path, help="bench.json from before the change")
+    compare_command.add_argument("after", type=Path, help="bench.json from after the change")
     labels_command = commands.add_parser("labels", help="work with Labeled Claims")
     labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
     validate_command = labels_actions.add_parser(
@@ -359,6 +370,20 @@ def _clear_cache() -> int:
         _print_error(str(error))
         return 2
     print(f"Cleared the cache at {cache_dir}" if cleared else f"No cache at {cache_dir}")
+    return 0
+
+
+def _compare(before_file: Path, after_file: Path) -> int:
+    try:
+        before, after = read_results(before_file), read_results(after_file)
+        comparisons = compare_results(before, after)
+    except (ComparisonError, OSError) as error:
+        _print_error(str(error))
+        return 2
+    print(f"Before: {before_file} ({before.model})")
+    print(f"After:  {after_file} ({after.model})")
+    for comparison in comparisons:
+        print(f"\n{describe_comparison(comparison)}")
     return 0
 
 
@@ -422,6 +447,8 @@ def main(
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
+    if args.command == "compare":
+        return _compare(args.before, args.after)
 
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
     if args.command == "labels" and args.action == "validate":

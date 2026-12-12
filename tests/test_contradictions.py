@@ -292,9 +292,10 @@ def test_no_other_fault_changes_the_sentence_a_statement_follows(
 
 
 def test_several_seeds_plant_each_statement_once(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    """In the same copy whatever the order of the seeds, so that `compare` finds the same faults."""
     out = tmp_path / "out"
 
-    scored = run(make_wiki(FILES), out, entry(), handle(), seeds=(7, 8, 9))
+    scored = run(make_wiki(FILES), out, entry(), handle(), seeds=(8, 7, 9))
 
     planted = contradictions_in(out)
     assert sorted(fault["planted"] for fault in planted) == sorted([LID, HANDLE])

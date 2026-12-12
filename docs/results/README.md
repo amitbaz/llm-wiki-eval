@@ -31,7 +31,9 @@ It used the default settings, which judge each Claim against the best-matching p
 
 It cost twice the estimate, which
 [leaves out some of the work](../how-it-works.md#why-the-estimate-is-rough). The estimate has since
-been changed to allow for Comparative Claims, and now says about $0.17.
+been changed to allow for Comparative Claims and to count tokens better. It now says about $0.15,
+because prompts have also been [cached](../how-it-works.md#what-is-cached) since this run; without the
+cache it would say $0.24.
 
 ### Score per Article
 

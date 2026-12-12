@@ -320,7 +320,7 @@ def plant(
     contradictions: Sequence[Contradiction] = (),
 ) -> Corruption:
     """Up to `faults_per_type` faults of each type for each seed, and every contradiction once, in
-    the copy of the first seed, so that none is counted twice; `name` is recorded as the Wiki's.
+    the copy of the lowest seed, so that none is counted twice; `name` is recorded as the Wiki's.
 
     A seed plants the same other faults whichever seeds are given with it: no seed changes a
     sentence that a contradiction follows.
@@ -331,7 +331,7 @@ def plant(
     used = {(edit.path, edit.context[0]) for edit in added}
     for seed in seeds:
         edits = _Planter(wiki, random.Random(seed), used).plant(faults_per_type)
-        if seed == seeds[0]:
+        if seed == min(seeds):
             edits += added
         articles[seed] = {}
         for article in wiki.articles:

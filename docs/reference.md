@@ -84,6 +84,27 @@ Checks a [contradictions file](#contradictions-file). Calls no LLM. Takes `--wik
 uv run llm-wiki-eval contradictions validate [options] wiki_root contradictions_file
 ```
 
+### `compare`
+
+Shows whether a change helped: compares the `bench.json` files of two Benchmarks with the same Planted
+Faults. Calls no LLM and needs no API key.
+
+```sh
+uv run llm-wiki-eval compare before/bench.json after/bench.json
+```
+
+It prints, for each retrieval mode both files have:
+
+- overall recall before and after, and whether the difference is
+  [larger than chance](how-it-works.md#comparing-two-benchmarks)
+- the faults gained and lost, with their Articles
+- the false alarms on the unmodified copy
+- the net change per Article and per fault type
+
+If each file has one mode, those two are compared even when the modes differ. Files are refused when
+their Planted Faults differ, or when their `schema_version` is not `2`: run `bench` again for an older
+one. The Ragas baseline is not compared.
+
 ### `labels validate`
 
 Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
@@ -117,7 +138,8 @@ uv run llm-wiki-eval cache clear
 ### Terminal output
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
-live. Below 80 columns the side panel is left out. `bench` needs more room for it: 82 columns, or 99
+live. `compare` and the `validate` actions always print plain text. Below 80 columns the side panel is
+left out. `bench` needs more room for it: 82 columns, or 99
 with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
 run the command again. `--help` has no panels.
 
@@ -130,7 +152,7 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
 | 1 | The estimate was not confirmed, or `labels validate` or `contradictions validate` found a file not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels or contradictions file refused by `bench` or `labels judge`, or a provider error |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels or contradictions file refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
 
 ## Findings
 
@@ -185,7 +207,7 @@ Fields of `findings.json`:
 | `model` | The LLM that judged; null for `check` |
 | `retrieval` | `hybrid` or `full_context`; null for `check` |
 | `articles_checked` | Number of Articles checked or judged |
-| `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
+| `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
 | `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims` and `judged_claims`, and every Claim with its Verdicts, or its `joint_verdict` |
 | `articles_not_judged` | Each Article that could not be judged: its `path` and a `reason`, listed below. Empty for `check` |
