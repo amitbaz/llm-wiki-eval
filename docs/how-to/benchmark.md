@@ -66,6 +66,34 @@ uv run llm-wiki-eval bench sample --seed 1,2,3
 
 If the Wiki has room for fewer, `bench` plants what fits and prints a note.
 
+## Plant contradictions
+
+`bench` can't invent a statement on which your Raw Sources disagree, so without a file of them it shows
+blended contradictions as `n/a`.
+
+1. Write the file, or have an agent propose one. Each entry is a statement that one Raw Source
+   supports and another contradicts, with a quote for each side and the place in the Article where it
+   goes. The [reference](../reference.md#contradictions-file) has an example and describes the fields.
+
+2. Check it. This calls no LLM:
+
+   ```sh
+   uv run llm-wiki-eval contradictions validate path/to/wiki-project contradictions.json
+   ```
+
+3. Verify every entry yourself, then set its `verified_by` to `"human"`. Check that the two quotes
+   really disagree about the statement, and that it doesn't say which source it comes from: "The V1
+   guide imports X" is true even when V2 differs. Verify before you run `bench`, so that its results
+   can't influence your choice.
+
+4. Pass the file to `bench`:
+
+   ```sh
+   uv run llm-wiki-eval bench path/to/wiki-project --contradictions contradictions.json
+   ```
+
+All entries are planted, once each, whatever the number of faults per type or of seeds.
+
 ## Compare with Ragas
 
 [Ragas](https://docs.ragas.io) Faithfulness is an off-the-shelf metric you can score on the same

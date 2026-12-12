@@ -8,6 +8,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `bench --contradictions FILE` plants statements that one linked Raw Source supports and another
+  contradicts. An agent can propose them, but a human must verify each one. `contradictions validate`
+  checks the file without running `bench`
+  ([#66](https://github.com/amitbaz/llm-wiki-eval/issues/66)).
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
@@ -23,6 +27,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Changed
 
+- **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often
+  left only true statements. In the output files the fault type `removed_disputed_block` is replaced
+  by `blended_contradiction`, shown as `n/a` unless you pass `--contradictions`. The same seed now
+  plants different faults than in 0.1.0 ([#66](https://github.com/amitbaz/llm-wiki-eval/issues/66)).
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
   them, replace `seed` with `seeds`, a list
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
