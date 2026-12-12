@@ -20,7 +20,13 @@ from rich.progress_bar import ProgressBar
 from rich.table import Table
 from rich.text import Text
 
-from llm_wiki_eval.bench import BenchResults, BenchRun
+from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
+    BenchResults,
+    BenchRun,
+    JudgeResults,
+    describe_judge_score,
+)
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import logo
 from llm_wiki_eval.cli.logo import GREEN, ORANGE
@@ -30,7 +36,6 @@ from llm_wiki_eval.cli.wording import (
     INTERRUPTED_RUN,
     cost_text,
     describe_clean_copy,
-    describe_estimate,
     describe_findings,
     describe_labels,
     describe_llm_calls,
@@ -328,8 +333,9 @@ def _verdict(findings: int) -> Text:
     return logo.draw("unsupported" if findings else "supported")
 
 
-def show_estimate(console: Console, estimate: Estimate, model: str) -> None:
-    heading, *lines = describe_estimate(estimate, model).splitlines()
+def show_estimate(console: Console, description: str) -> None:
+    """`description` is as `wording` gives it: a heading with a note in brackets, then lines."""
+    heading, *lines = description.splitlines()
     title, _, note = heading.removesuffix("):").partition(" (")
     console.print(
         Panel(
@@ -485,7 +491,7 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             ),
         ]
     if results.labels:
-        parts += [Text(), Text(describe_labels(results.labels))]
+        parts += [Text(), *map(Text, describe_labels(results.labels))]
     console.print(
         framed(
             console,
@@ -502,7 +508,28 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             needs=needs,
         )
     )
+    if results.labels:
+        report = results_file.with_name(JUDGE_REPORT)
+        _print_line(console, f"Disagreements with the labels: {report}")
     _print_line(console, f"Results: {results_file}")
+
+
+def show_judge_results(console: Console, title: str, results: JudgeResults, report: Path) -> None:
+    score = results.labels
+    console.print(
+        framed(
+            console,
+            title,
+            Group(*map(Text, describe_judge_score(score))),
+            face=_verdict(len(score.disagreements)),
+            facts=[
+                ("Claims", str(score.claims)),
+                ("LLM calls", str(score.usage.llm_calls)),
+                ("Cost", dollars(score.usage.cost_usd)),
+            ],
+        )
+    )
+    _print_line(console, f"Report: {report}")
 
 
 def show_error(console: Console, message: str, *, title: str = "error") -> None:

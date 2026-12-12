@@ -1,12 +1,12 @@
 """Labeled Claims: Verdicts an agent proposed and a human verified, with verbatim evidence."""
 
-from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, StringConstraints, ValidationError
 
+from llm_wiki_eval.checks import linked_raw_sources
 from llm_wiki_eval.core import FrozenModel, Verdict
 from llm_wiki_eval.wiki import Wiki
 
@@ -68,13 +68,6 @@ class LabelsDocument(_LabelsModel):
     labels: Annotated[tuple[LabeledClaim, ...], Field(min_length=1)]
 
 
-class LabelsSummary(FrozenModel):
-    """The human-verified labels a Benchmark run was given."""
-
-    claims: int
-    verdicts: dict[Verdict, int]
-
-
 def read_labels(path: Path, wiki: Wiki) -> LabelsDocument:
     """The labels in a file, once its schema and every quote in it are checked against the Wiki."""
     try:
@@ -102,14 +95,6 @@ def unverified_labels(document: LabelsDocument) -> list[int]:
     return [index for index, label in enumerate(document.labels) if label.verified_by != HUMAN]
 
 
-def summarize_labels(document: LabelsDocument) -> LabelsSummary:
-    counts = Counter(label.verdict for label in document.labels)
-    return LabelsSummary(
-        claims=len(document.labels),
-        verdicts={verdict: counts[verdict] for verdict in Verdict if counts[verdict]},
-    )
-
-
 def _location(parts: tuple[int | str, ...]) -> str:
     """Where in the file a schema problem is, such as `labels[3].proposed_by.model`."""
     path = "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in parts)
@@ -124,6 +109,8 @@ def _problems(label: LabeledClaim, wiki: Wiki) -> Iterator[str]:
         yield f"{label.article} is not an Article of the Wiki"
     elif label.article_quote not in article.text:
         yield f"article_quote is not verbatim in {label.article}: {label.article_quote!r}"
+    if article and not linked_raw_sources(article, wiki):
+        yield f"{label.article} links to no Raw Source, so the Claim cannot be judged"
     for index, evidence in enumerate(label.evidence):
         raw = next((each for each in wiki.raw_sources if each.path == evidence.raw_source), None)
         if raw is None:

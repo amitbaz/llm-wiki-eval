@@ -73,7 +73,7 @@ except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 | `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
 | `--faults-per-type` | `10` | Planted Faults of each type, fewer if the Wiki has no room |
 | `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
-| `--labels` | none | Labels file to count in the results |
+| `--labels` | none | Labels file to [compare the judge with](#labels-judge) |
 
 ### `labels validate`
 
@@ -82,6 +82,20 @@ Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--ra
 ```sh
 uv run llm-wiki-eval labels validate [options] wiki_root labels_file
 ```
+
+### `labels judge`
+
+Compares the judge's Verdict with that of each Labeled Claim. Calls an LLM. No fault is planted and
+no Claim is extracted: each labeled Claim is judged as it is, against the whole text of the Raw
+Sources its Article links to.
+
+```sh
+uv run llm-wiki-eval labels judge [options] wiki_root labels_file
+```
+
+It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
+except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
+label is valid and verified by a human. An interrupted run starts again from the beginning.
 
 ### `cache clear`
 
@@ -106,8 +120,8 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | Status | Meaning |
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
-| 1 | The estimate was not confirmed, or a labels file is not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, or a provider error |
+| 1 | The estimate was not confirmed, or `labels validate` found a file not valid |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file refused by `bench` or `labels judge`, or a provider error |
 
 ## Findings
 
@@ -189,6 +203,7 @@ Written to the output folder:
 | File | Holds |
 | --- | --- |
 | `bench.json` | The scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | Each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
 | `<mode>/clean/` | The same for the unmodified copy |
@@ -215,6 +230,29 @@ In `bench.json`, the `faults` of each run list every Planted Fault of every seed
 | `judge_accepted` | A Claim holds what was planted, and the judge found a Raw Source that supports it |
 | `unclear` | The code can't tell which, for example because the Claim uses other words |
 
+## Judge output
+
+`labels judge` writes two files to the output folder. `bench` with labels writes only the first, and
+puts the same numbers under `labels` in `bench.json`.
+
+- `judge-results.md`, to read: the summary, then each disagreement with both Verdicts, the label's
+  reason and quotes and the judge's reason. The Raw Sources they were judged against are at the end.
+- `judge-results.json`, for programs: `schema_version` (`1`), `wiki`, `model` and `labels`
+
+Fields of `labels`:
+
+| Field | Meaning |
+| --- | --- |
+| `claims`, `verdicts` | Number of labels, in total and of each Verdict |
+| `unsupported`, `unsupported_caught`, `caught_share` | Claims labeled Contradicted or Not Found, and how many the judge did not call Supported |
+| `supported`, `supported_passed`, `passed_share` | Claims labeled Supported, and how many the judge called Supported |
+| `contradicted_as_not_found`, `not_found_as_contradicted` | Claims that were caught, but as the wrong kind |
+| `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, and the judge's `verdicts` or `joint_verdict` |
+| `raw_sources` | The text of each Raw Source a disagreement was judged against, by path |
+| `usage` | Measured LLM calls, tokens, cost and duration |
+
+A share is null when there is no such label.
+
 ## Labels file
 
 A JSON file with `schema_version` (`1`) and `labels`, a list of at least one label.
@@ -228,7 +266,7 @@ A JSON file with `schema_version` (`1`) and `labels`, a list of at least one lab
 | `comparative` | Whether it is a Comparative Claim: `true` or `false` |
 | `verdict` | `supported`, `contradicted` or `not_found`, over all linked Raw Sources |
 | `reason` | Why the Verdict is right |
-| `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source |
+| `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source, and to at least one |
 | `proposed_by` | The `model` and `agent` that proposed the label, and optionally its `effort` |
 | `verified_by` | `"human"` once a person has verified the label, otherwise null |
 
@@ -252,7 +290,7 @@ deleted when its reports are written; that of a run you never finish stays until
 
 | Variable | Effect |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | API key for `eval` and `bench`; not needed for a dry run |
+| `ANTHROPIC_API_KEY` | API key for `eval`, `bench` and `labels judge`; not needed for a dry run |
 | `LLM_WIKI_EVAL_CACHE_DIR` | Cache folder to use instead of the default |
 | `NO_COLOR` | Set to any value for output without colours and the logo |
 | `DEEPEVAL_TELEMETRY_OPT_OUT` | Set to `1` by default, which turns DeepEval's telemetry off; a value you set is kept |

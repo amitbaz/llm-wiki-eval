@@ -87,7 +87,7 @@ An off-the-shelf metric, such as Ragas Faithfulness, scored against the same ans
 _Avoid_: Competitor, reference
 
 **Labeled Claim**:
-A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, and how well comparative claims are told apart.
+A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, how well comparative claims are told apart, and how often the judge is right.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:

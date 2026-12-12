@@ -7,20 +7,24 @@ from pathlib import Path
 import anthropic
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     Baseline,
     BenchResults,
     InvalidLabelsError,
+    JudgeResults,
     ragas_baseline,
     unverified_labels,
 )
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import (
     DEFAULT_BENCH_DIR,
+    DEFAULT_JUDGE_DIR,
     DEFAULT_OUTPUT_DIR,
     CheckError,
     bench,
     check,
     evaluate,
+    judge_labels,
     validate_labels,
 )
 from llm_wiki_eval.cli.dashboard import (
@@ -30,6 +34,7 @@ from llm_wiki_eval.cli.dashboard import (
     show_error,
     show_estimate,
     show_evaluation,
+    show_judge_results,
     terminal,
 )
 from llm_wiki_eval.cli.help import Parser
@@ -45,8 +50,10 @@ from llm_wiki_eval.cli.wording import (
     describe_bench_run,
     describe_estimate,
     describe_findings,
+    describe_judge_estimate,
     describe_labels,
     describe_llm_calls,
+    describe_usage,
 )
 from llm_wiki_eval.core import (
     LLM,
@@ -92,11 +99,11 @@ def _print_error(message: str) -> None:
         print(f"error: {message}", file=sys.stderr)
 
 
-def _print_estimate(estimate: Estimate, model: str) -> None:
+def _print_estimate(description: str) -> None:
     if console := terminal(sys.stdout):
-        show_estimate(console, estimate, model)
+        show_estimate(console, description)
     else:
-        print(describe_estimate(estimate, model), flush=True)
+        print(description, flush=True)
 
 
 def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
@@ -123,8 +130,18 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
         )
     if console is None:
         if results.labels:
-            print(describe_labels(results.labels))
+            print(*describe_labels(results.labels), sep="\n")
+            print(f"  Disagreements are listed in {results_file.with_name(JUDGE_REPORT)}")
         print(f"Results: {results_file}")
+
+
+def _print_judge_results(title: str, results: JudgeResults, report: Path) -> None:
+    if console := terminal(sys.stdout):
+        show_judge_results(console, title, results, report)
+        return
+    print(*describe_labels(results.labels), sep="\n")
+    print(f"  LLM calls: {describe_usage(results.labels.usage)}")
+    print(f"Report: {report}")
 
 
 def _print_findings(
@@ -281,8 +298,8 @@ def _parser() -> Parser:
         "--labels",
         type=Path,
         metavar="FILE",
-        help="Labeled Claims of the Wiki to count in the results; refused unless each is valid "
-        "and verified by a human",
+        help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
+        "is valid and verified by a human",
     )
     labels_command = commands.add_parser("labels", help="work with Labeled Claims")
     labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
@@ -291,6 +308,17 @@ def _parser() -> Parser:
     )
     _add_wiki_location_arguments(validate_command)
     validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
+    judge_command = labels_actions.add_parser(
+        "judge",
+        help="measure the judge alone: compare its Verdict with that of each Labeled Claim",
+    )
+    _add_wiki_arguments(judge_command, DEFAULT_JUDGE_DIR, "judge-results.md and judge-results.json")
+    judge_command.add_argument(
+        "labels_file",
+        type=Path,
+        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human",
+    )
+    _add_judging_arguments(judge_command)
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
@@ -345,25 +373,33 @@ def main(
     """Return the exit status. Findings do not change it: the report is the interface.
 
     `labels validate` exits 1 when the labels are not valid.
-    `eval` and `bench` exit 1 when the estimate is not confirmed, and 0 after a dry run.
+    `eval`, `bench` and `labels judge` exit 1 when the estimate is not confirmed, and 0
+    after a dry run.
     """
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
 
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
-    if args.command == "labels":
+    if args.command == "labels" and args.action == "validate":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
 
-    title = f"{args.command} {args.wiki_root}"
+    name = "labels judge" if args.command == "labels" else args.command
+    title = f"{name} {args.wiki_root}"
     estimates: list[Estimate] = []
     baseline: Baseline | None = None
 
+    judged_things = "Labeled Claims" if args.command == "labels" else "Articles"
+    question = f"Judge these {judged_things}? [y/N] "
+
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
-        _print_estimate(estimate, args.model)
+        describe = describe_judge_estimate if args.command == "labels" else describe_estimate
+        _print_estimate(describe(estimate, args.model))
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
+        if args.command == "bench" and args.labels:
+            print("  LLM calls, cost and duration include judging the Labeled Claims.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "
@@ -373,7 +409,7 @@ def main(
         if args.dry_run:
             print("Dry run: no LLM call made.")
             return False
-        return not estimate.calls or args.yes or ask("Judge these Articles? [y/N] ")
+        return not estimate.calls or args.yes or ask(question)
 
     try:
         if args.command == "bench":
@@ -403,6 +439,22 @@ def main(
             if results is None:
                 return _not_judged(dry_run=args.dry_run)
             _print_bench(title, results, args.output)
+            return 0
+        if args.command == "labels":
+            with _follow(title) as progress:
+                judged = judge_labels(
+                    args.wiki_root,
+                    args.labels_file,
+                    providers=make_providers(args.model),
+                    output_dir=args.output,
+                    layout=layout,
+                    progress=progress,
+                    judging=progress.judging,
+                    confirm=confirm,
+                )
+            if judged is None:
+                return _not_judged(dry_run=args.dry_run)
+            _print_judge_results(title, judged, args.output / JUDGE_REPORT)
             return 0
         document: FindingsDocument | None
         if args.command == "eval":

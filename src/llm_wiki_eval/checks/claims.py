@@ -85,7 +85,7 @@ def reformulate(llm: LLM, claim: Claim) -> str:
     return llm.generate(prompt, _Reformulated).query.strip() or claim.text
 
 
-def _line_of(text: str, quote: str) -> int | None:
+def line_of(text: str, quote: str) -> int | None:
     """The line the quote starts on, matching runs of whitespace loosely.
 
     Claims come from prose, so a match in the body wins over one in the title or metadata header.
@@ -114,11 +114,11 @@ class ClaimExtractor:
     def _locate(self, article: Article, item: _ExtractedClaim) -> Claim:
         """A quote not found in the Article is asked for once more, then kept without a line."""
         quote = item.article_quote
-        line = _line_of(article.text, quote)
+        line = line_of(article.text, quote)
         if line is None:
             prompt = _REQUOTE_PROMPT.format(claim=item.claim, quote=quote, article=article.text)
             requoted = self._llm.generate(prompt, _Requote).article_quote
-            if (requoted_line := _line_of(article.text, requoted)) is not None:
+            if (requoted_line := line_of(article.text, requoted)) is not None:
                 quote, line = requoted, requoted_line
         return Claim(
             text=item.claim,

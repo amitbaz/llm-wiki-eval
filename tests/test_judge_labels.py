@@ -1,0 +1,287 @@
+"""The judge's Verdict compared with Labeled Claims, by `labels judge` and `bench --labels`."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import MakeWiki, tree_hash
+from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, providers_with
+
+from llm_wiki_eval.cli import main
+
+ONE, TWO = "raw/one.md", "raw/two.md"
+ARTICLE = """# Press
+
+> Raw: [one](../raw/one.md); [two](../raw/two.md)
+
+The press weighs 4,200 kilos. The motor runs on steam. The lid is green.
+
+Both guides describe the same motor.
+"""
+FILES = {
+    "wiki/press.md": ARTICLE,
+    ONE: "# One\n\nThe press weighs 4,200 kilos. The motor is electric.\n",
+    TWO: "# Two\n\nThe motor is electric.\n",
+}
+WEIGHT = "The press weighs 4,200 kilos."
+STEAM = "The motor runs on steam."
+LID = "The lid is green."
+SAME = "Both guides describe the same motor."
+ELECTRIC = "The motor is electric."
+
+
+def label(claim: str, verdict: str, *quotes: tuple[str, str], **changes: Any) -> dict[str, Any]:
+    return {
+        "claim": claim,
+        "article": "wiki/press.md",
+        "article_quote": claim,
+        "comparative": False,
+        "verdict": verdict,
+        "reason": f"A human read it: {claim}",
+        "evidence": [{"raw_source": path, "quote": quote} for path, quote in quotes],
+        "proposed_by": {"model": "some-model-1", "agent": "codex"},
+        "verified_by": "human",
+    } | changes
+
+
+SUPPORTED_LABEL = label(WEIGHT, "supported", (ONE, WEIGHT))
+CONTRADICTED_LABEL = label(STEAM, "contradicted", (ONE, ELECTRIC), (TWO, ELECTRIC))
+NOT_FOUND_LABEL = label(LID, "not_found")
+COMPARATIVE_LABEL = label(SAME, "supported", (ONE, ELECTRIC), (TWO, ELECTRIC), comparative=True)
+
+
+class Run:
+    """`labels judge` on the press Wiki, with the labels and LLM given."""
+
+    def __init__(self, make_wiki: MakeWiki, tmp_path: Path) -> None:
+        self.wiki = make_wiki(FILES)
+        self.out = tmp_path / "out"
+        self.labels_file = tmp_path / "labels.json"
+
+    def __call__(
+        self,
+        *labels: dict[str, Any],
+        llm: FakeLLM,
+        options: tuple[str, ...] = ("--yes",),
+        answer: bool = False,
+    ) -> int:
+        document = {"schema_version": 1, "labels": labels}
+        self.labels_file.write_text(json.dumps(document), encoding="utf-8")
+        return main(
+            [
+                *("labels", "judge", str(self.wiki), str(self.labels_file)),
+                *("-o", str(self.out), *options),
+            ],
+            make_providers=lambda _: providers_with(llm),
+            ask=lambda _: answer,
+        )
+
+    @property
+    def results(self) -> Any:
+        return json.loads((self.out / "judge-results.json").read_text("utf-8"))
+
+    @property
+    def report(self) -> str:
+        return (self.out / "judge-results.md").read_text("utf-8")
+
+
+@pytest.fixture
+def judge(make_wiki: MakeWiki, tmp_path: Path) -> Run:
+    return Run(make_wiki, tmp_path)
+
+
+def test_a_judge_that_always_says_supported_catches_no_errors(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status = judge(SUPPORTED_LABEL, CONTRADICTED_LABEL, NOT_FOUND_LABEL, llm=FakeLLM())
+
+    assert status == 0
+    labels = judge.results["labels"]
+    assert (labels["unsupported_caught"], labels["unsupported"]) == (0, 2)
+    assert labels["caught_share"] == 0
+    assert (labels["supported_passed"], labels["supported"]) == (1, 1)
+    assert labels["passed_share"] == 1
+    printed = capsys.readouterr().out
+    assert "Unsupported Claims caught: 0 of 2 (0%)" in printed
+    assert "Supported Claims passed: 1 of 1 (100%)" in printed
+
+
+def test_the_wrong_kind_of_failure_is_caught_but_shown_separately(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM(
+        verdicts={
+            (STEAM, "motor"): (NOT_FOUND, "Steam is not mentioned."),
+            (LID, "# One"): (CONTRADICTED, "The lid is red."),
+            (LID, "# Two"): (NOT_FOUND, "No lid."),
+        }
+    )
+
+    judge(SUPPORTED_LABEL, CONTRADICTED_LABEL, NOT_FOUND_LABEL, llm=llm)
+
+    labels = judge.results["labels"]
+    assert labels["unsupported_caught"] == 2
+    assert labels["contradicted_as_not_found"] == 1
+    assert labels["not_found_as_contradicted"] == 1
+    assert (
+        "Caught as the wrong kind: 1 Contradicted judged Not Found, "
+        "1 Not Found judged Contradicted" in capsys.readouterr().out
+    )
+
+
+def test_each_disagreement_gives_both_verdicts_the_reason_and_the_source_text(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM(
+        verdicts={
+            (WEIGHT, "# One"): (CONTRADICTED, "It says another weight."),
+            (WEIGHT, "# Two"): (NOT_FOUND, "No weight is given."),
+            (STEAM, "motor"): (CONTRADICTED, "The motor is electric."),
+        }
+    )
+
+    judge(SUPPORTED_LABEL, CONTRADICTED_LABEL, llm=llm)
+
+    labels = judge.results["labels"]
+    [found] = labels["disagreements"]
+    assert found["claim"]["text"] == WEIGHT
+    assert found["claim"]["location"] == {"path": "wiki/press.md", "line": 5}
+    assert (found["expected"], found["judged"]) == ("supported", "contradicted")
+    assert [each["reason"] for each in found["verdicts"]] == [
+        "It says another weight.",
+        "No weight is given.",
+    ]
+    assert labels["raw_sources"] == {ONE: FILES[ONE], TWO: FILES[TWO]}
+    for text in (
+        WEIGHT,
+        "Label: **Supported**",
+        "Judge: **Contradicted**",
+        "It says another weight.",
+        "No weight is given.",
+        f"A human read it: {WEIGHT}",
+        FILES[ONE],
+        FILES[TWO],
+    ):
+        assert text in judge.report
+    assert STEAM not in judge.report
+    printed = capsys.readouterr().out
+    assert "Disagreements: 1" in printed
+    assert str(judge.out / "judge-results.md") in printed
+
+
+def test_a_source_holding_a_code_fence_stays_one_block_in_the_report(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    fenced = "# One\n\n````md\n# Not a heading\n````\n"
+    run = Run(make_wiki, tmp_path)
+    (run.wiki / ONE).write_text(fenced, encoding="utf-8")
+
+    run(NOT_FOUND_LABEL, llm=FakeLLM())
+
+    assert f"`````\n{fenced}`````" in run.report
+
+
+def test_a_labeled_comparative_claim_is_judged_against_all_its_sources_together(
+    judge: Run,
+) -> None:
+    llm = FakeLLM(verdicts={(SAME, "<source path"): (NOT_FOUND, "Nothing compares them.")})
+
+    judge(COMPARATIVE_LABEL, llm=llm)
+
+    [prompt] = llm.prompts
+    assert FILES[ONE] in prompt
+    assert FILES[TWO] in prompt
+    [found] = judge.results["labels"]["disagreements"]
+    assert found["joint_verdict"] == {
+        "raw_sources": [ONE, TWO],
+        "verdict": "not_found",
+        "reason": "Nothing compares them.",
+    }
+    assert "Nothing compares them." in judge.report
+
+
+def test_only_the_judge_is_asked_and_the_wiki_is_left_unchanged(judge: Run) -> None:
+    before = tree_hash(judge.wiki)
+    llm = FakeLLM()
+
+    judge(SUPPORTED_LABEL, NOT_FOUND_LABEL, COMPARATIVE_LABEL, llm=llm)
+
+    assert llm.calls == 5  # Two Claims against each of two Raw Sources, and one comparison.
+    assert judge.results["labels"]["usage"]["llm_calls"] == 5
+    assert tree_hash(judge.wiki) == before
+
+
+@pytest.mark.parametrize(("options", "status"), [((), 1), (("--dry-run",), 0)])
+def test_shows_an_estimate_and_judges_nothing_unless_confirmed(
+    judge: Run, capsys: pytest.CaptureFixture[str], options: tuple[str, ...], status: int
+) -> None:
+    llm = FakeLLM()
+
+    assert judge(SUPPORTED_LABEL, COMPARATIVE_LABEL, llm=llm, options=options) == status
+
+    printed = capsys.readouterr().out
+    assert "Labeled Claims: 2" in printed
+    assert "LLM calls:      3 " in printed
+    assert "Cost:" in printed
+    assert "guessed" not in printed
+    assert llm.calls == 0
+    assert not judge.out.exists()
+
+
+def test_judges_once_the_estimate_is_confirmed(judge: Run) -> None:
+    assert judge(SUPPORTED_LABEL, llm=FakeLLM(), options=(), answer=True) == 0
+    assert judge.results["labels"]["claims"] == 1
+
+
+def test_refuses_labels_a_human_did_not_verify(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM()
+
+    status = judge(SUPPORTED_LABEL, NOT_FOUND_LABEL | {"verified_by": None}, llm=llm)
+
+    captured = capsys.readouterr()
+    assert status == 2
+    assert "labels[1] not verified by a human" in captured.err
+    assert "Estimate" not in captured.out
+    assert llm.calls == 0
+    assert not judge.out.exists()
+
+
+def test_refuses_a_label_whose_article_links_to_nothing_to_judge_against(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (judge.wiki / "wiki/press.md").write_text(f"# Press\n\n{LID}\n", encoding="utf-8")
+    llm = FakeLLM()
+
+    assert judge(NOT_FOUND_LABEL, llm=llm) == 2
+    assert "wiki/press.md links to no Raw Source" in capsys.readouterr().err
+    assert llm.calls == 0
+
+
+def test_bench_compares_the_judge_with_the_labels(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels = tmp_path / "labels.json"
+    given = [SUPPORTED_LABEL, CONTRADICTED_LABEL]
+    labels.write_text(json.dumps({"schema_version": 1, "labels": given}), encoding="utf-8")
+    out = tmp_path / "out"
+
+    status = main(
+        ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(labels), "--yes"],
+        make_providers=lambda _: providers_with(FakeLLM()),
+        make_baseline=lambda _: None,
+    )
+
+    assert status == 0
+    scored = json.loads((out / "bench.json").read_text("utf-8"))["labels"]
+    assert (scored["unsupported_caught"], scored["unsupported"]) == (0, 1)
+    assert (scored["supported_passed"], scored["supported"]) == (1, 1)
+    assert scored["usage"]["llm_calls"] == 4
+    assert STEAM in (out / "judge-results.md").read_text("utf-8")
+    printed = capsys.readouterr().out
+    assert "include judging the Labeled Claims" in printed
+    assert "2 human-verified labels: 1 supported, 1 contradicted" in printed
+    assert "Unsupported Claims caught: 0 of 1 (0%)" in printed
+    assert "Disagreements: 1" in printed
