@@ -83,8 +83,8 @@ DISPUTED = ("The lid is painted green.", "The handle is made of oak.")
 
 
 def article_in(prompt: str) -> str:
-    """The Article an extraction prompt holds."""
-    return prompt.split("<article>\n")[1].split("\n</article>")[0]
+    """The Article an extraction prompt holds, without the numbers of its sentences."""
+    return re.sub(r"<s\d+>", "", prompt.split("<article>\n")[1].split("\n</article>")[0])
 
 
 class SentenceLLM(FakeLLM):

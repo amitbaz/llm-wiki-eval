@@ -192,8 +192,11 @@ def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path
     assert estimate.articles == 1
     # Four sentences or list items, about 1.1 Claims each, rounded up.
     assert estimate.claims == 5
-    # One extraction, then each Claim judged against the one linked Raw Source.
-    assert len(estimate.calls) == 1 + 5
+    # The extraction and its follow-up, then each Claim judged against the one linked Raw Source.
+    assert len(estimate.calls) == 2 + 5
+    extraction, follow_up = estimate.extraction_calls
+    assert follow_up.input_tokens > extraction.input_tokens
+    assert 0 < follow_up.output_tokens < extraction.output_tokens / 2
     assert estimate.input_tokens > 5 * JUDGE_PROMPT_CHARS // 4
 
 
@@ -229,7 +232,7 @@ def test_estimate_expects_claims_to_find_whole_raw_sources_in_the_cache(
         }
     )
 
-    _, *judging = estimate_of(wiki, tmp_path / "out").calls
+    judging = estimate_of(wiki, tmp_path / "out").judging_calls
 
     written = [call for call in judging if call.cache_write_tokens]
     assert len(written) == 3, "each Raw Source alone, and both together for Comparative Claims"
@@ -257,9 +260,9 @@ def test_estimate_expects_some_claims_to_compare_two_linked_raw_sources(
     estimate = estimate_of(wiki, tmp_path / "out")
 
     assert estimate.claims == 22
-    # One extraction, 15% of the Claims (rounded up) judged once against both Raw Sources, and the
-    # other 18 judged against each.
-    assert len(estimate.calls) == 1 + 4 + 18 * 2
+    # The extraction and its follow-up, 15% of the Claims (rounded up) judged once against both Raw
+    # Sources, and the other 18 judged against each.
+    assert len(estimate.calls) == 2 + 4 + 18 * 2
     both_whole = 2 * len(LONG_RAW) // 4
     assert sum(call.input_tokens > both_whole for call in estimate.calls) == 4
 
@@ -271,7 +274,7 @@ def test_estimate_expects_no_comparison_with_one_linked_raw_source(
 
     estimate = estimate_of(wiki, tmp_path / "out")
 
-    assert len(estimate.calls) == 1 + 3
+    assert len(estimate.calls) == 2 + 3
     assert all(call.input_tokens < len(LONG_RAW) // 4 for call in estimate.calls)
 
 
@@ -363,7 +366,7 @@ def test_prints_the_actual_values_beside_the_estimate(
     actual = capsys.readouterr().out.split("Actual")[1]
     assert "Articles:  2 (estimated 2)" in actual
     assert "Claims:    1 (estimated about 6)" in actual
-    assert "LLM calls: 3 (estimated about 8)" in actual
+    assert "LLM calls: 3 (estimated about 10)" in actual
     assert "Cost:      $0.0001 (estimated under $0.01)" in actual
     assert "Duration:  " in actual
 

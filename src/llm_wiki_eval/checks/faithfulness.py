@@ -174,6 +174,8 @@ class FaithfulnessCheck:
                 claims_not_judged=tuple(
                     each for each in results if isinstance(each, NotJudgedClaim)
                 ),
+                unchecked_sentences=extracted.unchecked,
+                sentences_with_nothing_to_check=extracted.nothing_to_check,
             )
             progress.article_judged(result, len(found))
             articles.append(result)

@@ -1,6 +1,7 @@
 """The flow of a run, as LangGraph graphs whose finished steps are saved as checkpoints.
 
-Per Article: extract its Claims. Per Claim: retrieve passages, judge the Claim against each, route.
+Per Article: extract its Claims, then ask once more about the sentences left out.
+Per Claim: retrieve passages, judge the Claim against each, route.
 
 A Comparative Claim of an Article with two or more linked Raw Sources goes to `compare` instead: it
 is judged once, against the whole text of all of them, since a passage cannot show that something is
@@ -29,10 +30,11 @@ from langgraph.channels import UntrackedValue  # pyright: ignore[reportMissingTy
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 
 from llm_wiki_eval.checks.checkpoints import Checkpoints, Took, measured
-from llm_wiki_eval.checks.claims import ClaimExtractor, reformulate
+from llm_wiki_eval.checks.claims import ClaimExtractor, Extracted, reformulate
 from llm_wiki_eval.checks.sharing import CallTexts, judging_order, shared_texts
 from llm_wiki_eval.core import (
     LLM,
+    ArticleSentence,
     BlendedContradiction,
     Claim,
     Finding,
@@ -54,10 +56,10 @@ from llm_wiki_eval.wiki import Article
 class ExtractionState(TypedDict):
     path: str
     """The Article's."""
-    claims: NotRequired[tuple[Claim, ...]]
+    extracted: NotRequired[Extracted]
     not_judged: NotRequired[NotJudgedReason]
-    """Set instead of `claims` when an LLM answer was broken."""
-    took: NotRequired[Took]
+    """Set instead of `extracted` when the first LLM answer was broken."""
+    took: NotRequired[Annotated[Took, operator.add]]
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,9 @@ class Extraction:
     claims: tuple[Claim, ...]
     not_judged: NotJudgedReason | None
     """Why the Article has no Claims to judge, when an LLM answer was broken."""
+    unchecked: tuple[ArticleSentence, ...]
+    """The Unchecked Sentences; empty when `not_judged`."""
+    nothing_to_check: tuple[ArticleSentence, ...]
     calls: tuple[LLMCall, ...]
 
 
@@ -73,26 +78,46 @@ class ExtractionFlow:
 
     def __init__(self, llm: LLM, articles: list[Article], checkpoints: Checkpoints) -> None:
         self._llm = llm
-        self._extractor = ClaimExtractor(llm)
-        self._articles = {article.path: article for article in articles}
+        self._extractors = {article.path: ClaimExtractor(llm, article) for article in articles}
         self._checkpoints = checkpoints
         graph = StateGraph(ExtractionState)
         graph.add_node("extract", self._extract_node)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_node("follow_up", self._follow_up_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge(START, "extract")
-        graph.add_edge("extract", END)
+        graph.add_conditional_edges("extract", self._route_extracted)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_edge("follow_up", END)
         self._graph = graph.compile(checkpointer=checkpoints.saver)  # pyright: ignore[reportUnknownMemberType]
 
     def run(self, article: Article) -> Extraction:
         state: ExtractionState = self._checkpoints.run(
             self._graph, {"path": article.path}, article.path
         )
+        extractor = self._extractors[article.path]
+        extracted = state.get("extracted", Extracted({}))
+        not_judged = state.get("not_judged")
+        answered = extracted.by_sentence.items()
         return Extraction(
-            claims=state.get("claims", ()), not_judged=state.get("not_judged"), calls=_calls(state)
+            claims=extracted.claims,
+            not_judged=not_judged,
+            unchecked=() if not_judged else extractor.sentences(extractor.left_out(extracted)),
+            nothing_to_check=extractor.sentences(n for n, claims in answered if not claims),
+            calls=_calls(state),
         )
 
     def _extract_node(self, state: ExtractionState) -> dict[str, object]:
-        article = self._articles[state["path"]]
-        return measured(self._llm, lambda: {"claims": tuple(self._extractor.extract(article))})
+        extractor = self._extractors[state["path"]]
+        return measured(self._llm, lambda: {"extracted": extractor.extract()})
+
+    def _route_extracted(self, state: ExtractionState) -> str:
+        if "extracted" not in state:
+            return END
+        left_out = self._extractors[state["path"]].left_out(state["extracted"])
+        return "follow_up" if left_out else END
+
+    def _follow_up_node(self, state: ExtractionState) -> dict[str, object]:
+        extractor, extracted = self._extractors[state["path"]], state.get("extracted")
+        assert extracted is not None, "routed here only with an answer that left out sentences"
+        return measured(self._llm, lambda: {"extracted": extractor.follow_up(extracted)})
 
 
 class ClaimState(TypedDict):

@@ -132,13 +132,13 @@ def claims_in(output_dir: Path) -> list[dict[str, Any]]:
     ]
 
 
-def test_a_misquoted_claim_is_located_by_asking_for_its_quote_again(
+def test_a_misquoted_claim_is_located_at_the_sentence_it_was_given_for(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
     llm = FakeLLM(
         claims={"# Widgets": [("Widgets are red inside.", "widgets are red inside")]},
-        requotes={"Widgets are red inside.": ["Every widget is red inside."]},
+        misquoted={"Widgets are red inside.": "Every widget is red inside."},
     )
     out = tmp_path / "out"
 
@@ -152,17 +152,15 @@ def test_a_misquoted_claim_is_located_by_asking_for_its_quote_again(
             "comparative": False,
         }
     ]
+    assert llm.calls == 2, "the quote is not asked for again"
 
 
-def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
+def test_a_misquoted_claim_of_a_table_is_kept_without_a_line(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
     llm = FakeLLM(
-        claims={"# Widgets": [("Widgets are red inside.", "widgets are red inside")]},
-        requotes={
-            "Widgets are red inside.": ["widgets: red inside", "Every widget is red inside."]
-        },
+        claims={"# Widgets": [("Widgets are red inside.", "widgets: red inside")]},
         verdicts={
             ("Widgets are red inside.", "Widgets are blue."): (CONTRADICTED, "They are blue.")
         },
@@ -174,7 +172,7 @@ def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
     assert claims_in(out) == [
         {
             "text": "Widgets are red inside.",
-            "article_quote": "widgets are red inside",
+            "article_quote": "widgets: red inside",
             "location": {"path": "wiki/widgets/colour.md", "line": None},
             "comparative": False,
         }
@@ -321,8 +319,8 @@ def test_judges_against_the_whole_raw_source_including_its_header_and_code(
     evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
     assert [(f["claim"], f["sources"][0]["reason"]) for f in output(out)["findings"]] == [
-        ("Widgets are red inside.", "Painted blue."),
         ("Widgets are blue.", "Not in V2."),
+        ("Widgets are red inside.", "Painted blue."),
     ]
 
 

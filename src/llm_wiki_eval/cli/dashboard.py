@@ -41,6 +41,7 @@ from llm_wiki_eval.cli.wording import (
     describe_llm_calls,
     describe_misses,
     describe_not_judged,
+    describe_unchecked,
     dollars,
     duration_text,
     elapsed,
@@ -174,7 +175,8 @@ _UNKNOWN = Text("?", style="bold")
 def _mark(row: _Row, result: ArticleResult) -> Text:
     if row.findings:
         return Text("~", style=f"bold {ORANGE}")
-    return _UNKNOWN if result.unjudged_claims else Text("✓", style=f"bold {GREEN}")
+    unknown = result.unjudged_claims or result.unchecked_sentences
+    return _UNKNOWN if unknown else Text("✓", style=f"bold {GREEN}")
 
 
 _ARTICLE_NUMBERS = ("Score", "Claims", "Findings")
@@ -452,6 +454,8 @@ def show_evaluation(
     )
     if not_judged := describe_not_judged(document):
         _print_line(console, not_judged)
+    if unchecked := describe_unchecked(document):
+        _print_line(console, unchecked)
     _print_line(console, describe_findings(count, report))
 
 

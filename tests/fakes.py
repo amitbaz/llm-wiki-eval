@@ -24,6 +24,18 @@ class InterruptedRunError(Exception):
     """Stands for whatever cuts a run short: a lost connection, a crash, Ctrl-C."""
 
 
+def sentences_asked(prompt: str, *, first: bool) -> dict[int, str]:
+    """The numbered sentences an extraction prompt asks about: the Article's, or the follow-up's
+    own list."""
+    section = "article" if first else "left_out"
+    text = prompt.split(f"<{section}>\n")[1].split(f"\n</{section}>")[0]
+    _, *parts = re.split(r"<s(\d+)>", text)
+    return {
+        int(number): sentence.split("\n\n")[0]
+        for number, sentence in zip(parts[::2], parts[1::2], strict=True)
+    }
+
+
 @dataclass
 class FakeLLM:
     claims: dict[str, list[tuple[str, str]]] = field(
@@ -36,8 +48,12 @@ class FakeLLM:
         default_factory=dict[tuple[str, str], tuple[str, str]]
     )
     """(claim, text found only in one Raw Source) -> (answer, reason). Unscripted: SUPPORTED."""
-    requotes: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
-    """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
+    misquoted: dict[str, str] = field(default_factory=dict[str, str])
+    """Claim -> text of the sentence it is given for, when its quote is in none."""
+    skipped: tuple[str, ...] = ()
+    """Texts of the sentences left out of the first answer about an Article."""
+    ignored: tuple[str, ...] = ()
+    """Texts of those left out of the follow-up's answer too."""
     queries: dict[str, str] = field(default_factory=dict[str, str])
     """Claim -> the search query given when asked to reformulate it. Unscripted: empty."""
     broken: dict[tuple[str, ...], NotJudgedReason] = field(
@@ -83,14 +99,30 @@ class FakeLLM:
         if "verdict" in fields:
             answer = {"reason": "The Raw Sources show it.", **self._verdict(prompt)}
             return schema.model_validate({**answer, "verdict": _COMPARED[answer["verdict"]]})
-        if "claims" in fields:
-            return schema.model_validate({"claims": self._claims(prompt)})
-        if "article_quote" in fields:
-            return schema.model_validate({"article_quote": self._requote(prompt)})
+        if "sentences" in fields:
+            return schema.model_validate(self._extracted(prompt, first="table_claims" in fields))
         if "query" in fields:
             found = (query for claim, query in self.queries.items() if claim in prompt)
             return schema.model_validate({"query": next(found, "")})
         raise AssertionError(f"unexpected request for {schema.__name__}")
+
+    def _extracted(self, prompt: str, *, first: bool) -> dict[str, Any]:
+        """Each claim under the number of the sentence its quote is in, or as one of a table. A
+        sentence without any has nothing to check."""
+        sentences = sentences_asked(prompt, first=first)
+        under: dict[int, list[dict[str, Any]]] = {number: [] for number in sentences}
+        of_tables: list[dict[str, Any]] = []
+        for claim in self._claims(prompt):
+            quote = self.misquoted.get(claim["claim"], claim["article_quote"])
+            numbers = (each for each in sentences if quote in sentences[each])
+            under.get(next(numbers, 0), of_tables).append(claim)
+        left_out = (*self.ignored, *(self.skipped if first else ()))
+        answered = [
+            {"number": number, "nothing_to_check": not claims, "claims": claims}
+            for number, claims in under.items()
+            if not any(text in sentences[number] for text in left_out)
+        ]
+        return {"sentences": answered, "table_claims": of_tables}
 
     def _claims(self, prompt: str) -> list[dict[str, Any]]:
         for marker, pairs in self.claims.items():
@@ -110,12 +142,6 @@ class FakeLLM:
             if claim in prompt and marker in prompt:
                 return {"verdict": answer, "reason": reason}
         return {"verdict": SUPPORTED}
-
-    def _requote(self, prompt: str) -> str:
-        for claim, quotes in self.requotes.items():
-            if claim in prompt and quotes:
-                return quotes.pop(0)
-        return ""
 
 
 _DIMENSIONS = 512

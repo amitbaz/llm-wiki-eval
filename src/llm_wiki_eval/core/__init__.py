@@ -10,6 +10,7 @@ from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
 __all__ = [
     "LLM",
     "ArticleResult",
+    "ArticleSentence",
     "BlendedContradiction",
     "BrokenAnswerError",
     "Claim",
@@ -214,6 +215,12 @@ class NotJudgedClaim(FrozenModel):
     reason: NotJudgedReason
 
 
+class ArticleSentence(FrozenModel):
+    text: str
+    """As the Article has it, Markdown included."""
+    location: Location
+
+
 class ArticleResult(FrozenModel):
     path: str
     faithfulness_score: float | None
@@ -221,6 +228,10 @@ class ArticleResult(FrozenModel):
     claims: tuple[JudgedClaim, ...]
     claims_not_judged: tuple[NotJudgedClaim, ...] = ()
     """Extracted, but left out of `claims` and the score."""
+    unchecked_sentences: tuple[ArticleSentence, ...] = ()
+    """The Unchecked Sentences: the LLM did not answer about them, also when asked again."""
+    sentences_with_nothing_to_check: tuple[ArticleSentence, ...] = ()
+    """Those the LLM said assert nothing. Table rows are in neither list."""
 
     @computed_field
     @property
