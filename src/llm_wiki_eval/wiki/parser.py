@@ -19,13 +19,25 @@ from llm_wiki_eval.wiki.document import (
 )
 from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
 from llm_wiki_eval.wiki.index import Index, load_index
-from llm_wiki_eval.wiki.links import WIKILINK_RE, markdown_file_of, path_links, without_code
+from llm_wiki_eval.wiki.links import (
+    WIKILINK_RE,
+    balanced_pattern,
+    link_lines,
+    markdown_file_of,
+    path_links,
+    without_code,
+)
 
 _RAW_FIELD_RE = re.compile(r"^>\s*Raw:")
-_RAW_FIELD_LINK_RE = re.compile(r"\(([^)]+\.md)[^)]*\)")
+_RAW_FIELD_LINK_RE = re.compile(
+    rf"\((?!<)({balanced_pattern(r'[^()]')}+?\.md|[^)\]]+?\.md)(?=[\s#?)])(?=[^)]*\))"
+)
+"""As upstream reads the field: the path may hold spaces and is not unescaped."""
 _ARCHIVED_RE = re.compile(r"^>\s*Archived:")
 _DATE_FIELD_RE = re.compile(r"^>\s*(Updated|Archived):\s*(\d{4}-\d{2}-\d{2})")
-_FRONTMATTER_PATH_RE = re.compile(r"""(?:^|[\s"',\[])([^\s"',\[\]()<>]+\.md)(?=$|[\s"',\]])""")
+_FRONTMATTER_PATH_RE = re.compile(
+    rf"""(?:^|[\s"',\[])({balanced_pattern(r'''[^\s"',\[\]()<>]''')}+\.md)(?=$|[\s"',\]])"""
+)
 _STATUS_RE = re.compile(r"^\s*>\s*(?:\*\*)?Status:\s*(Disputed|Outdated)\b", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
 _NO_MATERIAL_RE = re.compile(r"^## \[[^\]]*\]\s*ingest\s*\|\s*no material:\s*(\S+)", re.IGNORECASE)
@@ -142,10 +154,13 @@ class _RawLinkFinder:
             self._resolved_raw_dir
         )
 
-    def _path_link(self, bases: list[Path], target: str, line: int) -> RawLink | None:
+    def path_link(
+        self, bases: list[Path], target: str, line: int, *, declared: bool = False
+    ) -> RawLink | None:
         """A path link counts when it points to a `.md` file in the raw folder.
 
         `/` starts a path from the Wiki root; otherwise each base folder is tried in turn.
+        A declared source counts wherever it points.
         """
         path = markdown_file_of(target)
         if path is None:
@@ -156,6 +171,10 @@ class _RawLinkFinder:
             candidate = base / path
             if self.is_in_raw(candidate):
                 return RawLink(target=target, resolved=candidate.resolve(), line=line)
+        if declared:
+            return RawLink(
+                target=target, resolved=(bases[0] / path).resolve(), line=line, in_raw=False
+            )
         return None
 
     def _wikilinked(self, wikilink: str, name: str, line: int) -> list[RawLink]:
@@ -171,33 +190,38 @@ class _RawLinkFinder:
 
     def raw_links(self, article: Path, text: str, *, skip_path_links_on: set[int]) -> list[RawLink]:
         folder = article.absolute().parent
+        frontmatter = frontmatter_lines(text)
+        in_frontmatter = {number for number, _ in frontmatter}
         links: list[RawLink] = []
-        for number, line in prose_lines(text):
+        for number, line in link_lines(text):
             prose = without_code(line)
             if number not in skip_path_links_on:
-                for target in path_links(prose):
-                    link = self._path_link([folder], target, number)
+                for target in path_links(prose, bare_angle_links=number not in in_frontmatter):
+                    link = self.path_link([folder], target, number)
                     if link:
                         links.append(link)
             for match in WIKILINK_RE.finditer(prose):
                 links.extend(self._wikilinked(match[0], match[1], number))
         # Frontmatter often holds bare paths, written from the Article or from the Wiki root.
-        for number, line in frontmatter_lines(text):
+        for number, line in frontmatter:
             for target in _FRONTMATTER_PATH_RE.findall(WIKILINK_RE.sub("", line)):
-                link = self._path_link([folder, self._root], target, number)
+                link = self.path_link([folder, self._root], target, number)
                 if link:
                     links.append(link)
         return links
 
 
-def _raw_field_links(article: Path, header: list[Line], finder: _RawLinkFinder) -> list[RawLink]:
+def _raw_field_links(article: Path, text: str, finder: _RawLinkFinder) -> list[RawLink]:
     """Links in a `Raw:` field declare a source, so they count wherever they point."""
+    folder = article.absolute().parent
+    header = {number for number, _ in header_lines(text)}
     links: list[RawLink] = []
-    for number, line in header:
-        if not _RAW_FIELD_RE.match(line):
+    for number, line in link_lines(text):
+        line = line.strip()
+        if number not in header or not _RAW_FIELD_RE.match(line):
             continue
         for target in _RAW_FIELD_LINK_RE.findall(line):
-            path = article.absolute().parent / target
+            path = folder / target
             links.append(
                 RawLink(
                     target=target,
@@ -206,6 +230,11 @@ def _raw_field_links(article: Path, header: list[Line], finder: _RawLinkFinder) 
                     in_raw=finder.is_in_raw(path),
                 )
             )
+        for target in path_links(without_code(line)):
+            if target.startswith("<"):
+                link = finder.path_link([folder], target, number, declared=True)
+                if link:
+                    links.append(link)
     return links
 
 
@@ -286,7 +315,7 @@ def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource
 def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
     text = read_markdown(path)
     header = [(number, line.strip()) for number, line in header_lines(text)]
-    field_links = _raw_field_links(path, header, finder)
+    field_links = _raw_field_links(path, text, finder)
     other_links = finder.raw_links(
         path, text, skip_path_links_on={link.line for link in field_links}
     )
