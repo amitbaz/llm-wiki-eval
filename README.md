@@ -34,7 +34,8 @@ article, and don't take a clean report as proof that there are no mistakes.
 | Gaps in the check: the report lists the articles and claims that it could not judge | It doesn't detect what an article leaves out, a skipped table row or a lost condition |
 | Cost: $0.03 to $0.04 per article in the test wikis, with the default model | Not tested: other languages, other models as judge, private wikis and large wikis |
 
-These numbers come from the current code, which is newer than release 0.1.0.
+These numbers were recorded while release 0.2.0 was developed. [Recorded results](docs/results/README.md)
+describes each run.
 [Strengths and limits](docs/strengths-and-limits.md) has the evidence, and what to check by hand.
 
 <p align="center">
@@ -47,11 +48,10 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later. Install the 
 cloning the repository:
 
 ```sh
-uv tool install git+https://github.com/amitbaz/llm-wiki-eval@v0.1.0
+uv tool install git+https://github.com/amitbaz/llm-wiki-eval@v0.2.0
 ```
 
-The guides and the numbers on this page describe the current code. To use that version, try the sample
-wiki or change the code, clone the repository instead:
+To try the sample wiki, follow the guides step by step or change the code, clone the repository instead:
 
 ```sh
 git clone https://github.com/amitbaz/llm-wiki-eval.git

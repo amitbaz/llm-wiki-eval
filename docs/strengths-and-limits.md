@@ -1,9 +1,10 @@
 # Strengths and limits
 
 This page shows what `llm-wiki-eval` does well, where its limits are, and what to check by hand. The
-numbers come from the [recorded results](results/README.md), which have the details. They are for the
-version that [accounts for every sentence](how-it-works.md#every-sentence-is-accounted-for), which is
-newer than release 0.1.0.
+numbers come from the [recorded results](results/README.md), which have the details. They were
+recorded while release 0.2.0 was developed. In that release the tool
+[accounts for every sentence](how-it-works.md#every-sentence-is-accounted-for). "The version before" on
+this page is an unreleased commit without that, not release 0.1.0.
 
 ## In short
 

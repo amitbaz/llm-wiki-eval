@@ -8,6 +8,7 @@ Each weakness is marked **proven** (seen in our code or recorded runs), **likely
 changes 1 to 3, 6, 8 and 11 of [section 7](#7-recommended-changes) were built. So were parts of 4, 7 and 9:
 prompts are cached, the judge is compared with the labels, and an interrupted run resumes from its saved
 answers. For the evaluator as it is now, see [How it works](../how-it-works.md) and [Strengths and limits](../strengths-and-limits.md).
+
 Terms used below:
 
 - **Judge**: the LLM that decides whether a source backs a statement.
