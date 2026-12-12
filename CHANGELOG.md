@@ -12,6 +12,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   same Planted Faults and shows the faults gained and lost, recall and false alarms, the net change per
   Article, and whether the difference is larger than chance. It calls no LLM
   ([#65](https://github.com/amitbaz/llm-wiki-eval/issues/65)).
+- `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
+  faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
+  every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - `bench --seed` accepts several seeds, such as `--seed 1,2,3`. Each plants its own faults, and the
   unmodified copy is judged only once ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
@@ -27,6 +30,11 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
   them, replace `seed` with `seeds`, a list
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- `bench --labels` makes the same comparison as `labels judge`, instead of only counting the labels.
+  This adds at least one LLM call per label. `labels` in `bench.json` has new fields for it, and the disagreements
+  are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- A labels file is refused when a label's Article links to no Raw Source, since there is nothing to
+  judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 

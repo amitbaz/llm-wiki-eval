@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     AnswerKey,
     Baseline,
     BaselineResult,
@@ -11,17 +12,23 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     InvalidLabelsError,
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
     LabelsDocument,
-    LabelsSummary,
     copy_wiki,
     expected_baseline_calls,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
     plant,
     read_labels,
+    render_judge_results,
     run_baseline,
     score,
     score_baseline,
     score_clean,
-    summarize_labels,
+    score_judge,
     unverified_labels,
 )
 from llm_wiki_eval.checks import (
@@ -39,6 +46,7 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.cli.providers import cost_usd
 from llm_wiki_eval.core import (
+    LLM,
     FindingsDocument,
     LLMCall,
     LLMUsage,
@@ -46,7 +54,7 @@ from llm_wiki_eval.core import (
     RetrievalMode,
     RunUsage,
 )
-from llm_wiki_eval.report import write_json, write_report
+from llm_wiki_eval.report import write_json, write_report, write_text
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     HybridRetriever,
@@ -69,6 +77,7 @@ from llm_wiki_eval.wiki import (
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 DEFAULT_BENCH_DIR = Path("llm-wiki-eval-bench")
+DEFAULT_JUDGE_DIR = Path("llm-wiki-eval-judge")
 
 
 class CheckError(Exception):
@@ -145,7 +154,7 @@ def validate_labels(
     return read_labels(labels_file, _read(wiki_root, layout))
 
 
-def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
+def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
     """The labels the Benchmark may use: valid, and each verified by a human."""
     try:
         document = read_labels(labels_file, wiki)
@@ -157,7 +166,52 @@ def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
             f"{labels_file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return summarize_labels(document)
+    return document
+
+
+def judge_labels(
+    wiki_root: Path,
+    labels_file: Path,
+    *,
+    providers: Providers,
+    output_dir: Path = DEFAULT_JUDGE_DIR,
+    layout: Layout = DEFAULT_LAYOUT,
+    progress: Progress = SILENT,
+    judging: Callable[[str], None] = lambda _: None,
+    confirm: Callable[[Estimate], bool] | None = None,
+) -> JudgeResults | None:
+    """Measure the judge alone: compare its Verdict with that of each Labeled Claim.
+
+    The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
+    searched for. Writes `judge-results.json` and `judge-results.md`. The labels are
+    refused, and `confirm` is given the estimate, as in `bench`.
+    """
+    wiki = _load(wiki_root, output_dir, layout)
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    expected = Estimate(
+        articles=len({case.claim.location.path for case in cases}),
+        claims=len(cases),
+        calls=expected_judge_calls(cases),
+    )
+    if confirm is not None and not confirm(expected):
+        return None
+    judging("Labeled Claims")
+    results = JudgeResults(
+        wiki=str(wiki_root),
+        model=providers.llm.name,
+        labels=_judge_cases(cases, providers.llm, progress),
+    )
+    write_json(results, output_dir / "judge-results.json")
+    write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
+    return results
+
+
+def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> JudgeScore:
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
+    judged = judge_cases(llm, cases, progress)
+    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    return score_judge(cases, judged, usage)
 
 
 def evaluate(
@@ -385,8 +439,9 @@ def bench(
     `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
-    before any LLM call unless all are valid and verified by a human.
+    in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
+    `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
+    human. Their disagreements are also written to `judge-results.md`.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
     """
@@ -400,7 +455,7 @@ def bench(
         raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
-    labels = _verified_labels(labels_file, wiki) if labels_file else None
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
     corruption = plant(wiki, name=str(wiki_root), seeds=seeds, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(
@@ -434,10 +489,19 @@ def bench(
                     for copied in copies
                     if baseline
                     for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
-                ),
+                )
+                + expected_judge_calls(cases),
             )
             if not confirm(expected):
                 return None
+
+        # First, since it is quick: a problem with the judge shows before the long part.
+        labels: JudgeScore | None = None
+        if cases:
+            judging("Labeled Claims")
+            labels = _judge_cases(cases, providers.llm, progress)
+            tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
+            write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
         structural: Check = StructuralCheck()
         runs: list[BenchRun] = []

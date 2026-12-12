@@ -13,10 +13,11 @@ from llm_wiki_eval.bench import (
     Change,
     CleanScore,
     FaultType,
-    LabelsSummary,
+    JudgeScore,
     LostAt,
     PlantedFault,
     RunComparison,
+    describe_judge_score,
 )
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
@@ -94,6 +95,19 @@ def describe_estimate(estimate: Estimate, model: str) -> str:
             f"  Assumed: {COMPARATIVE_SHARE:.0%} of the Claims in an Article with two or more "
             "linked Raw Sources are Comparative Claims, each taking one LLM call with the whole "
             "text of all of them.",
+        ]
+    )
+
+
+def describe_judge_estimate(estimate: Estimate, model: str) -> str:
+    return "\n".join(
+        [
+            f"Estimate for {model} (each Claim is judged against whole Raw Sources):",
+            f"  Labeled Claims: {estimate.claims}",
+            f"  LLM calls:      {len(estimate.calls)} ({tokens(estimate.input_tokens)} input, "
+            f"{tokens(estimate.output_tokens)} output tokens)",
+            f"  Cost:           {cost_text(estimate, model)}",
+            f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",
         ]
     )
 
@@ -346,11 +360,15 @@ def describe_llm_calls(run: BenchRun) -> list[str]:
     return lines
 
 
-def describe_labels(labels: LabelsSummary) -> str:
+def describe_labels(labels: JudgeScore) -> list[str]:
+    """What the labels hold, then how the judge did on them."""
     verdicts = ", ".join(
         f"{count} {verdict.value.replace('_', ' ')}" for verdict, count in labels.verdicts.items()
     )
-    return f"{labels.claims} human-verified labels: {verdicts}"
+    return [
+        f"{labels.claims} human-verified labels: {verdicts}",
+        *(f"  {line}" for line in describe_judge_score(labels)),
+    ]
 
 
 def describe_findings(count: int, report: Path) -> str:
