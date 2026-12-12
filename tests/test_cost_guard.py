@@ -63,7 +63,7 @@ def test_dry_run_shows_the_estimate_and_makes_no_llm_call(
     assert "Claims:    about 6" in out
     assert "Cost:      under $0.01" in out
     assert "Duration:  under a minute" in out
-    assert "Not foreseen: a Comparative Claim takes one LLM call" in out
+    assert "Not foreseen: a Comparative Claim with two or more linked Raw Sources" in out
     assert "Dry run" in out
 
 

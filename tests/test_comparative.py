@@ -50,7 +50,7 @@ def versioned_wiki(make_wiki: MakeWiki, **others: str) -> Path:
     return make_wiki({"wiki/widgets/spin.md": ARTICLE, V1: V1_RAW, V2: V2_RAW, **unlinked})
 
 
-def comparing_llm(answer: str = SUPPORTED, reason: str = "") -> FakeLLM:
+def comparing_llm(answer: str = SUPPORTED, reason: str = "V1 has no spinning.") -> FakeLLM:
     return FakeLLM(
         claims={"# Widgets": [(ADDS, ADDS)]},
         comparative=(ADDS,),
@@ -112,8 +112,9 @@ def test_a_comparative_claim_the_raw_sources_bear_out_is_supported_in_one_call_w
     assert judged["joint_verdict"]["verdict"] == "supported"
     assert judged["joint_verdict"]["reason"]
     _, judging = llm.prompts
-    assert f"{V1}\n\n{long_v1}" in judging
-    assert f"{V2}\n\n{V2_RAW}" in judging
+    assert f'"{V1}">\n{long_v1}' in judging
+    assert f'"{V2}">\n{V2_RAW}' in judging
+    assert f"\n{ADDS} {BLUE}\n" in judging, "the Article passage the Claim came from"
 
 
 def test_a_plain_claim_beside_a_comparative_one_is_still_judged_per_raw_source(

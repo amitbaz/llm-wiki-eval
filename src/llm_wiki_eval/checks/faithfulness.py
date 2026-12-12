@@ -40,6 +40,12 @@ def _disputed(article: Article, claim: Claim) -> bool:
     return line is not None and article.disputed(line)
 
 
+def _passage(article: Article, claim: Claim) -> str:
+    """The Article text around the Claim: its quote alone when that was not located."""
+    line = claim.location.line
+    return claim.article_quote if line is None else article.block_at(line)
+
+
 def _score(claims: list[JudgedClaim]) -> float | None:
     return sum(claim.supported for claim in claims) / len(claims) if claims else None
 
@@ -129,7 +135,13 @@ class FaithfulnessCheck:
             progress.article_started(article.path, number, len(to_judge))
             extracted = extraction.run(article)
             outcomes = [
-                flow.run(claim, linked, number=index, disputed=_disputed(article, claim))
+                flow.run(
+                    claim,
+                    linked,
+                    number=index,
+                    disputed=_disputed(article, claim),
+                    article_passage=_passage(article, claim),
+                )
                 for index, claim in enumerate(extracted.claims, start=1)
             ]
             calls.extend(extracted.calls)

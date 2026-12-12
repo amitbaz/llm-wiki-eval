@@ -66,7 +66,9 @@ quote is wrong.
 
 **The Claim compares two Raw Sources.** "The V1 and V2 docs describe the same API" is true, but each
 Claim is judged against one Raw Source at a time, and neither document mentions the other. Issue
-[#27](https://github.com/amitbaz/llm-wiki-eval/issues/27) is about supporting such Claims.
+[#27](https://github.com/amitbaz/llm-wiki-eval/issues/27) has changed this since: such Claims are now
+[judged against both together](../how-it-works.md#claims-that-compare-sources). The results on this
+page are from before that change.
 
 **The search missed the passage.** The Article says that adding a form takes five steps, and names
 them. Both guides list the steps at the top and describe them further down, but the judge was shown

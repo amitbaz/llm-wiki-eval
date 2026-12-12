@@ -88,6 +88,16 @@ class Article:
     """The date in the `Updated:` field, or `Archived:` for an archived Article."""
     status_blocks: tuple[StatusBlock, ...] = ()
 
+    def block_at(self, line: int) -> str:
+        """The run of lines between blank lines that holds the line, such as its paragraph."""
+        lines = self.text.splitlines()
+        start = end = line - 1
+        while start > 0 and lines[start - 1].strip():
+            start -= 1
+        while end + 1 < len(lines) and lines[end + 1].strip():
+            end += 1
+        return "\n".join(lines[start : end + 1])
+
     def disputed(self, line: int) -> bool:
         """Whether a `Status: Disputed` block covers the line: the block itself, or the
         paragraph directly above it."""

@@ -18,12 +18,16 @@ title, metadata lines (lines starting with ">") or links.
 For each claim, give `article_quote`: the shortest span of the article that states it, copied
 character for character, without changing case, punctuation or spacing.
 
-Also give `comparative`: true only if the claim is about how two or more of the article's sources
-(such as two versions of the docs, or two guides) relate to each other: they say the same, they
-differ or disagree, one adds, replaces, extends, drops or no longer mentions something the other
-has, or both contain something. Such a claim can only be checked by reading those sources side by
-side. It is false for a claim that one source can settle alone, even if it names that source or its
-version, and for a claim that compares things other than sources.
+Also give `comparative`: whether the claim is about how two or more sources (such as two versions of
+the docs, or two guides) relate to each other. To decide, look at the words of the claim alone, not
+at the text around it, and ask: could someone who reads only one of the sources confirm it?
+- If they could, `comparative` is false. A claim that says what one source says, has or shows is
+  false, even if it names that source or its version, and even if the article contrasts it with
+  another source in the next words. "The V2 manual says the lamp is dimmable" is false.
+- If they would have to read the other source too, it is true, whether or not the article links to
+  all of them. The claim then says that sources agree, differ or both contain something, or that one
+  adds, replaces, extends, drops or no longer mentions something. "The V2 manual adds a dimmable
+  lamp" and "Both manuals show a lamp" are true.
 
 Article:
 <article>

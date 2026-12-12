@@ -59,7 +59,7 @@ class DefectKind(StrEnum):
 class RetrievalMode(StrEnum):
     HYBRID = "hybrid"
     """Each Claim is judged against the passages of each Raw Source that match it best, by keyword
-    and by meaning."""
+    and by meaning. Comparative Claims are judged against whole Raw Sources here too."""
     FULL_CONTEXT = "full_context"
     """Each Claim is judged against the whole text of each Raw Source."""
 
@@ -89,7 +89,7 @@ class SourceVerdict(FrozenModel):
 
 
 class JointVerdict(FrozenModel):
-    """The one Verdict on a Comparative Claim against several Raw Sources together, each judged
+    """The one Verdict on a Comparative Claim against several Raw Sources together, each shown
     whole. Their texts are in `FindingsDocument.raw_sources`."""
 
     raw_sources: tuple[str, ...]

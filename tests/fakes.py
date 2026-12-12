@@ -16,6 +16,8 @@ from llm_wiki_eval.core import LLM, LLMCall, Providers
 
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
+_COMPARED = {SUPPORTED: "supported", CONTRADICTED: "contradicted", NOT_FOUND: "not_found"}
+"""The same answers in the vocabulary of the prompt for Comparative Claims."""
 
 
 class InterruptedRunError(Exception):
@@ -59,6 +61,9 @@ class FakeLLM:
         fields = schema.model_fields
         if "verdicts" in fields:
             return schema.model_validate({"verdicts": [self._verdict(prompt)]})
+        if "verdict" in fields:
+            answer = {"reason": "The Raw Sources show it.", **self._verdict(prompt)}
+            return schema.model_validate({**answer, "verdict": _COMPARED[answer["verdict"]]})
         if "claims" in fields:
             return schema.model_validate({"claims": self._claims(prompt)})
         if "article_quote" in fields:

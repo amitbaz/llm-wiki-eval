@@ -41,7 +41,7 @@ from llm_wiki_eval.core import (
     UnsupportedClaim,
     Verdict,
 )
-from llm_wiki_eval.judge import Judge
+from llm_wiki_eval.judge import ComparisonJudge, Judge
 from llm_wiki_eval.retrieval import Passage, Retriever
 from llm_wiki_eval.wiki import Article
 
@@ -91,6 +91,8 @@ class ClaimState(TypedDict):
     """The Raw Sources the Article links to, by path from the Wiki root."""
     disputed: bool
     """Whether a `Status: Disputed` block in the Article covers the Claim."""
+    article_passage: str
+    """The Article text around the Claim."""
     query: NotRequired[str]
     """What the retry searches for; set once the Claim was Not Found in its own words."""
     passages: NotRequired[Annotated[tuple[Passage, ...], UntrackedValue]]
@@ -129,6 +131,7 @@ class ClaimFlow:
         """`raw_texts` gives the whole text of each Raw Source, by path from the Wiki root."""
         self._llm = llm
         self._judge = Judge(llm)
+        self._comparison = ComparisonJudge(llm)
         self._retriever = retriever
         self._raw_texts = raw_texts
         self._checkpoints = checkpoints
@@ -153,12 +156,24 @@ class ClaimFlow:
         self._graph = graph.compile(checkpointer=checkpoints.saver)  # pyright: ignore[reportUnknownMemberType]
 
     def run(
-        self, claim: Claim, linked: tuple[str, ...], *, number: int, disputed: bool
+        self,
+        claim: Claim,
+        linked: tuple[str, ...],
+        *,
+        number: int,
+        disputed: bool,
+        article_passage: str,
     ) -> ClaimOutcome:
-        """`number` tells the Claim from the others of its Article."""
+        """`number` tells the Claim from the others of its Article; `article_passage` is the
+        Article text around it."""
         state: ClaimState = self._checkpoints.run(
             self._graph,
-            {"claim": claim, "linked": linked, "disputed": disputed},
+            {
+                "claim": claim,
+                "linked": linked,
+                "disputed": disputed,
+                "article_passage": article_passage,
+            },
             f"{claim.location.path}#{number}",
         )
         return ClaimOutcome(
@@ -176,7 +191,8 @@ class ClaimFlow:
         linked = state["linked"]
         texts = {path: self._raw_texts[path] for path in linked}
         judgment, took = measured(
-            self._llm, lambda: self._judge.judge_together(state["claim"].text, texts)
+            self._llm,
+            lambda: self._comparison.judge(state["claim"], state["article_passage"], texts),
         )
         joint = JointVerdict(raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason)
         return {"joint_verdict": joint, "took": took}
