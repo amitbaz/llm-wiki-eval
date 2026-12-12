@@ -14,8 +14,9 @@ llm-wiki-eval-bench/
 # default labels judge output directory
 llm-wiki-eval-judge/
 
-# saved by the label-claims review page; the result goes into the labels file
+# saved by the label-claims review page; the result goes into the labels or contradictions file
 labels-review.json
+contradictions-review.json
 
 # Obsidian settings, made when a Wiki is opened as a vault
 .obsidian/
