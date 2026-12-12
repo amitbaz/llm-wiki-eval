@@ -78,7 +78,7 @@ Each guide covers one task or topic:
 | To do this | Read |
 | --- | --- |
 | Try the tool on a sample wiki and learn to read its report | [Getting started](docs/getting-started.md) |
-| See how well the evaluator does on the sample wiki | [Results on the sample wiki](docs/results/README.md) |
+| See how well the evaluator does on the sample wiki, and the judge on real LLM mistakes | [Recorded results](docs/results/README.md) |
 | Limit what an `eval` costs, or resume one | [Control the cost of an eval](docs/how-to/control-eval-cost.md) |
 | Measure how many faults the evaluator catches | [Benchmark the evaluator](docs/how-to/benchmark.md) |
 | Build a set of human-verified Claims | [Label Claims](docs/how-to/label-claims.md) |

@@ -93,6 +93,11 @@ Claims. It tests neither retrieval nor extraction. Sentences also aren't Claims,
 *Smallest trial:* 50 conflict, 50 baseless and 100 unmarked sentences. Judge each against its full
 source, then read every disagreement by hand.
 
+*Result, added after the research.* We [ran this trial](../results/README.md#the-judge-on-ragtruth) with
+Claude Haiku. The judge caught 85 of 100 unsupported sentences (95% interval 77% to 91%) and passed 84 of
+100 unmarked ones (76% to 90%). An LLM, not a human, read the 52 disagreements. It blamed the label in 27
+and the judge in 13. So RAGTruth's labels are too noisy to measure small changes to the judge.
+
 ## 2. Deciding that an improvement is real
 
 **What the field does.** [Miller (Anthropic)](https://arxiv.org/pdf/2411.00640) recommends comparing
@@ -276,6 +281,10 @@ be as low as 83%. One Contradicted label says almost nothing: the range is 3% to
 grow to 50. **[inferred]** The sample has few real mistakes, so use RAGTruth and reviewed planted faults,
 and report those separately. **[ours]** An agent proposes our labels, and the guide warns that early
 suggestions can bias the reviewer. Label some Claims without seeing the proposal. **[inferred]**
+
+*After the RAGTruth run.* The recommendation stands. RAGTruth gave us 100 failing examples, but none from
+a Wiki, where we still have 1. Aim the 30 at what the judge wrongly passed: one wrong detail in an
+otherwise right Claim, and a likely addition that the source doesn't give. **[ours]**
 
 ## How many Articles we need
 

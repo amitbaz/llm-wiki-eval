@@ -216,7 +216,7 @@ def test_open_ends_when_the_review_is_submitted(
     assert "Review submitted" in capsys.readouterr().out
 
 
-# --- Contradictions --------------------------------------------------------------------------------
+# --- Contradictions -----------------------------------------------------------------------------
 
 
 @pytest.fixture
