@@ -46,6 +46,7 @@ from llm_wiki_eval.bench.labels import (
 )
 from llm_wiki_eval.bench.misses import LostAt
 from llm_wiki_eval.bench.ragas import ragas_baseline
+from llm_wiki_eval.bench.ragtruth import InvalidSelectionError, ragtruth_cases, read_selection
 from llm_wiki_eval.bench.score import (
     BaselineRun,
     BenchResults,
@@ -80,6 +81,7 @@ __all__ = [
     "InvalidContradictionsError",
     "InvalidEntriesError",
     "InvalidLabelsError",
+    "InvalidSelectionError",
     "JudgeCase",
     "JudgeResults",
     "JudgeScore",
@@ -96,9 +98,11 @@ __all__ = [
     "labeled_cases",
     "plant",
     "ragas_baseline",
+    "ragtruth_cases",
     "read_contradictions",
     "read_labels",
     "read_results",
+    "read_selection",
     "render_judge_results",
     "run_baseline",
     "score",

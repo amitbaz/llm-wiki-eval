@@ -1,7 +1,12 @@
 """Checks turn a Wiki into Findings."""
 
 from llm_wiki_eval.checks.base import Check
-from llm_wiki_eval.checks.checkpoints import run_key
+from llm_wiki_eval.checks.checkpoints import (
+    Checkpoints,
+    evaluation_key,
+    open_checkpoints,
+    run_key,
+)
 from llm_wiki_eval.checks.claims import line_of
 from llm_wiki_eval.checks.estimate import (
     ALL_ARTICLES,
@@ -31,6 +36,7 @@ __all__ = [
     "ArticleSelection",
     "CallTexts",
     "Check",
+    "Checkpoints",
     "Estimate",
     "FaithfulnessCheck",
     "FaithfulnessResult",
@@ -38,10 +44,12 @@ __all__ = [
     "StructuralCheck",
     "articles_to_judge",
     "estimate",
+    "evaluation_key",
     "expected_tokens",
     "judging_order",
     "line_of",
     "linked_raw_sources",
+    "open_checkpoints",
     "run_key",
     "shared_texts",
 ]

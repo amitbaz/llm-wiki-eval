@@ -23,11 +23,18 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- `labels judge --ragtruth` tests the judge on 200 sentences from RAGTruth, in which people marked real
+  LLM mistakes. The results are reported apart from those on Labeled Claims, and no Wiki is needed.
+  Build the selection first with `scripts/select_ragtruth.py`, since its texts are not in the repository
+  ([#68](https://github.com/amitbaz/llm-wiki-eval/issues/68)).
 - `bench --seed` accepts several seeds, such as `--seed 1,2,3`. Each plants its own faults, and the
   unmodified copy is judged only once ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
   out the planted detail, or the judge accepted the Claim. `bench.json` lists the outcome of every
   Planted Fault ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- An interrupted `bench` or `labels judge` resumes where it stopped when you run the same command again,
+  including the Ragas baseline. A finished run is never reused. Stopping a run with Ctrl-C now says how to
+  resume it, and exits with status 130 ([#78](https://github.com/amitbaz/llm-wiki-eval/issues/78)).
 - `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
   not judged, with the reason, and show how many Claims were judged and supported beside each
   Faithfulness Score. The report also says that Omissions are not measured

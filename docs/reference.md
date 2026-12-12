@@ -116,17 +116,23 @@ uv run llm-wiki-eval labels validate [options] wiki_root labels_file
 
 ### `labels judge`
 
-Compares the judge's Verdict with that of each Labeled Claim. Calls an LLM. No fault is planted and
-no Claim is extracted: each labeled Claim is judged as it is, against the whole text of the Raw
-Sources its Article links to.
+Compares the judge's Verdict with that of each Labeled Claim, of each sentence in a
+[RAGTruth selection](#ragtruth-selection), or of both. Calls an LLM. No fault is planted and no Claim
+is extracted: each labeled Claim is judged as it is, against the whole text of the Raw Sources its
+Article links to.
 
 ```sh
 uv run llm-wiki-eval labels judge [options] wiki_root labels_file
+uv run llm-wiki-eval labels judge [options] --ragtruth FILE
 ```
+
+Give both to score them in one run. `--ragtruth` takes a selection such as `ragtruth/selection.json`,
+which you [build from a download](../ragtruth/README.md) first.
 
 It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
 except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
-label is valid and verified by a human. An interrupted run starts again from the beginning.
+label is valid and verified by a human. An interrupted run
+[resumes](how-to/control-eval-cost.md#resume-an-interrupted-run) when you run the same command again.
 
 ### `cache clear`
 
@@ -153,7 +159,8 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
 | 1 | The estimate was not confirmed, or `labels validate` or `contradictions validate` found a file not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels or contradictions file refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file, contradictions file or RAGTruth selection refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
+| 130 | You stopped the command with Ctrl-C |
 
 ## Findings
 
@@ -278,9 +285,11 @@ puts the same numbers under `labels` in `bench.json`.
 
 - `judge-results.md`, to read: the summary, then each disagreement with both Verdicts, the label's
   reason and quotes and the judge's reason. The Raw Sources they were judged against are at the end.
-- `judge-results.json`, for programs: `schema_version` (`1`), `wiki`, `model` and `labels`
+- `judge-results.json`, for programs: `schema_version` (`1`), `model`, `wiki`, `labels` and `ragtruth`.
+  What was not tested is null.
 
-Fields of `labels`:
+`labels` holds the results on Labeled Claims and `ragtruth` those on RAGTruth. They have the same
+fields, where a RAGTruth sentence counts as a label:
 
 | Field | Meaning |
 | --- | --- |
@@ -290,10 +299,33 @@ Fields of `labels`:
 | `contradicted_as_not_found`, `not_found_as_contradicted` | Claims that were caught, but as the wrong kind |
 | `unjudged_claims`, `claims_not_judged` | Claims a broken LLM answer left without a Verdict, each with its `reason`. They are in `claims` and `verdicts`, but in no other count |
 | `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, and the judge's `verdicts` or `joint_verdict` |
-| `raw_sources` | The text of each Raw Source a disagreement was judged against, by path |
+| `raw_sources` | The text of each Raw Source a disagreement was judged against, by path. Always empty for RAGTruth, whose texts are only named, by ID |
 | `usage` | Measured LLM calls, tokens, cost and duration |
 
 A share is null when no such label was judged.
+
+## RAGTruth selection
+
+A JSON file of sentences that LLMs wrote, with the mistakes people marked in them. Build
+`ragtruth/selection.json` as [its README](../ragtruth/README.md) says; it isn't in the repository,
+because the source texts are not ours to publish. It has `schema_version` (`1`), `dataset`,
+`commit`, `licence`, `sources` and `sentences`. Each of the `sources`, by ID, has its `task`
+(`Summary` or `QA`), the `question` or null, and the `text` to judge against.
+
+Fields of a sentence:
+
+| Field | Meaning |
+| --- | --- |
+| `response`, `start` | RAGTruth's ID of the LLM's response, and where in it the sentence starts |
+| `model` | The LLM that wrote it |
+| `source` | ID of its source text |
+| `marks` | The marked mistakes, each with `label_type`, `text`, the annotator's `note` and `implicit_true`. Empty if nothing was marked |
+| `sentence` | The sentence as the LLM wrote it |
+| `claim` | The Claim to judge: the sentence, or a rewording that can stand alone |
+| `rewording` | Why it was reworded; null if it was not |
+
+A sentence marked as a conflict counts as Contradicted, one marked as baseless as Not Found, and one
+without marks as Supported. One with marks of both kinds is refused.
 
 ## Labels file
 
@@ -351,14 +383,15 @@ not other ways to name it, so check for those yourself.
 ## Cache
 
 The cache holds the keyword index, the embeddings, the embedding model and the progress of unfinished
-`eval` runs. It is in your user cache folder, unless `LLM_WIKI_EVAL_CACHE_DIR` is set:
+`eval`, `bench` and `labels judge` runs, with Claims and Verdicts. It is in your user cache folder, unless
+`LLM_WIKI_EVAL_CACHE_DIR` is set:
 
 | Platform | Folder |
 | --- | --- |
 | macOS | `~/Library/Caches/llm-wiki-eval` |
 | Linux | `~/.cache/llm-wiki-eval` |
 
-`eval` and `bench` refuse a cache folder inside the Wiki. `cache clear` removes only the files
+`eval`, `bench` and `labels judge` refuse a cache folder inside the Wiki. `cache clear` removes only the files
 `llm-wiki-eval` made, and refuses a folder without its `CACHEDIR.TAG`. The progress of a run is
 deleted when its reports are written; that of a run you never finish stays until `cache clear`.
 

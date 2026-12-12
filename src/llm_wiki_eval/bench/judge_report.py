@@ -27,27 +27,49 @@ def describe_judge_score(score: JudgeScore) -> list[str]:
 
 
 def render_judge_results(results: JudgeResults) -> str:
-    """Markdown. The Raw Sources are at the end, each once however many Claims it belongs to."""
-    score = results.labels
-    blocks = [
-        "# Judge test",
-        f"Wiki: `{results.wiki}`\nModel: `{results.model}`",
-        "Each Labeled Claim was given to the judge as it is, against the whole text of the Raw "
-        "Sources its Article links to.",
-        "## Summary",
-        "\n".join(f"- {line}" for line in describe_judge_score(score)),
-    ]
+    """Markdown, with a section for each set of Claims. The Raw Sources are at the end of it, each
+    once however many Claims it belongs to."""
+    about = [f"Model: `{results.model}`"]
+    if results.wiki is not None:
+        about.insert(0, f"Wiki: `{results.wiki}`")
+    blocks = ["# Judge test", "\n".join(about)]
+    if results.labels:
+        blocks += [
+            "## Labeled Claims",
+            "Each Labeled Claim was given to the judge as it is, against the whole text of the Raw "
+            "Sources its Article links to.",
+            *_score(results.labels),
+        ]
+    if results.ragtruth:
+        blocks += [
+            "## RAGTruth",
+            "Sentences that LLMs wrote from a source text, in which people marked the mistakes. "
+            "Each was given to the judge, reworded where it could not stand alone, against that "
+            "whole text. The Article text below is the sentence as the LLM wrote it. Marked as "
+            "conflicting counts as Contradicted, marked as baseless as Not Found, and not marked "
+            "as Supported.",
+            "The source texts are not ours to publish, so they are only named here. To read one, "
+            "look up its ID under `sources` in the selection file that was judged; the annotators' "
+            "notes are there too.",
+            *_score(results.ragtruth),
+        ]
+    return "\n\n".join(blocks) + "\n"
+
+
+def _score(score: JudgeScore) -> list[str]:
+    blocks = ["\n".join(f"- {line}" for line in describe_judge_score(score))]
     if score.claims_not_judged:
-        blocks.append("## Claims not judged")
+        blocks.append("### Claims not judged")
         blocks.append("\n".join(map(not_judged_line, score.claims_not_judged)))
     if score.disagreements:
-        blocks.append("## Disagreements")
+        blocks.append("### Disagreements")
         for number, each in enumerate(score.disagreements, start=1):
-            blocks += [f"### {number}. {each.claim.text}", _disagreement(each)]
-        blocks.append("## Raw Sources")
+            blocks += [f"#### {number}. {each.claim.text}", _disagreement(each)]
+    if score.raw_sources:
+        blocks.append("### Raw Sources")
         for path, text in score.raw_sources.items():
-            blocks += [f"### {path}", _fenced(text)]
-    return "\n\n".join(blocks) + "\n"
+            blocks += [f"#### {path}", _fenced(text)]
+    return blocks
 
 
 def _disagreement(found: Disagreement) -> str:

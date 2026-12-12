@@ -117,30 +117,21 @@ class FaithfulnessCheck:
         self._retriever = retriever
 
     def run(self, wiki: Wiki) -> list[Finding]:
-        return list(self.evaluate(wiki).findings)
+        with open_checkpoints(None) as checkpoints:
+            return list(self.evaluate(wiki, checkpoints).findings)
 
     def evaluate(
         self,
         wiki: Wiki,
+        checkpoints: Checkpoints,
         progress: Progress = SILENT,
         selection: ArticleSelection = ALL_ARTICLES,
-        checkpoint_file: Path | None = None,
     ) -> FaithfulnessResult:
         """Each judged Article's Claims and score, and the Findings among them.
 
-        Finished steps are saved in `checkpoint_file` and not run again when it already holds
-        them, so it must be this run's own; see `run_key`.
+        Finished steps are saved in `checkpoints` and not run again when it already holds them, so
+        it must be this run's own; see `evaluation_key`.
         """
-        with open_checkpoints(checkpoint_file) as checkpoints:
-            return self._evaluate(wiki, progress, selection, checkpoints)
-
-    def _evaluate(
-        self,
-        wiki: Wiki,
-        progress: Progress,
-        selection: ArticleSelection,
-        checkpoints: Checkpoints,
-    ) -> FaithfulnessResult:
         to_judge = articles_to_judge(wiki, selection)
         extraction = ExtractionFlow(
             self._extractor, [article for article, _ in to_judge], checkpoints

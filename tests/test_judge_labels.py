@@ -10,6 +10,7 @@ from conftest import MakeWiki, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.cli.providers import ProviderError
 from llm_wiki_eval.core import NotJudgedReason
 
 ONE, TWO = "raw/one.md", "raw/two.md"
@@ -91,6 +92,84 @@ class Run:
 @pytest.fixture
 def judge(make_wiki: MakeWiki, tmp_path: Path) -> Run:
     return Run(make_wiki, tmp_path)
+
+
+ALL_LABELS = (SUPPORTED_LABEL, CONTRADICTED_LABEL, NOT_FOUND_LABEL, COMPARATIVE_LABEL)
+ALL_CALLS = 3 * 2 + 1
+"""Each plain Claim against each of the two Raw Sources, the Comparative Claim against both."""
+
+
+def steam_llm(fail_after: int | None = None) -> FakeLLM:
+    """Rightly rejects one Claim, and gives no usable answer on another."""
+    return FakeLLM(
+        verdicts={(STEAM, ELECTRIC): (CONTRADICTED, "It is electric.")},
+        broken={(LID, "# Two"): NotJudgedReason.REFUSED_ANSWER},
+        fail_after=fail_after,
+        error=ProviderError("connection lost"),
+    )
+
+
+def without_clock_and_cache(results: Any) -> Any:
+    """Whether the provider still has a prompt cached depends on when a run resumes."""
+    for name in ("duration_seconds", "cache_write_tokens", "cache_read_tokens"):
+        del results["labels"]["usage"][name]
+    return results
+
+
+@pytest.mark.parametrize("fail_after", range(ALL_CALLS))
+def test_an_interrupted_run_resumes_with_the_same_results(
+    judge: Run, capsys: pytest.CaptureFixture[str], fail_after: int
+) -> None:
+    whole = steam_llm()
+    assert judge(*ALL_LABELS, llm=whole) == 0
+    assert whole.calls == ALL_CALLS
+    expected = without_clock_and_cache(judge.results)
+    capsys.readouterr()
+
+    assert judge(*ALL_LABELS, llm=steam_llm(fail_after)) == 2
+    err = capsys.readouterr().err
+    assert "Run the same command again to resume" in err
+    assert "interrupted run is saved" not in err
+    resumed = steam_llm()
+    assert judge(*ALL_LABELS, llm=resumed) == 0
+
+    assert "interrupted run is saved" in capsys.readouterr().err
+    assert without_clock_and_cache(judge.results) == expected
+    # At most the first of the two calls for one Claim is made again.
+    assert fail_after + resumed.calls <= ALL_CALLS + 1
+
+
+def test_a_finished_run_is_not_reused(judge: Run, capsys: pytest.CaptureFixture[str]) -> None:
+    judge(*ALL_LABELS, llm=steam_llm(3))
+    judge(*ALL_LABELS, llm=steam_llm())
+    capsys.readouterr()
+    again = steam_llm()
+
+    judge(*ALL_LABELS, llm=again)
+
+    assert again.calls == ALL_CALLS
+    assert "interrupted run is saved" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("changed", ["labels", "model", "article", "raw source", "output"])
+def test_does_not_resume_from_other_work(judge: Run, changed: str) -> None:
+    judge(*ALL_LABELS, llm=steam_llm(3))
+    labels = ALL_LABELS
+    llm = steam_llm()
+    if changed == "labels":
+        labels = (*ALL_LABELS[:3], COMPARATIVE_LABEL | {"reason": "Read again."})
+    elif changed == "model":
+        llm.name = "other"
+    elif changed == "output":
+        judge.out = judge.out.with_name("other")
+    else:
+        # Both files end in a paragraph the judge is shown.
+        path = judge.wiki / ("wiki/press.md" if changed == "article" else TWO)
+        path.write_text(path.read_text("utf-8") + "It is loud.\n", "utf-8")
+
+    judge(*labels, llm=llm)
+
+    assert llm.calls == ALL_CALLS
 
 
 def test_a_judge_that_always_says_supported_catches_no_errors(

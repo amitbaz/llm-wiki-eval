@@ -52,7 +52,7 @@ class FakeLLM:
     """The start of each that was marked as shared with other calls."""
     fail_after: int | None = None
     """Answers this many calls, then raises `error`."""
-    error: Exception = field(default_factory=InterruptedRunError)
+    error: BaseException = field(default_factory=InterruptedRunError)
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
@@ -154,6 +154,7 @@ class FakeBaseline:
     error: Exception | None = None
     """Raised instead of any score."""
     name: str = "Fake"
+    version: str = "1"
     contexts: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
     """The contexts of every answer, in order."""
 

@@ -52,6 +52,10 @@ COMPARE_PROMPT_CHARS = len(
 """The comparison prompt without the Claim, its passage and the Raw Sources, for cost estimates."""
 
 
+def comparison_prompts() -> tuple[str, ...]:
+    return _SOURCES_PROMPT, _CLAIM_PROMPT
+
+
 class _Comparison(BaseModel):
     reason: str
     """Before the verdict, so that the model compares before it decides."""

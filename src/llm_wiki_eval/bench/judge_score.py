@@ -7,6 +7,7 @@ A reader turns its file into `JudgeCase`s; everything after that is the same for
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Literal
 
 from pydantic import computed_field
@@ -16,6 +17,7 @@ from llm_wiki_eval.bench.labels import LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     CallTexts,
+    Checkpoints,
     Progress,
     expected_tokens,
     judging_order,
@@ -25,7 +27,6 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.core import (
     LLM,
-    BrokenAnswerError,
     Claim,
     FrozenModel,
     JointVerdict,
@@ -60,6 +61,8 @@ class JudgeCase:
     """Why the expected Verdict is right, if recorded."""
     evidence: tuple[Evidence, ...] = ()
     """Quotes for the expected Verdict, if recorded."""
+    texts_publishable: bool = True
+    """Whether the results may hold the `raw_texts`, or must only name them."""
 
     @property
     def compared(self) -> bool:
@@ -115,7 +118,8 @@ class JudgeScore(FrozenModel):
     """Those a broken LLM answer left without a Verdict."""
     disagreements: tuple[Disagreement, ...]
     raw_sources: dict[str, str]
-    """The text of each Raw Source a disagreement was judged against, by path."""
+    """The text of each Raw Source a disagreement was judged against, by path. Without those that
+    are not ours to publish, such as RAGTruth's."""
     usage: LLMUsage
 
     @computed_field
@@ -128,10 +132,13 @@ class JudgeResults(FrozenModel):
     """The contents of `judge-results.json`. Bump `schema_version` on breaking changes."""
 
     schema_version: Literal[1] = 1
-    wiki: str
     model: str
-    labels: JudgeScore
+    wiki: str | None = None
+    """The Wiki the Labeled Claims are from; None without them."""
+    labels: JudgeScore | None = None
     """On the Wiki's human-verified Labeled Claims."""
+    ragtruth: JudgeScore | None = None
+    """On sentences from RAGTruth. Kept apart: they are news and web answers, not Wikis."""
 
 
 def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]:
@@ -186,11 +193,13 @@ def expected_judge_calls(cases: Sequence[JudgeCase]) -> tuple[LLMCall, ...]:
 
 
 def judge_cases(
-    llm: LLM, cases: Sequence[JudgeCase], progress: Progress
-) -> tuple[JudgedClaim | NotJudgedClaim, ...]:
-    """The judge's Verdicts on each Claim, in the order given, or why it has none. Claims that share
-    Raw Sources are judged one after another, to find them in the provider's prompt cache.
-    `progress` is told of each Claim as if it were an Article of its own."""
+    llm: LLM, cases: Sequence[JudgeCase], progress: Progress, checkpoints: Checkpoints
+) -> tuple[tuple[JudgedClaim | NotJudgedClaim, ...], tuple[LLMCall, ...]]:
+    """The judge's Verdicts on each Claim, in the order given, or why it has none; and the LLM calls
+    behind them, including those made before an interruption. Claims that share Raw Sources are
+    judged one after another, to find them in the provider's prompt cache.
+    `progress` is told of each Claim as if it were an Article of its own. Each judged Claim is saved
+    in `checkpoints`, which must be for these cases only."""
     judge, comparison = Judge(llm), ComparisonJudge(llm)
     judged_against = [case.judged_against for case in cases]
     shared = shared_texts(judged_against)
@@ -217,14 +226,18 @@ def judge_cases(
         return JudgedClaim(claim=case.claim, verdicts=tuple(verdicts))
 
     results: dict[int, JudgedClaim | NotJudgedClaim] = {}
+    calls: list[LLMCall] = []
     for number, position in enumerate(judging_order(judged_against), start=1):
         case = cases[position]
         progress.article_started(case.claim.location.path, number, len(cases))
-        try:
-            results[position] = judged(case)
-        except BrokenAnswerError as error:
-            results[position] = NotJudgedClaim(claim=case.claim, reason=error.reason)
-    return tuple(results[position] for position in range(len(cases)))
+        step = checkpoints.step(llm, str(position), partial(judged, case))
+        calls.extend(step.calls)
+        if step.result:
+            results[position] = step.result
+        else:
+            assert step.not_judged, "a step without a result has a reason"
+            results[position] = NotJudgedClaim(claim=case.claim, reason=step.not_judged)
+    return tuple(results[position] for position in range(len(cases))), tuple(calls)
 
 
 def score_judge(
@@ -272,7 +285,10 @@ def score_judge(
             for case, claim, verdict in differing
         ),
         raw_sources={
-            path: text for case, _, _ in differing for path, text in case.raw_texts.items()
+            path: text
+            for case, _, _ in differing
+            if case.texts_publishable
+            for path, text in case.raw_texts.items()
         },
         usage=usage,
     )

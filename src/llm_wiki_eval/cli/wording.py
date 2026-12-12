@@ -14,6 +14,7 @@ from llm_wiki_eval.bench import (
     CleanScore,
     FaultScore,
     FaultType,
+    JudgeResults,
     JudgeScore,
     LostAt,
     PlantedFault,
@@ -29,6 +30,8 @@ INTERRUPTED_RUN = (
     "An interrupted run is saved. Claims it judged are not judged again, so less is left "
     "than the estimate says."
 )
+
+HOW_TO_RESUME = "Claims judged so far are saved. Run the same command again to resume."
 
 ARTICLE_NOT_JUDGED = "Not judged: broken LLM answer"
 
@@ -126,15 +129,20 @@ def describe_not_judged(document: FindingsDocument) -> str | None:
     return f"Not judged: {missing}. The report says why." if missing else None
 
 
-def describe_judge_estimate(estimate: Estimate, models: Models) -> str:
+def describe_judge_estimate(estimate: Estimate, models: Models, given: dict[str, int]) -> str:
+    """`given` is how many Claims there are of each kind."""
+    values = {
+        **{name: str(count) for name, count in given.items() if count},
+        "LLM calls": f"{len(estimate.calls)} ({_estimated_input(estimate)}, "
+        f"{tokens(estimate.output_tokens)} output tokens)",
+        "Cost": cost_text(estimate, models),
+        "Duration": duration_text(duration_seconds(estimate.calls)),
+    }
+    width = max(map(len, values)) + 2
     return "\n".join(
         [
             f"Estimate for {models} (each Claim is judged against whole Raw Sources):",
-            f"  Labeled Claims: {estimate.claims}",
-            f"  LLM calls:      {len(estimate.calls)} ({_estimated_input(estimate)}, "
-            f"{tokens(estimate.output_tokens)} output tokens)",
-            f"  Cost:           {cost_text(estimate, models)}",
-            f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",
+            *(f"  {f'{name}:':<{width}}{value}" for name, value in values.items()),
         ]
     )
 
@@ -397,14 +405,25 @@ def describe_llm_calls(run: BenchRun) -> list[str]:
     return lines
 
 
+def describe_judge_results(results: JudgeResults) -> list[list[str]]:
+    """For each set of Claims, what it holds and how the judge did on it."""
+    return [
+        *([describe_labels(results.labels)] if results.labels else []),
+        *([_describe_claims("RAGTruth sentences", results.ragtruth)] if results.ragtruth else []),
+    ]
+
+
 def describe_labels(labels: JudgeScore) -> list[str]:
-    """What the labels hold, then how the judge did on them."""
+    return _describe_claims("human-verified labels", labels)
+
+
+def _describe_claims(name: str, score: JudgeScore) -> list[str]:
     verdicts = ", ".join(
-        f"{count} {verdict.value.replace('_', ' ')}" for verdict, count in labels.verdicts.items()
+        f"{count} {verdict.value.replace('_', ' ')}" for verdict, count in score.verdicts.items()
     )
     return [
-        f"{labels.claims} human-verified labels: {verdicts}",
-        *(f"  {line}" for line in describe_judge_score(labels)),
+        f"{score.claims} {name}: {verdicts}",
+        *(f"  {line}" for line in describe_judge_score(score)),
     ]
 
 
