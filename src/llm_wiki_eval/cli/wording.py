@@ -54,6 +54,18 @@ def elapsed(seconds: float) -> str:
     return f"{minutes} min {rest} s" if minutes else f"{rest} s"
 
 
+def _input_text(usage: LLMUsage) -> str:
+    read = usage.cache_read_tokens
+    return f"{usage.input_tokens:,} input" + (f", {read:,} of it cached" if read else "")
+
+
+def _estimated_input(estimate: Estimate) -> str:
+    read = estimate.cache_read_tokens
+    return f"{tokens(estimate.input_tokens)} input" + (
+        f", {tokens(read)} of it cached" if read else ""
+    )
+
+
 def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
     """The measured values, each beside its estimate."""
     return "\n".join(
@@ -62,7 +74,7 @@ def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: s
             f"  Articles:  {articles} (estimated {estimate.articles})",
             f"  Claims:    {usage.claims} (estimated about {estimate.claims})",
             f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
-            f"{usage.input_tokens:,} input, {usage.output_tokens:,} output tokens "
+            f"{_input_text(usage)}, {usage.output_tokens:,} output tokens "
             f"(estimated {tokens(estimate.input_tokens)}, {tokens(estimate.output_tokens)})",
             f"  Cost:      {dollars(usage.cost_usd)} (estimated {cost_text(estimate, model)})",
             f"  Duration:  {elapsed(usage.duration_seconds)} "
@@ -86,7 +98,7 @@ def describe_estimate(estimate: Estimate, model: str) -> str:
             f"Estimate for {model} (Claims guessed from sentences, before extraction):",
             f"  Articles:  {estimate.articles}",
             f"  Claims:    about {estimate.claims}",
-            f"  LLM calls: about {len(estimate.calls)} ({tokens(estimate.input_tokens)} input, "
+            f"  LLM calls: about {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:      {cost_text(estimate, model)}",
             f"  Duration:  {duration_text(duration_seconds(estimate.calls))}",
@@ -104,7 +116,7 @@ def describe_judge_estimate(estimate: Estimate, model: str) -> str:
         [
             f"Estimate for {model} (each Claim is judged against whole Raw Sources):",
             f"  Labeled Claims: {estimate.claims}",
-            f"  LLM calls:      {len(estimate.calls)} ({tokens(estimate.input_tokens)} input, "
+            f"  LLM calls:      {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:           {cost_text(estimate, model)}",
             f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",
@@ -377,6 +389,6 @@ def describe_findings(count: int, report: Path) -> str:
 
 def describe_usage(usage: LLMUsage) -> str:
     return (
-        f"{usage.llm_calls}; {usage.input_tokens:,} input, {usage.output_tokens:,} output tokens; "
+        f"{usage.llm_calls}; {_input_text(usage)}, {usage.output_tokens:,} output tokens; "
         f"cost {dollars(usage.cost_usd)}; {elapsed(usage.duration_seconds)}"
     )

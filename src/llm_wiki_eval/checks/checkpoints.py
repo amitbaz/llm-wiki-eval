@@ -30,8 +30,9 @@ from llm_wiki_eval.core import (
 )
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 3
-"""Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
+CHECKPOINT_VERSION = 4
+"""Bump when the flow's steps, its prompts or the state they save change, so older checkpoints are
+not read."""
 
 
 @dataclass(frozen=True)
