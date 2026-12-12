@@ -31,3 +31,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Design
+
+Before any design work, read `design/README.md` and follow it. It holds the design rules, the tokens and components, and how to use and change the files in `design/`.
