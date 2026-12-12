@@ -446,7 +446,48 @@ def test_anthropic_llm_recognizes_a_broken_answer_and_counts_its_tokens(
         llm.generate("question", Answer)
 
     assert broken.value.reason is reason
-    assert llm.calls_made == (LLMCall(120, 7),)
+    asked = 2 if stop_reason == "max_tokens" else 1
+    assert llm.calls_made == (LLMCall(120, 7),) * asked
+
+
+def test_anthropic_llm_asks_once_more_with_room_for_a_long_answer_when_one_is_cut_off() -> None:
+    requests: list[dict[str, Any]] = []
+    llm = replying("max_tokens", ['{"answer": "ye'], requests, then=[LONG_ANSWER])
+
+    answer = llm.generate("question", Answer)
+
+    assert answer == Answer(answer="yes, at length")
+    assert llm.calls_made == (LLMCall(120, 7), LLMCall(120, 30_000))
+    first, second = requests
+    assert (first.pop("max_tokens"), second.pop("max_tokens")) == (16_000, 128_000)
+    assert second.pop("stream") is True  # the client refuses so high a limit without
+    assert first == second
+
+
+def test_anthropic_llm_asks_a_model_it_does_not_know_for_less() -> None:
+    """A limit above the model's own is an error, which would stop the run."""
+    requests: list[dict[str, Any]] = []
+    llm = replying(
+        "max_tokens", ['{"answer": "ye'], requests, then=[LONG_ANSWER], model="claude-haiku-4-5"
+    )
+
+    llm.generate("question", Answer)
+
+    assert [request["max_tokens"] for request in requests] == [16_000, 64_000]
+
+
+def test_anthropic_llm_asks_again_when_the_api_gets_busy_during_a_long_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("time.sleep", waits.append)
+    overloaded = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    then = [[*LONG_ANSWER[:2], overloaded]] * 9 + [LONG_ANSWER]
+
+    answer = replying("max_tokens", ['{"answer": "ye'], then=then).generate("question", Answer)
+
+    assert answer == Answer(answer="yes, at length")
+    assert len(waits) == 9
 
 
 def test_anthropic_llm_reads_an_answer_in_the_schema_it_asked_for() -> None:
@@ -570,17 +611,52 @@ def test_cached_tokens_have_their_own_prices(model: str, call: LLMCall, dollars:
     assert cost_usd((call,), model) == pytest.approx(dollars)
 
 
+def streamed(
+    text: Sequence[str], stop_reason: str = "end_turn", **usage: int
+) -> list[dict[str, Any]]:
+    """The events of a reply, as the API streams it."""
+    started: dict[str, Any] = {
+        **{"id": "msg_2", "type": "message", "role": "assistant", "model": "claude-haiku-5-5"},
+        **{"content": [], "stop_reason": None, "stop_sequence": None},
+        "usage": {"input_tokens": 120, "output_tokens": 1, **usage},
+    }
+    blocks: list[dict[str, Any]] = []
+    for index, each in enumerate(text):
+        block, delta = {"type": "text", "text": ""}, {"type": "text_delta", "text": each}
+        blocks += [
+            {"type": "content_block_start", "index": index, "content_block": block},
+            {"type": "content_block_delta", "index": index, "delta": delta},
+            {"type": "content_block_stop", "index": index},
+        ]
+    return [
+        {"type": "message_start", "message": started},
+        *blocks,
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": stop_reason, "stop_sequence": None},
+            "usage": {"output_tokens": 7, **usage},
+        },
+        {"type": "message_stop"},
+    ]
+
+
+LONG_ANSWER = streamed(['{"answer": "yes, at length"}'], output_tokens=30_000)
+
+
 def replying(
     stop_reason: str = "end_turn",
     content: Sequence[str] = ('{"answer": "yes"}',),
     requests: list[dict[str, Any]] | None = None,
     busy: Sequence[tuple[int, dict[str, str]]] = (),
+    then: Sequence[list[dict[str, Any]]] = (),
+    model: str = "claude-haiku-5-5",
     **usage: int,
 ) -> AnthropicLLM:
     """The real client, with the same fake reply to every request in place of the network. As in the
     API, `input_tokens` leaves out those written to the cache or read from it. The first replies are
-    errors with the statuses and headers in `busy`."""
-    errors = iter(busy)
+    errors with the statuses and headers in `busy`. Requests for a stream get the events in
+    `then`, in order, and the same reply as the others after those."""
+    errors, streams = iter(busy), iter(then)
 
     def reply(request: httpx2.Request) -> httpx2.Response:
         if requests is not None:
@@ -588,6 +664,11 @@ def replying(
         if error := next(errors, None):
             status, headers = error
             return httpx2.Response(status, headers=headers, json={"error": {"message": "No."}})
+        if json.loads(request.content).get("stream"):
+            events = next(streams, None) or streamed(content, stop_reason, **usage)
+            lines = (f"event: {each['type']}\ndata: {json.dumps(each)}\n\n" for each in events)
+            headers = {"content-type": "text/event-stream"}
+            return httpx2.Response(200, headers=headers, text="".join(lines))
         message = {
             "id": "msg_1",
             "type": "message",
@@ -602,7 +683,7 @@ def replying(
 
     http_client = httpx2.Client(transport=httpx2.MockTransport(reply))
     client = anthropic.Anthropic(api_key="not-a-key", http_client=http_client)
-    return AnthropicLLM("claude-haiku-5-5", client=client)
+    return AnthropicLLM(model, client=client)
 
 
 TOO_LONG = "prompt is too long: 1200000 tokens > 1000000 maximum"

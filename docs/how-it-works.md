@@ -75,12 +75,16 @@ also miss a negation that was lost.
 
 ### When the LLM gives no usable answer
 
-An answer can be cut off, refused or unreadable, or a question can be too long for the LLM. The same question would probably get the same answer,
-so it is not asked again, also not when an interrupted run is resumed. If it happens in the
-first call that extracts Claims, the Article is not judged. In the second call, the
-sentences left out stay unchecked, and the others keep their first Claims. If it happens at any step of
-judging a Claim, that Claim is not judged. The report lists both with the reason, and the rest of the
-Wiki is judged as usual.
+An answer can be cut off at 16,000 tokens, which include the LLM's thinking. Then the same question is
+asked once more with room for up to 128,000 tokens, or 64,000 for a model without a price on record.
+This happens to long Articles, for which extracting Claims can so take three or four calls instead of two.
+
+If that answer is cut off too, an answer is refused or unreadable, or a question is too long for the LLM,
+there is no usable answer. The same question would probably fare the same, so it is not asked again, also not when an interrupted
+run is resumed. If it happens in the first call that extracts Claims, the Article is not judged. In the
+second call, the sentences left out stay unchecked, and the others keep their first Claims. If it
+happens at any step of judging a Claim, that Claim is not judged. The report lists both with the reason,
+and the rest of the Wiki is judged as usual.
 
 ### Claims that compare sources
 
@@ -190,6 +194,8 @@ It leaves out:
 - the second chance: one call to reword the Claim, up to one per linked Raw Source, and up to 3 for
   the others
 - Claims judged against a whole Raw Source because no chunk shares a word with them
+- the LLM's thinking, and asking again after a cut-off answer. For a long Article, this can make
+  extracting the Claims cost several times what the estimate has for it
 - the time to compute embeddings, which is free but runs at about 20 chunks a second on a laptop
 
 ## How the Benchmark is scored
