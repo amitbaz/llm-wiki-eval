@@ -55,14 +55,15 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   not judged, with the reason, and show how many Claims were judged and supported beside each
   Faithfulness Score. The report also says that Omissions are not measured
   ([#60](https://github.com/amitbaz/llm-wiki-eval/issues/60)).
-- A new page, [Strengths and limits](docs/strengths-and-limits.md), says what the evaluator is good at,
-  what nobody has measured yet, and what to check by hand. The README has a short version
+- A new page, [Strengths and limits](docs/strengths-and-limits.md), says what the evaluator does well,
+  where its limits are, and what to check by hand. The README has a short version
   ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 
 ### Changed
 
 - The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
-  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.73
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.73, and cost $0.98
+  in the last recorded run
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often
   left only true statements. In the output files the fault type `removed_disputed_block` is replaced
@@ -73,7 +74,8 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - **Breaking:** `bench --labels` makes the same comparison as `labels judge`, instead of only counting
   the labels. This adds at least one LLM call per label; leave out `--labels` to avoid it. `labels` in
-  `bench.json` has new fields for it, and the disagreements are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+  `bench.json` has new fields for it, and the disagreements are in `judge-results.md`
+  ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - **Breaking:** A labels file is refused when a label's Article links to no Raw Source, since there is
   nothing to judge the Claim against. Remove such labels, or add a Raw Link to the Article
   ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
@@ -85,11 +87,11 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   `docs/results/bench-6-articles/` ([#72](https://github.com/amitbaz/llm-wiki-eval/issues/72)).
 - The published results now include the new extraction. It caught 152 of 159 Planted Faults on the sample,
   up from 133 and 136, and 156 of 161 on the Held-out Wiki, up from 141. `eval` takes more Claims from an
-  Article, so it costs about half as much again: $0.030 per Article on the sample. Claude Sonnet was not shown
-  to extract better than Claude Haiku, which stays the default
+  Article, so it costs about half as much again: $0.030 per Article on the sample. Claude Sonnet was not
+  shown to extract better than Claude Haiku, which stays the default
   ([#75](https://github.com/amitbaz/llm-wiki-eval/issues/75)).
-- Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
-  new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
+- The published results on the 6-Article sample were recorded again, now that Comparative Claims are
+  judged in a new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 - Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval`,
   `bench` and `labels judge` cost less. For this, the prompt for Comparative Claims now puts the Raw
   Sources before the Claim, which can change Verdicts. `usage` in the JSON output has two new fields,
