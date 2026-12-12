@@ -301,6 +301,7 @@ def one_fault(make_wiki: MakeWiki, tmp_path: Path, sentence: str, fault_type: st
 
 SWAPPED = ("Call `wait(4200)` to pause the press.", "swapped_literal")
 """In inline code, which the literal check skips."""
+SWAPPED_NUMBER = ("Call `wait(12)` to pause the press.", "swapped_literal")
 SWAPPED_DATE = ("Call `since(2025-06-14)` to sort the press.", "swapped_literal")
 INVENTED = ("Pass a name.", "invented_claim")
 NOT_ADDED = ("The press is green and weighs much.", "negated_claim")
@@ -318,6 +319,8 @@ NOT_REMOVED = ("The belts are not waterproof and weigh little.", "negated_claim"
         (NOT_REMOVED, [("The belts weigh little.", "weigh little")], "detail_left_out"),
         (NOT_REMOVED, [("The belts are not waterproof.", "SENTENCE")], "detail_left_out"),
         (SWAPPED, [("SENTENCE", "SENTENCE")], "judge_accepted"),
+        # Seed 7 plants 73.
+        (SWAPPED_NUMBER, [("It pauses for seventy-three.", "SENTENCE")], "judge_accepted"),
         (INVENTED, [("SENTENCE", "SENTENCE")], "judge_accepted"),
         (NOT_ADDED, [("The press isn't green.", "The press")], "judge_accepted"),
         (NOT_REMOVED, [("The belts are waterproof.", "SENTENCE")], "judge_accepted"),
@@ -413,16 +416,29 @@ def test_a_fault_in_text_that_was_not_judged_is_not_caught(
 
 
 def test_a_broken_answer_to_the_baseline_leaves_the_sentence_without_a_score(
-    make_wiki: MakeWiki, tmp_path: Path
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """With an answer, every sentence would be flagged."""
     broken = BrokenAnswerError(NotJudgedReason.REFUSED_ANSWER)
+    out = tmp_path / "out"
 
-    results = run(
-        make_wiki(FILES), tmp_path / "out", baseline=FakeBaseline(score=0.0, error=broken)
+    main(
+        ["bench", str(make_wiki(FILES)), "-o", str(out), "--yes", "--faults-per-type", "2"],
+        make_providers=lambda _: providers_with(SentenceLLM()),
+        make_baseline=lambda _: FakeBaseline(score=0.0, error=broken),
     )
 
-    assert results["runs"][0]["baseline"]["clean"]["flagged_sentences"] == 0
+    baseline = read(out / "bench.json")["runs"][0]["baseline"]
+    assert baseline["clean"] == {
+        "sentences": 0,
+        "flagged_sentences": 0,
+        "false_alarm_rate": None,
+    }
+    # Eight in the unmodified copy, and the two inventions of the other one besides.
+    assert baseline["sentences_not_scored"] == 18
+    printed = capsys.readouterr().out
+    assert "Fake: 0 of 0 sentences flagged (n/a)" in printed
+    assert "Fake gave no score for 18 sentences. A Planted Fault in one counts as missed" in printed
 
 
 @pytest.mark.parametrize("seeds", [(), (7, 7)])
@@ -893,7 +909,8 @@ def test_a_sentence_the_baseline_cannot_score_is_not_flagged(
 ) -> None:
     results = run(make_wiki(FILES), tmp_path / "out", baseline=FakeBaseline(score=None))
 
-    assert results["runs"][0]["baseline"]["clean"]["flagged_sentences"] == 0
+    baseline = results["runs"][0]["baseline"]
+    assert (baseline["clean"]["sentences"], baseline["sentences_not_scored"]) == (0, 18)
 
 
 def test_the_usage_of_a_baseline_is_kept_apart(make_wiki: MakeWiki, tmp_path: Path) -> None:

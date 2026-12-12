@@ -104,6 +104,7 @@ class BaselineCleanScore(FrozenModel):
     """What a baseline reported on the unmodified copy, all of it taken for false alarms."""
 
     sentences: int
+    """Those it gave a score."""
     flagged_sentences: int
     """Sentences scored below 1.0."""
     false_alarm_rate: float | None
@@ -119,6 +120,8 @@ class BaselineRun(FrozenModel):
     scores: dict[FaultType, FaultScore]
     """Without blended contradictions, which a baseline cannot report."""
     clean: BaselineCleanScore
+    sentences_not_scored: int = 0
+    """In all copies together. A Planted Fault in one counts as missed."""
     usage: LLMUsage
     """What scoring all copies took."""
 
@@ -348,5 +351,6 @@ def score_baseline(
             flagged_sentences=len(clean.flagged),
             false_alarm_rate=_ratio(len(clean.flagged), clean.sentences),
         ),
+        sentences_not_scored=sum(each.not_scored for each in (*corrupted.values(), clean)),
         usage=usage,
     )

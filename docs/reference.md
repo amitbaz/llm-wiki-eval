@@ -205,7 +205,7 @@ an earlier run. To keep both reports, pass a different `--output` to one of them
 - `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
   how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
   Claims of each (worst first), lists the Articles and Claims that were not judged, the Unchecked
-  Sentences and the Lost Details, and says what is not measured
+  Sentences, the Lost Details and the sentences with nothing to check that hold a detail, and says what is not measured
 - `findings.json`, for programs
 
 Fields of `findings.json`:

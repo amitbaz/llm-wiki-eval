@@ -49,6 +49,9 @@ class FlaggedSentence:
 @dataclass(frozen=True)
 class BaselineResult:
     sentences: int
+    """Those with a score."""
+    not_scored: int
+    """Those left without one, by a broken LLM answer or by the metric itself."""
     flagged: tuple[FlaggedSentence, ...]
     calls: tuple[LLMCall, ...]
     """The LLM calls behind it, including those made before an interruption."""
@@ -105,6 +108,7 @@ def run_baseline(
         return baseline.faithfulness(question, text, contexts)
 
     flagged: list[FlaggedSentence] = []
+    not_scored = 0
     calls: list[LLMCall] = []
     todo = [
         (article, linked, sentence)
@@ -127,9 +131,16 @@ def run_baseline(
     with Workers(concurrency, progress.stopping, threads=concurrency) as workers:
         for (article, _, sentence), done in zip(todo, workers.map(step, todo), strict=True):
             calls.extend(done.calls)
-            if done.result is not None and done.result < 1:
+            if done.result is None:
+                not_scored += 1
+            elif done.result < 1:
                 flagged.append(FlaggedSentence(article.path, (sentence.start, sentence.end)))
-    return BaselineResult(sentences=len(todo), flagged=tuple(flagged), calls=tuple(calls))
+    return BaselineResult(
+        sentences=len(todo) - not_scored,
+        not_scored=not_scored,
+        flagged=tuple(flagged),
+        calls=tuple(calls),
+    )
 
 
 def expected_baseline_calls(

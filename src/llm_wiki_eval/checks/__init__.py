@@ -9,6 +9,7 @@ from llm_wiki_eval.checks.checkpoints import (
     run_key,
 )
 from llm_wiki_eval.checks.claims import line_of
+from llm_wiki_eval.checks.details import details, numbers_in_words
 from llm_wiki_eval.checks.estimate import (
     ALL_ARTICLES,
     COMPARATIVE_SHARE,
@@ -50,6 +51,7 @@ __all__ = [
     "Workers",
     "article_passage",
     "articles_to_judge",
+    "details",
     "estimate",
     "evaluation_key",
     "expected_tokens",
@@ -57,6 +59,7 @@ __all__ = [
     "judging_order",
     "line_of",
     "linked_raw_sources",
+    "numbers_in_words",
     "open_checkpoints",
     "run_key",
     "shared_texts",

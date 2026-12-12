@@ -86,6 +86,12 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
+- `report.md` lists the sentences that the LLM said have nothing to check but that hold a number, inline
+  code or a negation, since the LLM may be wrong
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
+- `bench` no longer counts sentences that the Ragas baseline could not score as "not flagged". They are
+  left out of its false alarm rate, and their number is shown and recorded as `sentences_not_scored`
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 - Resuming `eval`, `bench` or `labels judge` no longer pays again for the first answers about a Claim that
   was cut short between two Raw Sources, and counts them in the recorded cost. A run interrupted before
   you update starts over ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).

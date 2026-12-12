@@ -100,6 +100,29 @@ def test_a_sentence_still_left_out_is_listed_as_unchecked(
     assert "1 Unchecked Sentence. The report lists it.\n" in capsys.readouterr().out
 
 
+def test_the_report_lists_sentences_with_nothing_to_check_that_hold_a_detail(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """The LLM may be wrong that they assert nothing, so a reader has to see them."""
+    limit = "The limit is not 5 MB of `heap`."
+    llm = an_llm(claims={"# Alpha": [(HEAVY, HEAVY)]})
+
+    article = run(
+        a_wiki(make_wiki, f"{ALPHA.replace(BLUE, limit).replace(ROUND, '')}\n- [Part 2](b.md)\n"),
+        tmp_path,
+        llm,
+    )
+
+    assert len(extraction_prompts(llm)) == 1, "it is not asked about again"
+    nothing = [each["text"] for each in article["sentences_with_nothing_to_check"]]
+    assert nothing == [limit, WHY, "[Part 2](b.md)"]
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    listed = report.split("## Nothing to check, but with details\n")[1].split("\n## ")[0]
+    assert f"- `wiki/alpha.md` (line 5): {limit}\n  - Holds: 5, `heap`, not" in listed
+    assert WHY not in listed
+    assert "Part 2" not in listed, "a link by itself cannot assert anything"
+
+
 class UndecidedLLM(FakeLLM):
     """Says about every sentence that there is something to check, also when it gives no claim, and
     answers about one that the Article does not have."""

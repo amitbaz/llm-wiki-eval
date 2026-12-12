@@ -333,7 +333,7 @@ def _describe_false_alarms(clean: CleanScore) -> str:
 
 
 def describe_clean_copy(run: BenchRun) -> list[str]:
-    """What was flagged on the copy with no Planted Faults."""
+    """What was flagged on the copy with no Planted Faults, and what a baseline left out."""
     clean, baseline = run.clean, run.baseline
     lines = [f"Clean copy: {_describe_false_alarms(clean)}"]
     if baseline:
@@ -342,6 +342,11 @@ def describe_clean_copy(run: BenchRun) -> list[str]:
             f"{baseline.clean.sentences} sentences flagged "
             f"({percent(baseline.clean.false_alarm_rate)})"
         )
+        if count := baseline.sentences_not_scored:
+            lines.append(
+                f"{baseline.name} gave no score for {_counted(count, 'sentence')}. A Planted Fault "
+                "in one counts as missed"
+            )
     return lines
 
 

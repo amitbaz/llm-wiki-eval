@@ -1,6 +1,8 @@
+import re
 from collections import Counter
 from itertools import groupby
 
+from llm_wiki_eval.checks import details
 from llm_wiki_eval.core import (
     ArticleResult,
     ArticleSentence,
@@ -187,6 +189,9 @@ def _sentence_line(sentence: ArticleSentence) -> str:
     return f"- `{location.path}` (line {location.line}): {' '.join(sentence.text.split())}"
 
 
+_ONLY_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)\.?")
+
+
 def _coverage(document: FindingsDocument) -> str:
     unchecked = sum(len(each.unchecked_sentences) for each in document.articles)
     nothing = sum(len(each.sentences_with_nothing_to_check) for each in document.articles)
@@ -282,6 +287,23 @@ def render_markdown(document: FindingsDocument) -> str:
             "check. They count in no Faithfulness Score, and may be wrong."
         )
         blocks.append("\n".join(map(_sentence_line, unchecked)))
+    doubtful = [
+        (each, held)
+        for article in document.articles
+        for each in article.sentences_with_nothing_to_check
+        if not _ONLY_LINK_RE.fullmatch(each.text) and (held := details(each.text))
+    ]
+    if doubtful:
+        blocks.append("## Nothing to check, but with details")
+        blocks.append(
+            "The LLM said that these sentences assert nothing, so they were not judged. They hold "
+            "a number, inline code or a negation, so check for yourself whether that is right."
+        )
+        blocks.append(
+            "\n".join(
+                f"{_sentence_line(each)}\n  - Holds: {', '.join(held)}" for each, held in doubtful
+            )
+        )
     incomplete = [
         each for article in document.articles for each in article.sentences_with_lost_details
     ]

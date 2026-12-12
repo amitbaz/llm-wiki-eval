@@ -6,6 +6,7 @@ from enum import StrEnum
 
 from llm_wiki_eval.bench.answer_key import FaultType, PlantedFault
 from llm_wiki_eval.bench.inject import CITIES
+from llm_wiki_eval.checks import numbers_in_words
 from llm_wiki_eval.core import FindingsDocument, MisattributedClaim
 from llm_wiki_eval.wiki.sentences import line_spans
 
@@ -69,7 +70,7 @@ def _holds_literal(fault: PlantedFault, claim: str) -> bool | None:
     planted = re.escape(fault.planted)
     if re.search(rf"(?<!\w){planted}(?!\w)", claim):
         return True
-    if fault.planted.replace(",", "") in re.findall(r"\d+", claim):
+    if fault.planted.replace(",", "") in {*re.findall(r"\d+", claim), *numbers_in_words(claim)}:
         return True
     date = re.fullmatch(r"(\d{4})-\d{2}(?:-\d{2})?", fault.planted)
     return None if date and date[1] in claim else False

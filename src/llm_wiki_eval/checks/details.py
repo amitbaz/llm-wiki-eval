@@ -22,6 +22,11 @@ def lost_details(sentence: str, claims: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(lost))
 
 
+def details(sentence: str) -> tuple[str, ...]:
+    """All that `lost_details` looks for."""
+    return lost_details(sentence, ())
+
+
 _NUMBER_RE = re.compile(
     r"(?P<version>(?<![A-Za-z])v|\bversion\s+)?"
     r"(?:(?P<date>(?<!\d)\d{4}-\d{2}(?:-\d{2})?(?![\d-]))"
@@ -81,6 +86,12 @@ def _values(match: re.Match[str]) -> set[str]:
     return values
 
 
+def numbers_in_words(text: str) -> set[str]:
+    """In digits, those up to 99 that it has as words, such as "twelve"."""
+    words = set(_WORD_RE.findall(text.lower()))
+    return {str(_WORD_VALUES[word]) for word in words & _WORD_VALUES.keys()}
+
+
 def _numbers_held(claim: str) -> set[str]:
     """Everything the Claim says in numbers, also in words, as `_values` gives it."""
     held: set[str] = set()
@@ -90,7 +101,7 @@ def _numbers_held(claim: str) -> set[str]:
         held |= {f"v{number}" for number in held if number[0].isdigit()}
     words = set(_WORD_RE.findall(claim.lower()))
     held |= {f"month {n}" for n, name in enumerate(_MONTHS, start=1) if {name, name[:3]} & words}
-    held |= {str(_WORD_VALUES[word]) for word in words & _WORD_VALUES.keys()}
+    held |= numbers_in_words(claim)
     held |= {f"{n}th" for n, word in enumerate(_ORDINALS, start=1) if word in words}
     return held
 

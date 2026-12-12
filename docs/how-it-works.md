@@ -40,8 +40,11 @@ about Omissions: material in a Raw Source that no Article carries is not measure
 The judge sees only Claims, so a mistake in a sentence that gave no Claim would go unnoticed. If the LLM
 leaves out sentences, it is asked about all of them once more, in one call. What is still missing is
 listed in the report as an Unchecked Sentence, with its line
-([ADR 0006](adr/0006-extraction-accounts-for-every-sentence.md)). Sentences with nothing to check, such
-as a question, are only counted there; `findings.json` lists them too.
+([ADR 0006](adr/0006-extraction-accounts-for-every-sentence.md)).
+
+Sentences that the LLM said have nothing to check, such as a question, are counted in the report and
+listed in `findings.json`. The LLM can be wrong about that. So the report also lists those that hold a
+number, inline code or a negation, for you to check. A link by itself is left out.
 
 Quoted text, `Status` blocks, lists and footnotes are numbered like other text. Table rows are not: the
 LLM is asked for their Claims, but a row it skips is not listed. Titles, metadata, headings and code
@@ -65,7 +68,8 @@ the first ones, the first ones are kept. What is still lost is listed in the rep
 the line of its sentence.
 
 **A sentence that is not listed may still have lost something.** A condition, a name or a number written
-as a word is not looked for. Neither is a sentence that the LLM said has nothing to check. The
+as a word is not looked for. A sentence that the LLM said has nothing to check has no Lost Details, but is
+listed apart if it holds one of the three. The
 comparison allows for rewording, such as "isn't" for "is not" or "lacks" for "does not have", so it can
 also miss a negation that was lost.
 
@@ -278,5 +282,7 @@ score below 1.0 flags the sentence.
   flagged sentence there is neither a catch nor a false alarm.
 - Any other flagged sentence is a false alarm, and counts against all three types.
 - On the unmodified copy, the false alarm rate is per sentence, not per Claim.
+- A sentence Ragas gives no score, for example after a broken LLM answer, is left out of that rate. A
+  fault in one counts as missed. `bench` shows how many there were.
 
 Ragas runs after the evaluator's own scores are saved, so they are kept if it fails.
