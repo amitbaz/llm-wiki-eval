@@ -18,7 +18,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "The style sheet to import is `survey-core/defaultV2.min.css`.",
@@ -37,7 +37,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "For example, `dateDiff` takes two dates and an interval, which must be `\"days\"`, `\"months\"` or `\"years\"`.",
@@ -56,7 +56,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "The function `maxInArray` also always returns a number.",
@@ -75,7 +75,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "From Mars, a message can take up to 45 minutes to arrive.",
@@ -94,7 +94,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "On Mars, a message would need at least 13 minutes to arrive.",
@@ -113,7 +113,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "A fault about 14,000 km long, roughly a third of the way around the planet, would be enough for a magnitude 10 earthquake.",
@@ -132,7 +132,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "The value of the `license` key is a table.",
@@ -151,7 +151,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "When it is missing, the repository has no separate metadata for that file.",
@@ -170,7 +170,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     }
   ]
 }

@@ -19,7 +19,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Meteotsunamis of two feet or more happen about once a year along the U.S. East Coast.",
@@ -39,7 +39,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "At Narragansett Bay, the state required sewage treatment plants to cut nutrients by 50 percent.",
@@ -59,7 +59,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Tested on Honolulu in 2020, NOAA's monthly outlook predicted 40 of the 46 flood days one month ahead.",
@@ -79,7 +79,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Lionfish have no venom sac at the base of their spines.",
@@ -99,7 +99,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Testing every harvested beach in Alaska is impossible.",
@@ -119,7 +119,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "In Kubernetes v1.36, ephemeral containers are not supported on static Pods.",
@@ -139,7 +139,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "To avoid clock differences, the v1.21 documentation says NTP is required on all nodes, while the v1.36 documentation only warns about the risk.",
@@ -163,7 +163,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "In-place Pod resize is useful for databases.",
@@ -183,7 +183,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Under the Kubernetes release policy of 2021, the first release of the year starts in the second or third week of January.",
@@ -203,7 +203,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "A code sent by text message is the best-known example of out-of-band authentication.",
@@ -223,7 +223,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Revision 3 allows a randomly assigned secret of only 6 characters, which may be all digits.",
@@ -243,7 +243,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Revision 4 allows at most 50 failed biometric attempts in total, or 100 when presentation attack detection (PAD) is in place.",
@@ -263,7 +263,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Revision 3 requires phishing resistance only at AAL3, while Revision 4 also requires services to offer a phishing-resistant option at AAL2.",
@@ -287,7 +287,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "RFC 3185 and RFC 3425 give the same basic reason why such traits do not work with `dyn`: a `dyn` type must name all associated types, and this one has no name.",
@@ -311,7 +311,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "Among packages published since the start of 2023, 13.8% declared a minimum supported Rust version.",
@@ -331,7 +331,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "`cargo fix --edition` rewrites code so that it works in both the old and the new Rust edition.",
@@ -351,7 +351,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "11 federal appeals courts apply the discovery rule to copyright claims.",
@@ -371,7 +371,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "A person with 25 or more foreign accounts need only report how many there are, unless the Treasury asks for details.",
@@ -395,7 +395,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "McElrath asked the Georgia Supreme Court to cancel only his felony-murder conviction.",
@@ -415,7 +415,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "claim": "At Diaz's trial, a car specialist testified that a driver would almost certainly not have known about the drugs.",
@@ -435,7 +435,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     }
   ]
 }

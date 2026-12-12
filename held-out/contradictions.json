@@ -18,7 +18,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "There are two types of handler for a hook: one runs a command, the other sends an HTTP request.",
@@ -37,7 +37,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "Now it is enough to patch the specification of the running Pod.",
@@ -56,7 +56,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "A password that a user chooses may be as short as 8 characters, even if nothing else is needed to sign in.",
@@ -75,7 +75,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "Voice-over-IP (VoIP) phone numbers must not be used for out-of-band authentication.",
@@ -94,7 +94,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "A false match rate (FMR) of 1 in 1000 is good enough.",
@@ -113,7 +113,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "The session secret must never survive a restart of the application.",
@@ -132,7 +132,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "Multi-factor authenticators used at AAL3 must be validated at FIPS 140 Level 2 or higher overall.",
@@ -151,7 +151,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "If a trait declares an `async fn`, every implementation must write it as an `async fn` too.",
@@ -170,7 +170,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "With a bump stock, a single function of the trigger therefore fires several shots.",
@@ -189,7 +189,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     },
     {
       "statement": "Each account left out of a report is a separate violation of the law.",
@@ -208,7 +208,7 @@
         "effort": "medium",
         "agent": "claude-code"
       },
-      "verified_by": null
+      "verified_by": "human"
     }
   ]
 }
