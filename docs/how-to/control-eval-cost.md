@@ -77,6 +77,10 @@ Extraction takes one or two LLM calls per Article, and judging at least one per 
 model costs much less for extraction than for both. The estimate and the recorded cost count each
 model's calls at its own price.
 
+In the [recorded runs](../results/README.md#the-new-extraction) on the sample, extracting with Claude Sonnet
+cost $0.058 per Article instead of $0.030. It caught 155 of 159 Planted Faults instead of 152, which is not
+larger than chance, so Haiku stays the default.
+
 ## Run without the question
 
 `eval` asks `Judge these Articles? [y/N]` after the estimate. In a script or CI there is nobody to

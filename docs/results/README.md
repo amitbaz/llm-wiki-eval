@@ -1,15 +1,128 @@
 # Recorded results
 
 How well the evaluator finds mistakes, and how far to trust it. All runs are from 2026-12-12, with Claude
-Haiku (`claude-haiku-5-5`).
+Haiku (`claude-haiku-5-5`), except one that extracts with Claude Sonnet (`claude-sonnet-5-5`).
 
-- **[The starting point](#the-starting-point-of-the-benchmark)** is the newest, and the one to compare
-  changes with. On the sample, the evaluator caught 84% and 86% of about 160 Planted Faults in two runs.
+- **[The new extraction](#the-new-extraction)** is the newest. The evaluator caught 152 of 159 Planted
+  Faults on the sample (96%) and 156 of 161 on the Held-out Wiki (97%), in one run each. These are planted
+  faults, so don't expect the same share of real mistakes. It flagged 10% and 11% of the Claims in the
+  unmodified Wikis. Extracting with Claude Sonnet was not shown to be better.
+- **[The starting point](#the-starting-point-of-the-benchmark)** is the version before that. On the sample, the evaluator caught 84% and 86% of about 160 Planted Faults in two runs.
   On the Held-out Wiki it caught 88%. It flagged 10% to 12% of the Claims in the unmodified Wikis.
 - **[The judge on RAGTruth](#the-judge-on-ragtruth)** tests only the judge, on real mistakes made by
   LLMs. It caught 85 of 100 unsupported sentences and passed 84 of 100 supported ones.
 - **[Older runs on 6 Articles](#older-runs-on-6-articles)** are kept for the checked Findings and the
   comparison with Ragas. Don't compare their numbers with the others.
+
+## The new extraction
+
+Extraction now accounts for every sentence and looks for lost details
+([ADR 0006](../adr/0006-extraction-accounts-for-every-sentence.md)). These runs show whether that catches
+more Planted Faults, and whether Claude Sonnet is worth its price for it
+([ADR 0007](../adr/0007-extraction-model-separate-from-judge.md)). Haiku judges in all of them. The seed,
+the faults and the options are those of the starting point, plus `--extraction-model` for Sonnet.
+
+| | Haiku, sample | Sonnet, sample | Haiku, Held-out Wiki |
+| --- | --- | --- | --- |
+| Evaluator | `4db6896` | `6ca1b0d` | `4db6896` |
+| **Faults caught** | 152 of 159 (96%) | 155 of 159 (97%) | 156 of 161 (97%) |
+| Swapped literal | 48 of 50 | 49 of 50 | 48 of 50 |
+| Invented claim | 50 of 50 | 50 of 50 | 50 of 50 |
+| Negated claim | 47 of 50 | 49 of 50 | 49 of 50 |
+| Blended contradiction | 7 of 9 | 7 of 9 | 9 of 11 |
+| **Claims flagged in the unmodified copy** | 131 of 1279 (10%) | 124 of 1071 (12%) | 171 of 1511 (11%) |
+| **Cost of `eval` per Article** | $0.030 | $0.058 | $0.040 |
+| Labels: Unsupported Claims caught | 1 of 1 | 1 of 1 | 3 of 3 |
+| Labels: Supported Claims passed | 19 of 20 | 19 of 20 | 15 of 17 |
+| Cost of the benchmark, with the labels | $2.10 | $4.03 | $3.02 |
+| Duration of the benchmark | 14 min 33 s | 12 min 21 s | 19 min 37 s |
+
+The cost of `eval` is what judging the unmodified copy cost, divided by its Articles. At the starting point
+it was $0.020 and $0.018 on the sample, and $0.027 on the Held-out Wiki.
+
+### What changed, and what is chance
+
+| Before | After | Faults caught | Gained, lost | p |
+| --- | --- | --- | --- | --- |
+| Starting point, run 1 | Haiku | 133 to 152 | 22, 3 | 0.012 |
+| Starting point, run 2 | Haiku | 136 to 152 | 18, 2 | 0.007 |
+| Starting point, run 1 | Sonnet | 133 to 155 | 24, 2 | 0.001 |
+| Starting point, run 2 | Sonnet | 136 to 155 | 20, 1 | 0.0007 |
+| Haiku | Sonnet | 152 to 155 | 4, 1 | 0.375 |
+| Starting point, Held-out Wiki | Haiku, Held-out Wiki | 141 to 156 | 16, 1 | 0.031 |
+
+- **The new extraction catches more Planted Faults**, with either model and on both Wikis. Each gain is
+  larger than chance.
+- **Sonnet is not shown to be better than Haiku, so Haiku stays the default.** The rule, fixed before these
+  runs, asks for fewer misses, a difference larger than chance, and at most $0.07 per Article. Sonnet
+  misses 3 fewer and is within the limit, but the difference is not larger than chance.
+- **That doesn't show that the two are equally good.** Haiku missed 7 faults, in 6 Articles. To pass the
+  test, Sonnet had to gain in all 6 and lose nowhere.
+- **There is more to read.** The share of Claims flagged hardly changed, but more Claims are extracted. On
+  the unmodified sample 131 are flagged, up from 106 and 89, and on the Held-out Wiki 171, up from 122.
+  Nobody has checked how many are false alarms.
+- **`eval` costs about half as much again**, for the same reason.
+
+**How far to trust this:** these are planted faults, not mistakes that an LLM made while writing a Wiki.
+There are only two Wikis, and each result above is from one run. Two runs of one version can
+[differ by up to about 12 faults](#normal-variation). The Held-out Wiki's p-value rests on only 6 Articles
+that changed. 97% is not the share of real mistakes the evaluator finds.
+
+### Where misses were lost
+
+| Lost because | Haiku, sample | Sonnet, sample | Haiku, Held-out Wiki |
+| --- | --- | --- | --- |
+| No Claim was taken from the sentence | 1 | 1 | 0 |
+| The planted detail was left out of the Claim | 1 | 0 | 0 |
+| The judge accepted the Claim | 3 | 1 | 4 |
+| A broken LLM answer left it unjudged | 0 | 0 | 0 |
+| Unclear | 2 | 2 | 1 |
+| **All misses** | **7** | **4** | **5** |
+
+Extraction lost 16 to 22 faults per run at the starting point, and 0 to 2 here. What is left is mostly the
+judge and contradictions. No run had an Unchecked Sentence.
+
+### The first Haiku run, and the cut-off fix
+
+Haiku first ran on the sample with `6ca1b0d`, the same version as Sonnet. The answer for the longest Article,
+`surveyjs/expressions`, was cut off in both copies, so the Article was not judged and 6 of its 7 faults were
+missed for that reason. We then changed the evaluator to
+[ask again with more room](../how-it-works.md#when-the-llm-gives-no-usable-answer) and ran Haiku again. The
+second run replaces the first.
+
+| First Haiku run | Result |
+| --- | --- |
+| Faults caught | 145 of 159 (91%) |
+| Claims flagged in the unmodified copy | 135 of 1181 (11%), without that Article |
+| Cost of `eval` per Article | $0.028 |
+| Against the starting point | +12 and +9 faults, p = 0.18 for both |
+| Sonnet against it | +10 faults, p = 0.06 |
+| The second Haiku run against it | +7 faults, p = 0.50 |
+
+Three things to know about this:
+
+- **The fix came from looking at the sample**, so the second Haiku run is not a fresh test of it. The
+  Held-out Wiki first ran with the new extraction after the fix.
+- **Sonnet ran without the fix.** None of its answers were cut off, and the fix changes nothing else, so
+  Sonnet was not run again. It was decided before the second Haiku run that this run would be compared with
+  Sonnet.
+- **The decision doesn't depend on it.** Sonnet's lead over the first Haiku run is not larger than chance
+  either.
+
+### The files
+
+In [new-extraction/](new-extraction), with the same kinds of files as
+[the starting point](#the-files): `sample-haiku-fixed`, `sample-sonnet` and `held-out-haiku` are the runs
+above, and `sample-haiku` is the first Haiku run, without its Findings. The full comparisons on the sample are
+[starting point and Haiku](new-extraction/baseline-vs-haiku.txt),
+[starting point and Sonnet](new-extraction/baseline-vs-sonnet.txt), and
+[Haiku and Sonnet](new-extraction/haiku-vs-sonnet.txt). The comparison on the Held-out Wiki lists single
+faults, so it is left out.
+
+The rules for [counting a catch](../how-it-works.md#how-the-benchmark-is-scored) became stricter after
+these runs. All of them, and the starting point, were scored again from their saved Findings. No number
+changed. These runs didn't record which quotes the evaluator had replaced, so each was also scored with
+every doubtful quote counted as replaced: the faults caught stayed the same.
 
 ## The starting point of the Benchmark
 
@@ -17,11 +130,12 @@ Three runs of the evaluator at commit `ed9dcab`, before any change meant to impr
 [sample](../../sample/README.md), one on the [Held-out Wiki](../../held-out/README.md). The two sample runs
 are identical, to show how much results vary when nothing has changed.
 
-Later versions are compared with these runs, so use the same **seed 0** and **50 faults per type**:
+[The new extraction](#the-new-extraction) is compared with these runs. Compare later changes with
+`new-extraction/sample-haiku-fixed` instead. Either way, use the same **seed 0** and **50 faults per type**:
 
 ```sh
 uv run llm-wiki-eval bench sample --seed 0 --faults-per-type 50 --concurrency 16 --labels sample/labels.json --contradictions sample/contradictions.json --output after
-uv run llm-wiki-eval compare docs/results/baseline/sample-1/bench.json after/bench.json
+uv run llm-wiki-eval compare docs/results/new-extraction/sample-haiku-fixed/bench.json after/bench.json
 ```
 
 | | Sample, run 1 | Sample, run 2 | Held-out Wiki |

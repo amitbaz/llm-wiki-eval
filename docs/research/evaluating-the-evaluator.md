@@ -335,6 +335,10 @@ cell in the table above, and within 5 for 30 Articles.
 So one run before and one after will usually miss a real gain below about 10 points. A result of "not
 larger than chance" doesn't show that a change failed.
 
+*Later:* [the new extraction](../results/README.md#the-new-extraction) gained 10 to 12 points on the sample and 9
+on the Held-out Wiki, each larger than chance. Recall there is now 96% and 97%, so these faults can hardly
+show a further gain.
+
 ## Where this disagrees with our ADRs
 
 **[ADR 0005](../adr/0005-own-prompt-for-comparative-claims.md): right idea, thin proof.** DnDScore

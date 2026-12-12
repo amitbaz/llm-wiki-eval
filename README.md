@@ -62,7 +62,7 @@ The report lists each problem with its file and line:
 
 To judge every Claim, a single factual statement in an Article, against its Raw Sources, use `eval`.
 It calls the Anthropic API, so it costs money: an estimated $0.73 for the 33 Articles of the
-sample wiki. It prints an estimate and asks before it starts.
+sample wiki, and $0.98 in the last recorded run. It prints an estimate and asks before it starts.
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here

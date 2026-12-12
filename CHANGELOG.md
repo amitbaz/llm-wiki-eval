@@ -80,6 +80,11 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - The published results in `docs/results/` now start with a Benchmark of the 33-Article sample and the
   Held-out Wiki, with about 160 Planted Faults each. The older `bench` files moved to
   `docs/results/bench-6-articles/` ([#72](https://github.com/amitbaz/llm-wiki-eval/issues/72)).
+- The published results now include the new extraction. It caught 152 of 159 Planted Faults on the sample,
+  up from 133 and 136, and 156 of 161 on the Held-out Wiki, up from 141. `eval` takes more Claims from an
+  Article, so it costs about half as much again: $0.030 per Article on the sample. Claude Sonnet was not shown
+  to extract better than Claude Haiku, which stays the default
+  ([#75](https://github.com/amitbaz/llm-wiki-eval/issues/75)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 - Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval`,

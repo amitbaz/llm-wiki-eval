@@ -183,6 +183,10 @@ only made when some were left out or lost a detail. It assumes 2.3 characters pe
 as many calls at once as `--concurrency` allows, and the 3 largest chunks of each Raw Source. It expects
 whole Raw Sources to be read from the cache, but not passages, although some Claims do share one.
 
+Expect to pay more than it says. Since extraction accounts for every sentence, it gives more Claims: 1279
+in the [last recorded run](results/README.md#the-new-extraction) on the 33-Article sample, where the
+estimate expects 957. That run cost $0.98 instead of $0.73.
+
 When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
 Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of
 them. In one run on the sample wiki, when it had 6 Articles, the share was 31 of 214. A wiki whose
