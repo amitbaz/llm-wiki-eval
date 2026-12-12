@@ -1,15 +1,19 @@
 # Recorded results
 
-How well the evaluator finds mistakes, and how far to trust it. All runs are from 2026-12-12, with Claude
-Haiku (`claude-haiku-5-5`), except one that extracts with Claude Sonnet (`claude-sonnet-5-5`).
-[Strengths and limits](../strengths-and-limits.md) says in plain words what the results mean for your Wiki.
+This page records how well the evaluator finds mistakes, and what each run can and can't show. All runs
+are from 2026-12-12, with Claude Haiku (`claude-haiku-5-5`), except one that extracts with Claude Sonnet
+(`claude-sonnet-5-5`). [Strengths and limits](../strengths-and-limits.md) says in plain words what the
+results mean for your Wiki, and
+[explains recall and precision](../strengths-and-limits.md#two-words-recall-and-precision).
 
+There are four sets of runs:
 - **[The new extraction](#the-new-extraction)** is the newest. The evaluator caught 152 of 159 Planted
   Faults on the sample (96%) and 156 of 161 on the Held-out Wiki (97%), in one run each. These are planted
   faults, so don't expect the same share of real mistakes. It flagged 10% and 11% of the Claims in the
   unmodified Wikis. Extracting with Claude Sonnet was not shown to be better.
-- **[The starting point](#the-starting-point-of-the-benchmark)** is the version before that. On the sample, the evaluator caught 84% and 86% of about 160 Planted Faults in two runs.
-  On the Held-out Wiki it caught 88%. It flagged 10% to 12% of the Claims in the unmodified Wikis.
+- **[The starting point](#the-starting-point-of-the-benchmark)** is the version before that. On the sample,
+  the evaluator caught 84% and 86% of about 160 Planted Faults in two runs. On the Held-out Wiki it caught
+  88%. It flagged 10% to 12% of the Claims in the unmodified Wikis.
 - **[The judge on RAGTruth](#the-judge-on-ragtruth)** tests only the judge, on real mistakes made by
   LLMs. It caught 85 of 100 unsupported sentences and passed 84 of 100 supported ones.
 - **[Older runs on 6 Articles](#older-runs-on-6-articles)** are kept for the checked Findings and the
@@ -43,6 +47,8 @@ it was $0.020 and $0.018 on the sample, and $0.027 on the Held-out Wiki.
 
 ### What changed, and what is chance
 
+`compare` gives these differences. A p of 0.05 or less is called
+[larger than chance](../how-it-works.md#comparing-two-benchmarks).
 | Before | After | Faults caught | Gained, lost | p |
 | --- | --- | --- | --- | --- |
 | Starting point, run 1 | Haiku | 133 to 152 | 22, 3 | 0.012 |
@@ -110,10 +116,10 @@ Three things to know about this:
 - **The decision doesn't depend on it.** Sonnet's lead over the first Haiku run is not larger than chance
   either.
 
-### The files
+### Files of the new extraction
 
 In [new-extraction/](new-extraction), with the same kinds of files as
-[the starting point](#the-files): `sample-haiku-fixed`, `sample-sonnet` and `held-out-haiku` are the runs
+[the starting point](#files-of-the-starting-point): `sample-haiku-fixed`, `sample-sonnet` and `held-out-haiku` are the runs
 above, and `sample-haiku` is the first Haiku run, without its Findings. The full comparisons on the sample are
 [starting point and Haiku](new-extraction/baseline-vs-haiku.txt),
 [starting point and Sonnet](new-extraction/baseline-vs-sonnet.txt), and
@@ -169,7 +175,7 @@ points between them mean little. 4 unsupported labels in total are too few to ju
 - Flagged Claims fell from 106 to 89, also with nothing changed. Most of that is Blended Contradictions,
   from 29 to 17. Extraction took a different number of Claims from most Articles.
 
-### Where misses were lost
+### Where misses were lost at the starting point
 
 | Lost because | Sample, run 1 | Sample, run 2 | Held-out Wiki |
 | --- | --- | --- | --- |
@@ -186,8 +192,8 @@ That supports working on extraction first
 
 ### How alike faults in one Article are
 
-This is the intra-cluster correlation of caught and missed: 0 if an Article says nothing about its faults,
-1 if all faults in an Article share one fate. The research assumed 0.2.
+This is the intra-cluster correlation of caught and missed: 0 if the faults in an Article are no more
+alike than any others, 1 if they are all caught or all missed together. The research assumed 0.2.
 
 | Run | Correlation | 95% interval |
 | --- | --- | --- |
@@ -195,10 +201,10 @@ This is the intra-cluster correlation of caught and missed: 0 if an Article says
 | Sample, run 2 | -0.04 | -0.12 to 0.03 |
 | Held-out Wiki | 0.31 | 0.13 to 0.47 |
 
-The average is 0.14, so 0.2 is not far off. But each run gives a very uncertain value.
+The average is 0.14, so 0.2 is not far off. But the intervals are wide.
 [The research](../research/evaluating-the-evaluator.md#checked-against-the-first-real-results) says what
-this means for the number of Articles. The correlation is the one-way ANOVA estimate, and the intervals
-resample whole Articles. Adjusting for the type of fault changes it by at most 0.01.
+this means for the number of Articles. The correlation is the one-way analysis of variance (ANOVA)
+estimate, and the intervals resample whole Articles. Adjusting for the type of fault changes it by at most 0.01.
 
 ### Claims flagged in the unmodified sample
 
@@ -258,7 +264,7 @@ The other 5 Articles had none in either run.
 The literal check also reported 9 literals in each run, which are not Claims: 6 in
 `federal-funds-rate-decisions`, 2 in `what-causes-earthquakes` and 1 in `inflation-in-2024`.
 
-### The files
+### Files of the starting point
 
 In [baseline/](baseline):
 
@@ -283,15 +289,15 @@ The files are in [judge-ragtruth/](judge-ragtruth).
 uv run llm-wiki-eval labels judge --ragtruth ragtruth/selection.json --yes --output docs/results/judge-ragtruth
 ```
 
-It ran on 2026-12-12 with Claude Haiku (`claude-haiku-5-5`), in 200 calls, for $0.06.
+It took 200 calls and cost $0.06.
 
 | Against RAGTruth's labels | Result | 95% interval |
 | --- | --- | --- |
 | Unsupported Claims caught | 85 of 100 (85%) | 77% to 91% |
 | Supported Claims passed | 84 of 100 (84%) | 76% to 90% |
 
-This is the main result. The intervals here are Wilson intervals. Of the 85 caught, 21 were caught as the wrong kind: 15 Contradicted Claims
-judged Not Found, and 6 the other way round.
+This is the main result. The intervals here are Wilson intervals. Of the 85 caught, 21 were caught as the
+wrong kind: 15 Contradicted Claims judged Not Found, and 6 the other way round.
 
 ### After an LLM's review
 
@@ -325,7 +331,7 @@ the other 5, something likely was added that the text doesn't say.
 
 **More labels from Wikis are needed, but a small, aimed set.** RAGTruth shows that the judge catches most
 real mistakes in news and web text. It can't show that for a Wiki: it has no versions, code, Raw Links or
-Comparative Claims. The sample has 21 Labeled Claims, and only 1 is Contradicted.
+Comparative Claims. The sample has 21 Labeled Claims, and only 1 is Contradicted. Our advice:
 
 1. Label 30 unsupported Claims from Wikis first, about half Contradicted and half Not Found. Aim them at
    the two patterns above. Grow to 50 if the result is unclear.
@@ -350,6 +356,8 @@ source.
 > These runs used the sample when it had only its 6 SurveyJS Articles, which have not changed. It now has
 > 33 on five topics, so the commands below cost more and give other numbers. `compare` can't read this
 > `bench.json`, which has the older `schema_version` 1.
+
+In short:
 
 - **`eval`** found the one known mistake in those Articles, for $0.21. It also raised 2 false alarms.
 - **`bench`** planted 39 faults. With the default settings, the evaluator caught 21 of the 30 changed or
@@ -476,12 +484,12 @@ each type and one run, part of it may be chance.
 | `hybrid` | $0.41 | $0.25 |
 | `full-context` | $1.35 | $1.19 |
 
-**No removed Disputed block was caught.** Don't rely on the evaluator to notice that an Article hides
-a disagreement between its sources. One likely reason is that many of the statements left behind are
+**No removed Disputed block was caught.** One likely reason is that many of the statements left behind are
 still true, such as "The V1 docs register a custom function with
 `FunctionFactory.Instance.register`", so no Raw Source contradicts them. That has not been proven.
-`bench` no longer plants this fault: it left mostly true statements behind
-([ADR 0010](../adr/0010-planted-contradictions-from-a-verified-file.md)).
+`bench` no longer plants this fault, and takes contradictions from a verified file instead
+([ADR 0010](../adr/0010-planted-contradictions-from-a-verified-file.md)). In
+[the new extraction](#the-new-extraction), the evaluator caught 7 of 9 and 9 of 11 of those.
 
 **Most missed swapped literals are in inline code**, such as `age({birthdate}) >= 57`: 3 of the 4 in
 `hybrid` mode, and all 3 in `full-context` mode. The literal check skips code, so only the LLM could
