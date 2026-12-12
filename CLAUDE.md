@@ -3,8 +3,8 @@
 `src/llm_wiki_eval/`, highest layer first. Each layer imports only from layers below it.
 
 - `cli/`: commands, options, real LLM and embedding providers
-- `bench/`: plants known faults in a copy of a Wiki and scores the evaluator against them, beside an optional Ragas baseline
-- `report/`: writes `findings.json` and `report.md`
+- `bench/`: plants known faults in a copy of a Wiki and scores the evaluator against them, beside an optional Ragas baseline; also tests the judge alone and compares two Benchmarks
+- `report/`: writes the JSON and Markdown files of `check`, `eval`, `bench` and `labels judge`
 - `checks/`: structural, literal and faithfulness checks; run flow, worker threads, checkpoints, cost estimate
 - `judge/`: judges a Claim against Raw Source passages; the only module that imports DeepEval
 - `retrieval/`: finds relevant Raw Source passages; keyword and vector search, caches
