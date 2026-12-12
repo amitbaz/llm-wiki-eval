@@ -151,7 +151,7 @@ _OTHER_NEGATION_RE = re.compile(
     r"|likely|related)|impossible|invalid|incompatible|fail(?:s|ed)?|omit(?:s|ted)?|absent|missing"
     r"|exclud(?:e|es|ed|ing)|except|instead|rather than|prevent(?:s|ed)?|prohibit(?:s|ed)?"
     r"|forbid(?:s|den)?|avoid(?:s|ed)?|ignor(?:e|es|ed)|optional|differ(?:s|ent)?|only"
-    r"|non-?\w+)\b",
+    r"|non-\w+)\b",
     re.IGNORECASE,
 )
 """Words a Claim may have instead of a "not"."""

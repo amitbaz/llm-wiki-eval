@@ -133,6 +133,7 @@ LOST = [
     ("It isn\u2019t red.", ["It is red."], ["isn\u2019t"]),
     ("It works without power.", ["It works with power."], ["without"]),
     ("It is not red, and it never hums.", ["It is not red.", "It hums."], ["never"]),
+    ("It has none, and it never hums.", ["It has none.", "It hums."], ["never"]),
     ("It cannot fail.", ["It can fail."], ["cannot"]),
 ]
 
