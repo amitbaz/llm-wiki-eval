@@ -101,6 +101,13 @@ def duration_text(seconds: float) -> str:
     return f"about {seconds / 3600:.1f} hours"
 
 
+def _expected_duration(estimate: Estimate) -> str:
+    at_once = estimate.concurrency
+    return duration_text(duration_seconds(estimate)) + (
+        f", making up to {at_once} LLM calls at once" if at_once > 1 else ""
+    )
+
+
 def describe_estimate(estimate: Estimate, models: Models) -> str:
     return "\n".join(
         [
@@ -110,7 +117,7 @@ def describe_estimate(estimate: Estimate, models: Models) -> str:
             f"  LLM calls: about {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:      {cost_text(estimate, models)}",
-            f"  Duration:  {duration_text(duration_seconds(estimate))}",
+            f"  Duration:  {_expected_duration(estimate)}",
             "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
             f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
             f"  Assumed: {COMPARATIVE_SHARE:.0%} of the Claims in an Article with two or more "
@@ -139,7 +146,7 @@ def describe_judge_estimate(estimate: Estimate, models: Models, given: dict[str,
         "LLM calls": f"{len(estimate.calls)} ({_estimated_input(estimate)}, "
         f"{tokens(estimate.output_tokens)} output tokens)",
         "Cost": cost_text(estimate, models),
-        "Duration": duration_text(duration_seconds(estimate)),
+        "Duration": _expected_duration(estimate),
     }
     width = max(map(len, values)) + 2
     return "\n".join(

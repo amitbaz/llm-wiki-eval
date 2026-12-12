@@ -117,7 +117,7 @@ Before any LLM call, it prints an estimate and asks:
 │ Claims:    about 21                                                          │
 │ LLM calls: about 39 (93K input, 17K of it cached, 7K output tokens)          │
 │ Cost:      about $0.01                                                       │
-│ Duration:  about 1 minute                                                    │
+│ Duration:  under a minute, making up to 4 LLM calls at once                  │
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
 │ more LLM calls plus one per linked Raw Source.                               │
 │ Assumed: 15% of the Claims in an Article with two or more linked Raw Sources │

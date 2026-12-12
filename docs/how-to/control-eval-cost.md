@@ -19,7 +19,7 @@ Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction)
   Claims:    about 930
   LLM calls: about 2366 (8.3M input, 4.1M of it cached, 396K output tokens)
   Cost:      about $0.68
-  Duration:  about 1.0 hours
+  Duration:  about 15 minutes, making up to 4 LLM calls at once
   Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
   Assumed: 15% of the Claims in an Article with two or more linked Raw Sources are Comparative Claims, each taking one LLM call with the whole text of all of them.
 Dry run: no LLM call made.
@@ -29,7 +29,8 @@ The Claim count is a guess made from the text, and is meant to err high. The ext
 that are Not Found are not counted, and the share of
 [Comparative Claims](../how-it-works.md#claims-that-compare-sources), which have longer prompts, is
 also a guess. So a run can still cost more than the estimate. One run on the sample wiki,
-when it had 6 Articles, found 214 Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes.
+when it had 6 Articles, found 214 Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes, one
+call at a time.
 That was before [prompts were cached](../how-it-works.md#what-is-cached). The estimate for those 6
 Articles is now $0.15, and would be $0.24 without the cache.
 [How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
@@ -85,6 +86,21 @@ answer, so it judges nothing and exits 1. Pass `--yes` to start at once:
 uv run llm-wiki-eval eval path/to/wiki-project --yes
 ```
 
+## Make a run faster
+
+Most of a run is spent waiting for answers, so `eval`, `bench` and `labels judge` make 4 LLM calls at
+once. If your [rate limits](https://platform.claude.com/docs/en/api/rate-limits) allow more, raise it:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --concurrency 16
+```
+
+This changes neither the results nor the cost. The estimated duration allows for it.
+
+When Anthropic answers that you are over your rate limit, or that it is overloaded, the call is made
+again after the time Anthropic asks for. The run stops only when that goes on for minutes. If it often
+does, pass a lower number. `--concurrency 1` makes one call at a time, in the order of the Articles.
+
 ## Resume an interrupted run
 
 If a run stops early (a lost connection, Ctrl-C, a crash), run the same command again. Claims that
@@ -111,7 +127,7 @@ other option that changes what is judged, or the `--output` folder changed. The 
 resumes in the same way, sentence by sentence, unless its version changed.
 
 The LLM calls for the Claim, Article or sentence that was cut short are made again, so a few calls can be
-paid for twice. The recorded usage, cost and time include the work finished before the interruption.
+paid for twice. You can resume with another `--concurrency`. The recorded usage, cost and time include the work finished before the interruption.
 
 To start over on purpose, run `llm-wiki-eval cache clear` first. This also removes the rest of the
 [cache](../reference.md#cache).

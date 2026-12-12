@@ -4,6 +4,7 @@ import json
 import os
 import signal
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -199,7 +200,7 @@ def test_a_run_stopped_with_many_calls_at_once_resumes_without_asking_much_again
 
     with pytest.raises(InterruptedRunError):
         evaluate(wiki, providers=providers(first), output_dir=tmp_path / "out", concurrency=8)
-    evaluate(wiki, providers=providers(resumed), output_dir=tmp_path / "out", concurrency=8)
+    evaluate(wiki, providers=providers(resumed), output_dir=tmp_path / "out", concurrency=3)
 
     expected, given = document(tmp_path / "whole"), document(tmp_path / "out")
     for usage in (expected["usage"], given["usage"]):
@@ -208,6 +209,25 @@ def test_a_run_stopped_with_many_calls_at_once_resumes_without_asking_much_again
     assert given == expected
     # Only the first call of a Claim that was between its two Raw Sources is made again.
     assert whole.calls <= first.calls + resumed.calls <= whole.calls + THREADS
+
+
+def test_time_in_which_several_calls_ran_is_recorded_once(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki, out = a_wiki(make_wiki), tmp_path / "out"
+    started = time.monotonic()
+
+    with pytest.raises(InterruptedRunError):
+        evaluate(
+            wiki,
+            providers=providers(an_llm(pause=0.1, fail_after=45)),
+            output_dir=out,
+            concurrency=8,
+        )
+    evaluate(wiki, providers=providers(an_llm()), output_dir=out, concurrency=8)
+
+    took = json.loads((out / "findings.json").read_text("utf-8"))["usage"]["duration_seconds"]
+    assert 0.4 < took <= time.monotonic() - started
 
 
 class _CtrlCLLM(FakeLLM):
@@ -320,9 +340,9 @@ def test_the_estimated_duration_allows_for_calls_made_at_once(
 
     # 4 extractions of 44,000 tokens and 1,760 Verdicts of 130 tokens, at 200 a second.
     assert duration(1) == "about 54 minutes"
-    assert duration(4) == "about 14 minutes"
+    assert duration(4) == "about 14 minutes, making up to 4 LLM calls at once"
     # The longest extraction takes 221 s, and the Verdicts a sixteenth of 2,376 s.
-    assert duration(16) == "about 6 minutes"
+    assert duration(16) == "about 6 minutes, making up to 16 LLM calls at once"
 
 
 def test_embeddings_are_shared_by_claims_judged_at_once(

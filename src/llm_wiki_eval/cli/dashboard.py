@@ -335,8 +335,7 @@ class LiveProgress:
         # the totals, which a narrow terminal shows above the Articles.
         room = max(1, self._console.height - (7 if _has_side(self._console, _MAIN_WIDTH) else 10))
         judging = started[:_MOST_JUDGING]
-        if len(started) > len(judging):
-            room -= 1
+        room -= (len(started) > len(judging)) + bool(self._status)
         hidden = max(0, len(finished) + len(judging) - max(1, room))
         rows = [*finished[hidden:], *map(_Row, judging)]
         parts: list[RenderableType] = []
