@@ -4,6 +4,10 @@ Design review, 2026-12-12. Sources are code, official docs, papers and model car
 Each weakness is marked **proven** (seen in our code or recorded runs), **likely** or **speculative**.
 "The sample" here is its first version: 6 Articles, with two sources each and no transcripts.
 
+**This page describes the evaluator on the day of the review, before the changes it led to.** Since then,
+changes 1 to 3, 6, 8 and 11 of [section 7](#7-recommended-changes) were built. So were parts of 4, 7 and 9:
+prompts are cached, the judge is compared with the labels, and an interrupted run resumes from its saved
+answers. For the evaluator as it is now, see [How it works](../how-it-works.md) and [Strengths and limits](../strengths-and-limits.md).
 Terms used below:
 
 - **Judge**: the LLM that decides whether a source backs a statement.
@@ -165,10 +169,10 @@ function inside a condition". That is arguably true as worded.
 For a large wiki built from many transcripts, worst first:
 
 1. **Coverage in the report (proven).** `eval` skips Articles with no Raw Link, and "Articles checked"
-   counts only judged ones (`commands.py:287`). If 40 of 100
-   Articles have no link, the report says 60 checked and never mentions the 40. Only `check` does.
+   counts only judged ones (`commands.py:287`). If 40 of 100 Articles have no link, the report says 60
+   checked and never mentions the 40. Only `check` does.
 2. **Any check on Supported (proven gap).** A wrong Supported gives no Finding, no real reason and, under
-   ADR 0008, no second look. The user can't see it, and we don't know how often it happens.
+   ADR 0008, no second look. You can't see it, and we don't know how often it happens.
 3. **One bad answer stops the run (proven in code).** TruLens marks one unreadable answer as ungraded
    and goes on. We abort. I fed the provider fake replies:
    - A reply cut off at the 16,000-token limit raises a `ValidationError` that `main.py:411` doesn't
@@ -214,14 +218,15 @@ Claim extraction and fault planting are covered in
 **Run flow: worth a trial, because it affects trust.** LangGraph runs a small, mostly linear set of
 steps, and brings `langchain-core` and `langsmith` with it. The larger point is what gets saved. The
 run's key covers the text of *every* judged Article and *every* Raw Source (`checkpoints.py:71`), and
-the file is deleted when the run ends. So after fixing one sentence, the user pays for the whole wiki
-again, and unchanged Claims can get new Verdicts. The user can't tell a fix from judge noise.
+the file is deleted when the run ends. So after fixing one sentence, you pay for the whole wiki again, and
+unchanged Claims can get new Verdicts. You can't tell a fix from judge noise.
 
 Saving each LLM answer by model, prompt and answer format would resume runs *and* keep unchanged
 answers stable. A small table in our existing SQLite file is enough. The obvious library,
 [diskcache](https://github.com/grantjenks/python-diskcache), last changed in August 2024 and stores
 values with pickle, which can run code when read. Two costs: best of 3 (ADR 0008) must add the attempt
-number to the key, and a wrong answer is kept until the user clears it.
+number to the key, and a wrong answer is kept until you clear it.
+
 *Smallest trial:* add the table around `AnthropicLLM.generate` and leave LangGraph in place. Run `eval`
 with fake answers, edit one Article, run again, and count the calls. Remove LangGraph only if the table
 makes its checkpoints redundant.

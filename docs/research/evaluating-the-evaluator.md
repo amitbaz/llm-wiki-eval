@@ -2,8 +2,8 @@
 
 How published work handles six questions about our Benchmark, judge and Claim extraction, and what we
 should do. Researched on 2026-12-12. No paid LLM calls were made. "The sample" here is its first version,
-with 6 Articles.
-
+with 6 Articles. [Recall and precision](../strengths-and-limits.md#two-words-recall-and-precision) are
+explained on another page.
 Each recommendation is marked **[source]** (a source says it directly), **[inferred]** (we reason from
 sources) or **[ours]** (our own judgment).
 
@@ -160,12 +160,12 @@ going from 1 to 3 votes moved accuracy from 46.3% to 47.5%. Different models
 
 **Is re-judging only flagged Claims sound?** As a filter, yes. A
 [radiology study](https://arxiv.org/pdf/2506.20112) added a check on flagged errors only. Precision
-rose from 7.9% to 15.9%, and the share of real errors found stayed about the same. As a *measurement*, it leans one way: it can remove Findings but never add
-them, so the Faithfulness Score can only rise. Medicine has the same problem: retesting only
+rose from 7.9% to 15.9%, and the share of real errors found stayed about the same. As a *measurement*, it
+leans one way: it can remove Findings but never add them, so the Faithfulness Score can only rise. Medicine has the same problem: retesting only
 disagreements [makes a test look better than it is](https://pmc.ncbi.nlm.nih.gov/articles/PMC87594/).
 
-It can also cost recall. By our arithmetic, if each judgment catches a real fault 80% of the time, independently, our design
-catches 77%; voting on everything catches 90%. At 60% it is 50% against 65%.
+It can also cost recall. By our arithmetic, if each judgment catches a real fault 80% of the time,
+independently, our design catches 77%; voting on everything catches 90%. At 60% it is 50% against 65%.
 
 **Recommendation.** Keep best-of-3 for Findings, but run the Benchmark with it switched on and off, and
 report both recall and false alarms. **[inferred]** Don't compare scores from before and after the
@@ -341,6 +341,7 @@ show a further gain.
 
 ## Where this disagrees with our ADRs
 
+*Later:* ADRs 0006 to 0009 were changed after this review, so the wording criticized here may be gone.
 **[ADR 0005](../adr/0005-own-prompt-for-comparative-claims.md): right idea, thin proof.** DnDScore
 supports showing the source passage. But judging 12 Claims 5 times is still 12 Claims, and they were the
 ones that prompted the change. Rejecting 9 of 9 false Claims is consistent with a true rate of 66%.
