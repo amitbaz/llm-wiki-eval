@@ -21,10 +21,18 @@ from llm_wiki_eval.bench import (
     PlantedFault,
     RunComparison,
     describe_judge_score,
+    percent,
 )
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import Models, duration_seconds
-from llm_wiki_eval.core import ArticleResult, FindingsDocument, LLMUsage, NotJudgedArticle, RunUsage
+from llm_wiki_eval.core import (
+    ArticleResult,
+    FindingsDocument,
+    LLMUsage,
+    NotJudgedArticle,
+    RetrievalMode,
+    RunUsage,
+)
 from llm_wiki_eval.retrieval import TOP_SOURCES
 
 INTERRUPTED_RUN = (
@@ -127,32 +135,46 @@ def describe_estimate(estimate: Estimate, models: Models) -> str:
     )
 
 
-def _counted(count: int, noun: str) -> str:
+def counted(count: int, noun: str) -> str:
     return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
-def describe_not_judged(document: FindingsDocument) -> str | None:
+def mode_name(mode: RetrievalMode) -> str:
+    return mode.value.replace("_", " ")
+
+
+def describe_gaps(document: FindingsDocument) -> list[str]:
+    """What `eval` was asked to check but did not, a line for each kind."""
+    lines = (
+        _describe_not_judged(document),
+        _describe_unchecked(document),
+        _describe_lost_details(document),
+    )
+    return [line for line in lines if line]
+
+
+def _describe_not_judged(document: FindingsDocument) -> str | None:
     """None when `eval` judged everything it was asked to."""
     claims = sum(article.unjudged_claims for article in document.articles)
     counts = ((len(document.articles_not_judged), "Article"), (claims, "Claim"))
-    missing = ", ".join(_counted(count, noun) for count, noun in counts if count)
+    missing = ", ".join(counted(count, noun) for count, noun in counts if count)
     return f"Not judged: {missing}. The report says why." if missing else None
 
 
-def describe_unchecked(document: FindingsDocument) -> str | None:
+def _describe_unchecked(document: FindingsDocument) -> str | None:
     """None when `eval` accounted for every sentence."""
     count = sum(len(article.unchecked_sentences) for article in document.articles)
     listed = "it" if count == 1 else "them"
-    sentences = _counted(count, "Unchecked Sentence")
+    sentences = counted(count, "Unchecked Sentence")
     return f"{sentences}. The report lists {listed}." if count else None
 
 
-def describe_lost_details(document: FindingsDocument) -> str | None:
+def _describe_lost_details(document: FindingsDocument) -> str | None:
     """None when none is known."""
     count = sum(len(article.sentences_with_lost_details) for article in document.articles)
     listed = "it" if count == 1 else "them"
     return (
-        f"{_counted(count, 'sentence')} with Lost Details. The report lists {listed}."
+        f"{counted(count, 'sentence')} with Lost Details. The report lists {listed}."
         if count
         else None
     )
@@ -174,10 +196,6 @@ def describe_judge_estimate(estimate: Estimate, models: Models, given: dict[str,
             *(f"  {f'{name}:':<{width}}{value}" for name, value in values.items()),
         ]
     )
-
-
-def raw_sources_text(count: int) -> str:
-    return f"{count} Raw Source{'' if count == 1 else 's'}"
 
 
 class PrintedProgress:
@@ -221,13 +239,13 @@ class PrintedProgress:
         self._print(STOPPING)
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
-        self._print(f"Indexing {raw_sources_text(raw_sources)} in {cache_dir}...")
+        self._print(f"Indexing {counted(raw_sources, 'Raw Source')} in {cache_dir}...")
 
     def embedding_started(self, chunks: int) -> None:
-        self._print(f"Embedding {_counted(chunks, 'new chunk')} on this machine...")
+        self._print(f"Embedding {counted(chunks, 'new chunk')} on this machine...")
 
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
-        self._print(f"Indexed {raw_sources_text(raw_sources)} ({indexed} new or changed)")
+        self._print(f"Indexed {counted(raw_sources, 'Raw Source')} ({indexed} new or changed)")
 
     def article_started(self, path: str, number: int, total: int) -> None:
         with self._printing:
@@ -239,8 +257,8 @@ class PrintedProgress:
         score = result.faithfulness_score
         self._print_result(
             result.path,
-            f"{_counted(result.judged_claims, 'Claim')}, {unjudged}"
-            f"{_counted(finding_count, 'Finding')}, "
+            f"{counted(result.judged_claims, 'Claim')}, {unjudged}"
+            f"{counted(finding_count, 'Finding')}, "
             f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
         )
 
@@ -275,17 +293,14 @@ _LOST_AT_NAMES = {
 }
 
 
-def percent(ratio: float | None) -> str:
-    return "n/a" if ratio is None else f"{ratio:.0%}"
-
-
 def fault_counts(score: FaultScore) -> tuple[str, str]:
     """The planted and the caught faults of a type; no number when none was planted."""
     return (str(score.planted), str(score.caught)) if score.planted else ("n/a", "n/a")
 
 
 def describe_bench_run(run: BenchRun) -> str:
-    """A table of the scores, then where misses were lost and the false alarms on the clean copy."""
+    """A table of the scores, then where misses were lost and the false alarms on the unmodified
+    copy."""
     baseline = run.baseline
     rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
     for fault_type, score in run.scores.items():
@@ -303,9 +318,9 @@ def describe_bench_run(run: BenchRun) -> str:
             rows[number] += f"{percent(score.precision if score else None):>{len(precision)}}"
     return "\n".join(
         [
-            f"Retrieval: {run.retrieval.value.replace('_', ' ')}",
+            f"Retrieval: {mode_name(run.retrieval)}",
             *rows,
-            *(f"  {line}" for line in (*describe_misses(run), *describe_clean_copy(run))),
+            *(f"  {line}" for line in (*describe_misses(run), *describe_unmodified_copy(run))),
         ]
     )
 
@@ -332,19 +347,19 @@ def _describe_false_alarms(clean: CleanScore) -> str:
     )
 
 
-def describe_clean_copy(run: BenchRun) -> list[str]:
+def describe_unmodified_copy(run: BenchRun) -> list[str]:
     """What was flagged on the copy with no Planted Faults, and what a baseline left out."""
     clean, baseline = run.clean, run.baseline
-    lines = [f"Clean copy: {_describe_false_alarms(clean)}"]
+    lines = [f"Unmodified copy: {_describe_false_alarms(clean)}"]
     if baseline:
         lines.append(
-            f"Clean copy, {baseline.name}: {baseline.clean.flagged_sentences} of "
+            f"Unmodified copy, {baseline.name}: {baseline.clean.flagged_sentences} of "
             f"{baseline.clean.sentences} sentences flagged "
             f"({percent(baseline.clean.false_alarm_rate)})"
         )
         if count := baseline.sentences_not_scored:
             lines.append(
-                f"{baseline.name} gave no score for {_counted(count, 'sentence')}. A Planted Fault "
+                f"{baseline.name} gave no score for {counted(count, 'sentence')}. A Planted Fault "
                 "in one counts as missed"
             )
     return lines
@@ -353,7 +368,7 @@ def describe_clean_copy(run: BenchRun) -> list[str]:
 def describe_comparison(comparison: RunComparison) -> str:
     """Overall recall and whether its change is larger than chance, then what it is made of."""
     before, after = comparison.before, comparison.after
-    modes = [run.retrieval.value.replace("_", " ") for run in (before, after)]
+    modes = [mode_name(run.retrieval) for run in (before, after)]
     overall = comparison.overall
     return "\n".join(
         [
@@ -411,7 +426,7 @@ def _describe_chance(comparison: RunComparison) -> list[str]:
     changed = comparison.changed_articles
     if net and changed < _FEWEST_ARTICLES:
         lines.append(
-            f"Only {changed} Article{'' if changed == 1 else 's'} changed. No difference can pass "
+            f"Only {counted(changed, 'Article')} changed. No difference can pass "
             f"this test with fewer than {_FEWEST_ARTICLES}."
         )
     return lines

@@ -27,6 +27,7 @@ from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.judge_report import (
     JUDGE_REPORT,
     describe_judge_score,
+    percent,
     render_judge_results,
 )
 from llm_wiki_eval.bench.judge_score import (
@@ -96,6 +97,7 @@ __all__ = [
     "expected_judge_calls",
     "judge_cases",
     "labeled_cases",
+    "percent",
     "plant",
     "ragas_baseline",
     "ragtruth_cases",

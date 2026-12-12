@@ -83,7 +83,7 @@ report doesn't say so.
 
 ADR 0006 fixes skipped sentences but accepts that a lost detail stays invisible. **It need not.** I
 compared each sentence with its Claims in the recorded run, using plain code: is a number missing, is
-a negation missing, is there no Claim at all? That flags **8 of the 9** misses. On the clean copy, 7
+a negation missing, is there no Claim at all? That flags **8 of the 9** misses. On the unmodified copy, 7
 more sentences are flagged for a lost number or negation. The rule was written after seeing the
 misses, and planted faults *are* numbers and negations, so expect less on real errors.
 
@@ -111,7 +111,7 @@ tries per Claim.
 
 ### 4.3 Three chunks cause false alarms, and their cost reason is weak (proven; savings estimated)
 
-Two of the 5 Findings on the clean copy in `hybrid` mode exist because the needed text wasn't shown.
+Two of the 5 Findings on the unmodified copy in `hybrid` mode exist because the needed text wasn't shown.
 For the `sumInArray` Claim, the judge wrote that the excerpt "does not describe sumInArray,
 minInArray". With whole sources, the same Claim was Supported by both. Whole sources brought two other
 false alarms, so the total stayed at 5, but they caught 25 faults instead of 21. Part of that gap is

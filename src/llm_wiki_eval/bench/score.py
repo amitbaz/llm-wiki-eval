@@ -8,7 +8,7 @@ from typing import Literal
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.baseline import BaselineResult
-from llm_wiki_eval.bench.judge_score import JudgeScore
+from llm_wiki_eval.bench.judge_score import JudgeScore, share
 from llm_wiki_eval.bench.misses import LostAt, lost_at, overlap, quoted_span, shows_fault
 from llm_wiki_eval.core import (
     BlendedContradiction,
@@ -136,7 +136,7 @@ class BenchRun(FrozenModel):
     """Every Planted Fault of every seed, in the order of the Answer Key."""
     clean: CleanScore
     usage: RunUsage
-    """What judging the corrupted copies and the clean one took together, without the baseline."""
+    """What judging all copies took together, without the baseline."""
     baseline: BaselineRun | None = None
     """None when the run had no baseline."""
 
@@ -178,10 +178,6 @@ def _span(finding: Finding, text: str) -> tuple[int, int] | None:
     """The Article text a Finding is about."""
     quote = finding.evidence if isinstance(finding, StructuralDefect) else finding.article_quote
     return quoted_span(text, finding.location.line, quote)
-
-
-def _ratio(part: int, whole: int) -> float | None:
-    return round(part / whole, 4) if whole else None
 
 
 @dataclass(frozen=True)
@@ -297,10 +293,10 @@ def _score(
         return FaultScore(
             planted=len(faults),
             caught=len(caught),
-            recall=_ratio(len(caught), len(faults)),
+            recall=share(len(caught), len(faults)),
             matching_findings=matching[fault_type],
             false_alarms=alarms,
-            precision=_ratio(matching[fault_type], matching[fault_type] + alarms)
+            precision=share(matching[fault_type], matching[fault_type] + alarms)
             if faults
             else None,
             caught_by=dict(sorted(detections.items())),
@@ -324,7 +320,7 @@ def score_clean(document: FindingsDocument) -> CleanScore:
         false_alarms=dict(sorted((kind, count) for kind, count in detections.items() if count)),
         claims=claims,
         flagged_claims=flagged,
-        false_alarm_rate=_ratio(flagged, claims),
+        false_alarm_rate=share(flagged, claims),
     )
 
 
@@ -349,7 +345,7 @@ def score_baseline(
         clean=BaselineCleanScore(
             sentences=clean.sentences,
             flagged_sentences=len(clean.flagged),
-            false_alarm_rate=_ratio(len(clean.flagged), clean.sentences),
+            false_alarm_rate=share(len(clean.flagged), clean.sentences),
         ),
         sentences_not_scored=sum(each.not_scored for each in (*corrupted.values(), clean)),
         usage=usage,

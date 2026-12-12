@@ -82,6 +82,10 @@ _Avoid_: Test set, second sample
 A deliberate, known corruption injected into a copy of the wiki: swapped literal, invented claim, negated claim, or a blended contradiction.
 _Avoid_: Mutation, seeded bug, synthetic error
 
+**Unmodified Copy**:
+The copy of the wiki that a benchmark plants no faults in. Every finding on it is taken for a false alarm. Output folders and fields call it `clean`.
+_Avoid_: Clean copy, control
+
 **Answer Key**:
 The list of planted faults for one benchmark run — type and location — that findings are scored against.
 _Avoid_: Ground truth, gold set

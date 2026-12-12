@@ -352,8 +352,8 @@ def test_bench_shows_every_score_without_wrapping(
     assert status == 0
     assert re.search(r"Planted Fault +Planted +Caught +Recall +Precision", terminal.shown)
     assert re.search(r"invented claim +1 +0 +0%.* n/a +0% +n/a", terminal.shown)
-    assert "Clean copy: 0 of 0 Claims flagged" in terminal.shown
-    assert "Clean copy, Fake: 0 of 2 sentences flagged (0%)" in terminal.shown
+    assert "Unmodified copy: 0 of 0 Claims flagged" in terminal.shown
+    assert "Unmodified copy, Fake: 0 of 2 sentences flagged (0%)" in terminal.shown
     assert "LLM calls, Fake: 0" in terminal.shown
     assert str(tmp_path / "out" / "bench.json") in terminal.shown
     assert "corrupted copy with Fake, hybrid" in terminal.shown_err

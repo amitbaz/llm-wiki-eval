@@ -12,7 +12,12 @@ from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError
 
-from llm_wiki_eval.bench.entries import EntriesModel, NonBlank, schema_problems
+from llm_wiki_eval.bench.entries import (
+    EntriesModel,
+    InvalidEntriesError,
+    NonBlank,
+    schema_problems,
+)
 from llm_wiki_eval.bench.judge_score import JudgeCase
 from llm_wiki_eval.core import Claim, Location, Verdict
 
@@ -24,7 +29,7 @@ _VERDICTS = {
 }
 
 
-class InvalidSelectionError(Exception):
+class InvalidSelectionError(InvalidEntriesError):
     """A selection file that cannot be used, with everything found wrong in it."""
 
 
@@ -89,7 +94,7 @@ def read_selection(path: Path) -> RagtruthSelection:
     try:
         selection = RagtruthSelection.model_validate_json(path.read_bytes(), strict=True)
     except ValidationError as error:
-        raise InvalidSelectionError("\n".join(schema_problems(error, "selection file"))) from error
+        raise InvalidSelectionError(schema_problems(error, "selection file")) from error
     problems: list[str] = []
     seen: dict[tuple[str, int], int] = {}
     for index, each in enumerate(selection.sentences):
@@ -100,7 +105,7 @@ def read_selection(path: Path) -> RagtruthSelection:
                 f"sentences[{index}]: the same sentence is already in sentences[{first}]"
             )
     if problems:
-        raise InvalidSelectionError("\n".join(problems))
+        raise InvalidSelectionError(tuple(problems))
     return selection
 
 

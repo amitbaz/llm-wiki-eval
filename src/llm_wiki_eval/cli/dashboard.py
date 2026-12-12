@@ -36,21 +36,20 @@ from llm_wiki_eval.cli.wording import (
     INTERRUPTED_RUN,
     STOPPING,
     cost_text,
-    describe_clean_copy,
+    counted,
     describe_findings,
+    describe_gaps,
     describe_judge_results,
     describe_labels,
     describe_llm_calls,
-    describe_lost_details,
     describe_misses,
-    describe_not_judged,
-    describe_unchecked,
+    describe_unmodified_copy,
     dollars,
     duration_text,
     elapsed,
     fault_counts,
+    mode_name,
     percent,
-    raw_sources_text,
     tokens,
 )
 from llm_wiki_eval.core import ArticleResult, FindingsDocument, NotJudgedArticle, RunUsage
@@ -279,13 +278,13 @@ class LiveProgress:
         self._show("")
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
-        self._show(f"Indexing {raw_sources_text(raw_sources)} in {cache_dir}")
+        self._show(f"Indexing {counted(raw_sources, 'Raw Source')} in {cache_dir}")
 
     def embedding_started(self, chunks: int) -> None:
-        self._show(f"Embedding {chunks} new chunk{'' if chunks == 1 else 's'} on this machine")
+        self._show(f"Embedding {counted(chunks, 'new chunk')} on this machine")
 
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
-        self._show(f"Indexed {raw_sources_text(raw_sources)} ({indexed} new or changed)")
+        self._show(f"Indexed {counted(raw_sources, 'Raw Source')} ({indexed} new or changed)")
 
     def article_started(self, path: str, number: int, total: int) -> None:
         with self._changing:
@@ -489,12 +488,8 @@ def show_evaluation(
             ],
         )
     )
-    if not_judged := describe_not_judged(document):
-        _print_line(console, not_judged)
-    if unchecked := describe_unchecked(document):
-        _print_line(console, unchecked)
-    if lost := describe_lost_details(document):
-        _print_line(console, lost)
+    for gap in describe_gaps(document):
+        _print_line(console, gap)
     _print_line(console, describe_findings(count, report))
 
 
@@ -541,14 +536,14 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
     for number, run in enumerate(results.runs):
         parts += [
             *([Text()] if number else []),
-            Text(f"Retrieval: {run.retrieval.value.replace('_', ' ')}", style="bold"),
+            Text(f"Retrieval: {mode_name(run.retrieval)}", style="bold"),
             _fault_table(run, with_bar=with_bar),
             Text(),
             *(
                 Text(line)
                 for line in (
                     *describe_misses(run),
-                    *describe_clean_copy(run),
+                    *describe_unmodified_copy(run),
                     *describe_llm_calls(run),
                 )
             ),

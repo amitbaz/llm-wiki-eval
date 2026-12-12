@@ -14,9 +14,9 @@ def describe_judge_score(score: JudgeScore) -> list[str]:
     """How often the judge was right, by what the right Verdict was."""
     lines = [
         f"Unsupported Claims caught: {score.unsupported_caught} of {score.unsupported} "
-        f"({_percent(score.caught_share)})",
+        f"({percent(score.caught_share)})",
         f"Supported Claims passed: {score.supported_passed} of {score.supported} "
-        f"({_percent(score.passed_share)})",
+        f"({percent(score.passed_share)})",
         f"Caught as the wrong kind: {score.contradicted_as_not_found} Contradicted judged Not "
         f"Found, {score.not_found_as_contradicted} Not Found judged Contradicted",
         f"Disagreements: {len(score.disagreements)}",
@@ -103,5 +103,5 @@ def _name(verdict: Verdict) -> str:
     return verdict.value.replace("_", " ").title()
 
 
-def _percent(share: float | None) -> str:
+def percent(share: float | None) -> str:
     return "n/a" if share is None else f"{share:.0%}"

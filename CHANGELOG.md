@@ -68,11 +68,15 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
   them, replace `seed` with `seeds`, a list
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
-- `bench --labels` makes the same comparison as `labels judge`, instead of only counting the labels.
-  This adds at least one LLM call per label. `labels` in `bench.json` has new fields for it, and the disagreements
-  are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
-- A labels file is refused when a label's Article links to no Raw Source, since there is nothing to
-  judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- **Breaking:** `bench --labels` makes the same comparison as `labels judge`, instead of only counting
+  the labels. This adds at least one LLM call per label; leave out `--labels` to avoid it. `labels` in
+  `bench.json` has new fields for it, and the disagreements are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- **Breaking:** A labels file is refused when a label's Article links to no Raw Source, since there is
+  nothing to judge the Claim against. Remove such labels, or add a Raw Link to the Article
+  ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- `bench` calls the copy without Planted Faults the unmodified copy everywhere, no longer also the clean
+  copy. Its output folder is still `clean/`
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 - The published results in `docs/results/` now start with a Benchmark of the 33-Article sample and the
   Held-out Wiki, with about 160 Planted Faults each. The older `bench` files moved to
   `docs/results/bench-6-articles/` ([#72](https://github.com/amitbaz/llm-wiki-eval/issues/72)).

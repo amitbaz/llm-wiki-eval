@@ -296,10 +296,10 @@ def score_judge(
         verdicts={verdict: expected[verdict] for verdict in Verdict if expected[verdict]},
         unsupported=unsupported,
         unsupported_caught=caught,
-        caught_share=_share(caught, unsupported),
+        caught_share=share(caught, unsupported),
         supported=supported,
         supported_passed=passed,
-        passed_share=_share(passed, supported),
+        passed_share=share(passed, supported),
         contradicted_as_not_found=counts[Verdict.CONTRADICTED, Verdict.NOT_FOUND],
         not_found_as_contradicted=counts[Verdict.NOT_FOUND, Verdict.CONTRADICTED],
         claims_not_judged=tuple(each for each in judged if isinstance(each, NotJudgedClaim)),
@@ -325,5 +325,5 @@ def score_judge(
     )
 
 
-def _share(part: int, whole: int) -> float | None:
+def share(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None

@@ -57,18 +57,17 @@ from llm_wiki_eval.cli.wording import (
     FAULT_NAMES,
     HOW_TO_RESUME,
     PrintedProgress,
+    counted,
     describe_actual,
     describe_bench_run,
     describe_comparison,
     describe_estimate,
     describe_findings,
+    describe_gaps,
     describe_judge_estimate,
     describe_judge_results,
     describe_labels,
     describe_llm_calls,
-    describe_lost_details,
-    describe_not_judged,
-    describe_unchecked,
     describe_usage,
 )
 from llm_wiki_eval.core import (
@@ -173,12 +172,8 @@ def _print_findings(
             show_evaluation(console, title, document, usage, estimate, models, report)
             return
         print(describe_actual(usage, document.articles_checked, estimate, models))
-        if not_judged := describe_not_judged(document):
-            print(not_judged)
-        if unchecked := describe_unchecked(document):
-            print(unchecked)
-        if lost := describe_lost_details(document):
-            print(lost)
+        for gap in describe_gaps(document):
+            print(gap)
     elif console:
         show_check(console, title, document, report)
         return
@@ -349,7 +344,7 @@ def _parser() -> Parser:
         default="0",
         metavar="N[,N...]",
         help="chooses the Planted Faults. Several, such as 1,2,3, plant faults in a copy each and "
-        "share one clean copy (default: %(default)s)",
+        "share one unmodified copy (default: %(default)s)",
     )
     bench_command.add_argument(
         "--labels",
@@ -478,7 +473,7 @@ def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int
     except (CheckError, OSError) as error:
         _print_error(str(error))
         return 2
-    print(f"{count} {kind}{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
+    print(f"{counted(count, kind)} valid, {waiting} not verified by a human")
     return 0
 
 

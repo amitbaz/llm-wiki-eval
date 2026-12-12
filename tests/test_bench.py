@@ -215,7 +215,7 @@ def test_planting_is_deterministic_for_a_seed(make_wiki: MakeWiki, tmp_path: Pat
     assert answer_key(tmp_path / "first") != answer_key(tmp_path / "other")
 
 
-def test_several_seeds_share_one_judging_of_the_clean_copy(
+def test_several_seeds_share_one_judging_of_the_unmodified_copy(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki(FILES)
@@ -787,7 +787,7 @@ def test_the_estimate_covers_every_seed(
 ) -> None:
     command(make_wiki(FILES), tmp_path / "out", "--dry-run", "--seed", "7,8,9")
 
-    # Two linked Articles in each of three corrupted copies and the clean one.
+    # Two linked Articles in each of three corrupted copies and the unmodified one.
     assert "Articles:  8" in capsys.readouterr().out
 
 
@@ -824,7 +824,7 @@ def test_the_estimate_expects_claims_that_compare_whole_raw_sources(
     assert any(call.input_tokens > both_whole for call in estimate.calls)
 
 
-def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
+def test_a_misattributed_claim_on_the_unmodified_copy_is_a_false_alarm(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki(
@@ -922,7 +922,7 @@ def test_the_usage_of_a_baseline_is_kept_apart(make_wiki: MakeWiki, tmp_path: Pa
 
     assert alone["baseline"] is None
     assert both["usage"]["llm_calls"] == alone["usage"]["llm_calls"]
-    # One call a sentence: 8 in the clean copy, and 2 invented ones more in the other.
+    # One call a sentence: 8 in the unmodified copy, and 2 invented ones more in the other.
     assert both["baseline"]["usage"]["llm_calls"] == 8 + 10
     assert "claims" not in both["baseline"]["usage"]
 
@@ -959,7 +959,7 @@ def test_command_adds_a_baseline_column_and_counts_it_in_the_estimate(
     printed = capsys.readouterr().out
     assert re.search(r"^ *Planted Fault .* Fake recall +Fake precision$", printed, re.M)
     assert re.search(r"^ *blended contradiction +n/a +n/a +n/a +n/a +n/a +n/a$", printed, re.M)
-    assert "Clean copy, Fake: 0 of 8 sentences flagged (0%)" in printed
+    assert "Unmodified copy, Fake: 0 of 8 sentences flagged (0%)" in printed
 
 
 def test_command_skips_ragas_when_it_is_not_installed(
