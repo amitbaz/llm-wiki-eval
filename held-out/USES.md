@@ -10,5 +10,6 @@ change. [The rules](../CONTRIBUTING.md#use-the-held-out-wiki) explain why.
 
 | Date | Version | Result | Decision |
 | --- | --- | --- | --- |
+| 2026-12-12 | `ed9dcab` | `bench --seed 0 --faults-per-type 50 --concurrency 16`, with labels and contradictions. Recall: swapped literal 46 of 50, invented claim 43 of 50, negated claim 42 of 50, blended contradiction 10 of 11. 122 of 1016 Claims flagged on the unmodified copy (12%), not checked by anyone. | None: this is the [starting point](../docs/results/README.md#the-starting-point-of-the-benchmark) for later comparisons ([#72](https://github.com/amitbaz/llm-wiki-eval/issues/72)) |
 
-No uses yet. `check` and `--dry-run` call no LLM and don't count.
+`check` and `--dry-run` call no LLM and don't count.

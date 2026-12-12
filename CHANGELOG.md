@@ -66,6 +66,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - A labels file is refused when a label's Article links to no Raw Source, since there is nothing to
   judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- The published results in `docs/results/` now start with a Benchmark of the 33-Article sample and the
+  Held-out Wiki, with about 160 Planted Faults each. The older `bench` files moved to
+  `docs/results/bench-6-articles/` ([#72](https://github.com/amitbaz/llm-wiki-eval/issues/72)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 - Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval`,
