@@ -53,5 +53,5 @@ Tell the agent you have submitted. It marks the approved labels `verified_by: "h
 rejected ones or answers your objection, and opens the page again for those. Repeat until none are
 left.
 
-The file is then ready for
-[`bench --labels`](benchmark.md#record-your-labeled-claims).
+The file is then ready to
+[test the judge](benchmark.md#compare-the-judge-with-your-labeled-claims).

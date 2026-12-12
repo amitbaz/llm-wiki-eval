@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     AnswerKey,
     Baseline,
     BaselineResult,
@@ -11,17 +12,23 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     InvalidLabelsError,
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
     LabelsDocument,
-    LabelsSummary,
     copy_wiki,
     expected_baseline_calls,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
     plant,
     read_labels,
+    render_judge_results,
     run_baseline,
     score,
     score_baseline,
     score_clean,
-    summarize_labels,
+    score_judge,
     unverified_labels,
 )
 from llm_wiki_eval.checks import (
@@ -39,6 +46,7 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.cli.providers import cost_usd
 from llm_wiki_eval.core import (
+    LLM,
     FindingsDocument,
     LLMCall,
     LLMUsage,
@@ -46,7 +54,7 @@ from llm_wiki_eval.core import (
     RetrievalMode,
     RunUsage,
 )
-from llm_wiki_eval.report import write_json, write_report
+from llm_wiki_eval.report import write_json, write_report, write_text
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     HybridRetriever,
@@ -69,6 +77,7 @@ from llm_wiki_eval.wiki import (
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 DEFAULT_BENCH_DIR = Path("llm-wiki-eval-bench")
+DEFAULT_JUDGE_DIR = Path("llm-wiki-eval-judge")
 
 
 class CheckError(Exception):
@@ -145,7 +154,7 @@ def validate_labels(
     return read_labels(labels_file, _read(wiki_root, layout))
 
 
-def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
+def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
     """The labels the Benchmark may use: valid, and each verified by a human."""
     try:
         document = read_labels(labels_file, wiki)
@@ -157,7 +166,52 @@ def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
             f"{labels_file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return summarize_labels(document)
+    return document
+
+
+def judge_labels(
+    wiki_root: Path,
+    labels_file: Path,
+    *,
+    providers: Providers,
+    output_dir: Path = DEFAULT_JUDGE_DIR,
+    layout: Layout = DEFAULT_LAYOUT,
+    progress: Progress = SILENT,
+    judging: Callable[[str], None] = lambda _: None,
+    confirm: Callable[[Estimate], bool] | None = None,
+) -> JudgeResults | None:
+    """Measure the judge alone: compare its Verdict with that of each Labeled Claim.
+
+    The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
+    searched for. Writes `judge-results.json` and `judge-results.md`. The labels are
+    refused, and `confirm` is given the estimate, as in `bench`.
+    """
+    wiki = _load(wiki_root, output_dir, layout)
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    expected = Estimate(
+        articles=len({case.claim.location.path for case in cases}),
+        claims=len(cases),
+        calls=expected_judge_calls(cases),
+    )
+    if confirm is not None and not confirm(expected):
+        return None
+    judging("Labeled Claims")
+    results = JudgeResults(
+        wiki=str(wiki_root),
+        model=providers.llm.name,
+        labels=_judge_cases(cases, providers.llm, progress),
+    )
+    write_json(results, output_dir / "judge-results.json")
+    write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
+    return results
+
+
+def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> JudgeScore:
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
+    judged = judge_cases(llm, cases, progress)
+    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    return score_judge(cases, judged, usage)
 
 
 def evaluate(
@@ -288,6 +342,8 @@ def _judge(
         usage=usage,
         findings=result.findings,
         articles=result.articles,
+        articles_not_judged=result.not_judged,
+        articles_left_out=len(wiki.articles) - len(result.articles) - len(result.not_judged),
         raw_sources=result.raw_sources,
     )
 
@@ -302,10 +358,19 @@ def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
     )
 
 
+_CLEAN_COPY = "clean copy"
+
+
+def _copy_name(seed: int, seeds: Sequence[int]) -> str:
+    """A corrupted copy, as shown to the user. The seed is left out when there is only one."""
+    return f"corrupted copy of seed {seed}" if len(seeds) > 1 else "corrupted copy"
+
+
 def _run_baseline(
     baseline: Baseline,
     key: AnswerKey,
-    copies: Mapping[str, Wiki],
+    corrupted: Mapping[int, Wiki],
+    clean: Wiki,
     *,
     providers: Providers,
     progress: Progress,
@@ -313,13 +378,13 @@ def _run_baseline(
     retrieval: RetrievalMode,
     cache_dir: Path,
 ) -> BaselineRun:
-    """Scores both copies with the baseline, whose LLM calls go through `providers.llm`."""
+    """Scores every copy with the baseline, whose LLM calls go through `providers.llm`."""
     llm = providers.llm
     calls_before = len(llm.calls_made)
     started = time.monotonic()
-    results: dict[str, BaselineResult] = {}
-    for copy, copied in copies.items():
-        judging(f"{copy} copy with {baseline.name}, {retrieval.value.replace('_', ' ')}")
+
+    def result(copy: str, copied: Wiki) -> BaselineResult:
+        judging(f"{copy} with {baseline.name}, {retrieval.value.replace('_', ' ')}")
         retriever = _retriever(
             copied,
             providers=providers,
@@ -329,9 +394,14 @@ def _run_baseline(
             embeddings_dir=default_cache_dir(),
             selection=ALL_ARTICLES,
         )
-        results[copy] = run_baseline(baseline, copied, retriever, progress)
+        return run_baseline(baseline, copied, retriever, progress)
+
+    on_corrupted = {
+        seed: result(_copy_name(seed, key.seeds), copied) for seed, copied in corrupted.items()
+    }
+    on_clean = result(_CLEAN_COPY, clean)
     usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
-    return score_baseline(baseline.name, key, results["corrupted"], results["clean"], usage)
+    return score_baseline(baseline.name, key, on_corrupted, on_clean, usage)
 
 
 def _together(usages: Sequence[RunUsage]) -> RunUsage:
@@ -352,7 +422,7 @@ def bench(
     providers: Providers,
     output_dir: Path = DEFAULT_BENCH_DIR,
     layout: Layout = DEFAULT_LAYOUT,
-    seed: int = 0,
+    seeds: Sequence[int] = (0,),
     faults_per_type: int = 10,
     retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
     labels_file: Path | None = None,
@@ -363,13 +433,15 @@ def bench(
 ) -> BenchResults | None:
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
 
-    A corrupted and a clean copy are checked for Structural Defects and judged, once per retrieval
-    mode. Writes `bench.json`, `answer-key.json` and the reports on both copies, as
-    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
+    A corrupted copy per seed and one clean copy are checked for Structural Defects and judged, once
+    per retrieval mode. Writes `bench.json`, `answer-key.json` and the reports on all copies, as
+    `<mode>/corrupted` and `<mode>/clean`; with several seeds, the first is
+    `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
-    before any LLM call unless all are valid and verified by a human.
+    in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
+    `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
+    human. Their disagreements are also written to `judge-results.md`.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
     """
@@ -379,26 +451,33 @@ def bench(
                 f"{folder} must be a folder inside the Wiki, given relative to {wiki_root}, to "
                 "be copied"
             )
+    if not seeds or len(set(seeds)) < len(seeds):
+        raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
-    labels = _verified_labels(labels_file, wiki) if labels_file else None
-    corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
+    corruption = plant(wiki, name=str(wiki_root), seeds=seeds, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(
             f"nowhere to plant a fault in {wiki_root}: no Article that links to a Raw Source has "
             "a sentence or Disputed block to change"
         )
     with tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary:
-        copies: dict[str, Wiki] = {}
-        for copy, changed in (("corrupted", corruption.articles), ("clean", {})):
-            root = Path(temporary) / copy
+
+        def copied_to(folder: str, changed: Mapping[str, str]) -> Wiki:
+            root = Path(temporary) / folder
             copy_wiki(wiki_root, layout, root, changed)
-            copies[copy] = load_wiki(root, layout)
+            return load_wiki(root, layout)
+
+        corrupted = {
+            seed: copied_to(f"corrupted-{seed}", changed)
+            for seed, changed in corruption.articles.items()
+        }
+        clean = copied_to("clean", {})
+        copies = [*corrupted.values(), clean]
         if confirm is not None:
             estimates = [
-                _estimate(copied, mode, ALL_ARTICLES)
-                for mode in retrieval
-                for copied in copies.values()
+                _estimate(copied, mode, ALL_ARTICLES) for mode in retrieval for copied in copies
             ]
             expected = Estimate(
                 articles=sum(each.articles for each in estimates),
@@ -407,47 +486,69 @@ def bench(
                 + tuple(
                     call
                     for mode in retrieval
-                    for copied in copies.values()
+                    for copied in copies
                     if baseline
                     for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
-                ),
+                )
+                + expected_judge_calls(cases),
             )
             if not confirm(expected):
                 return None
 
+        # First, since it is quick: a problem with the judge shows before the long part.
+        labels: JudgeScore | None = None
+        if cases:
+            judging("Labeled Claims")
+            labels = _judge_cases(cases, providers.llm, progress)
+            tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
+            write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
+
         structural: Check = StructuralCheck()
         runs: list[BenchRun] = []
+
+        def judged(copy: str, copied: Wiki, folder: str, mode: RetrievalMode) -> FindingsDocument:
+            judging(f"{copy}, {mode.value.replace('_', ' ')}")
+            document = _judge(
+                copied,
+                name=f"{wiki_root} ({copy})",
+                providers=providers,
+                progress=progress,
+                retrieval=mode,
+                cache_dir=Path(temporary) / "cache",
+                embeddings_dir=default_cache_dir(),
+                selection=ALL_ARTICLES,
+            )
+            findings = (*structural.run(copied), *document.findings)
+            document = document.model_copy(update={"findings": findings})
+            write_report(document, output_dir / mode.value / folder)
+            return document
+
         for mode in retrieval:
-            documents: dict[str, FindingsDocument] = {}
-            for copy, copied in copies.items():
-                judging(f"{copy} copy, {mode.value.replace('_', ' ')}")
-                judged = _judge(
+            documents = {
+                seed: judged(
+                    _copy_name(seed, seeds),
                     copied,
-                    name=f"{wiki_root} ({copy} copy)",
-                    providers=providers,
-                    progress=progress,
-                    retrieval=mode,
-                    cache_dir=Path(temporary) / "cache",
-                    embeddings_dir=default_cache_dir(),
-                    selection=ALL_ARTICLES,
+                    f"seed-{seed}/corrupted" if len(seeds) > 1 else "corrupted",
+                    mode,
                 )
-                findings = (*structural.run(copied), *judged.findings)
-                documents[copy] = judged.model_copy(update={"findings": findings})
-                write_report(documents[copy], output_dir / mode.value / copy)
+                for seed, copied in corrupted.items()
+            }
+            on_clean = judged(_CLEAN_COPY, clean, "clean", mode)
+            scores, faults = score(corruption.key, corrupted, documents)
+            usages = [each.usage for each in (*documents.values(), on_clean) if each.usage]
             runs.append(
                 BenchRun(
                     retrieval=mode,
-                    scores=score(
-                        corruption.key, copies["corrupted"], documents["corrupted"].findings
-                    ),
-                    clean=score_clean(documents["clean"]),
-                    usage=_together([each.usage for each in documents.values() if each.usage]),
+                    scores=scores,
+                    faults=faults,
+                    clean=score_clean(on_clean),
+                    usage=_together(usages),
                 )
             )
         results = BenchResults(
             wiki=str(wiki_root),
             model=providers.llm.name,
-            seed=seed,
+            seeds=tuple(seeds),
             faults_per_type=faults_per_type,
             runs=tuple(runs),
             labels=labels,
@@ -461,7 +562,8 @@ def bench(
                         "baseline": _run_baseline(
                             baseline,
                             corruption.key,
-                            copies,
+                            corrupted,
+                            clean,
                             providers=providers,
                             progress=progress,
                             judging=judging,

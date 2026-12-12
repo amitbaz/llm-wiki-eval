@@ -11,7 +11,7 @@ Only Articles that get judged are changed, at most one fault per sentence:
 
 import random
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import product
 
@@ -45,7 +45,7 @@ _NEGATION_RE = re.compile(
 )
 """Words that make adding or removing one "not" keep the meaning, or leave it unclear."""
 
-_CITIES = (
+CITIES = (
     "Lisbon", "Osaka", "Tallinn", "Montevideo", "Nairobi", "Krakow", "Adelaide", "Winnipeg",
     "Bergen", "Valparaiso",
 )  # fmt: skip
@@ -62,8 +62,8 @@ _INVENTIONS = (
 
 @dataclass(frozen=True)
 class Corruption:
-    articles: dict[str, str]
-    """The text of each changed Article, by path from the Wiki root."""
+    articles: dict[int, dict[str, str]]
+    """Per seed, the text of each changed Article, by path from the Wiki root."""
     key: AnswerKey
 
 
@@ -233,7 +233,7 @@ class _Planter:
         )
 
     def _inventor(self) -> Callable[[_Place], _Edit | None]:
-        cities = [city for city in _CITIES if city not in self._everything]
+        cities = [city for city in CITIES if city not in self._everything]
         inventions = [template.format(city=city) for template, city in product(_INVENTIONS, cities)]
         self._rng.shuffle(inventions)
 
@@ -289,7 +289,7 @@ def _removal(article: Article, block: StatusBlock) -> _Edit:
     )
 
 
-def _apply(article: Article, edits: list[_Edit]) -> tuple[str, list[PlantedFault]]:
+def _apply(article: Article, edits: list[_Edit], seed: int) -> tuple[str, list[PlantedFault]]:
     """The corrupted text, and each fault where it stands in it, in order, with no id yet."""
     edits = sorted(edits, key=lambda edit: edit.start)
     text = article.text
@@ -321,6 +321,7 @@ def _apply(article: Article, edits: list[_Edit]) -> tuple[str, list[PlantedFault
         faults.append(
             PlantedFault(
                 id=0,
+                seed=seed,
                 type=edit.type,
                 location=Location(path=edit.path, line=corrupted.count("\n", 0, span[0]) + 1),
                 span=span,
@@ -332,18 +333,21 @@ def _apply(article: Article, edits: list[_Edit]) -> tuple[str, list[PlantedFault
     return corrupted, faults
 
 
-def plant(wiki: Wiki, *, name: str, seed: int, faults_per_type: int) -> Corruption:
-    """Up to `faults_per_type` faults of each type; `name` is recorded as the Wiki's."""
-    edits = _Planter(wiki, random.Random(seed)).plant(faults_per_type)
-    articles: dict[str, str] = {}
+def plant(wiki: Wiki, *, name: str, seeds: Sequence[int], faults_per_type: int) -> Corruption:
+    """Up to `faults_per_type` faults of each type for each seed; `name` is recorded as the
+    Wiki's. A seed plants the same faults whichever others are given."""
+    articles: dict[int, dict[str, str]] = {}
     faults: list[PlantedFault] = []
-    for article in wiki.articles:
-        mine = [edit for edit in edits if edit.path == article.path]
-        if mine:
-            articles[article.path], planted = _apply(article, mine)
-            faults.extend(planted)
+    for seed in seeds:
+        edits = _Planter(wiki, random.Random(seed)).plant(faults_per_type)
+        articles[seed] = {}
+        for article in wiki.articles:
+            mine = [edit for edit in edits if edit.path == article.path]
+            if mine:
+                articles[seed][article.path], planted = _apply(article, mine, seed)
+                faults.extend(planted)
     numbered = tuple(
         fault.model_copy(update={"id": number}) for number, fault in enumerate(faults, start=1)
     )
-    key = AnswerKey(wiki=name, seed=seed, faults_per_type=faults_per_type, faults=numbered)
+    key = AnswerKey(wiki=name, seeds=tuple(seeds), faults_per_type=faults_per_type, faults=numbered)
     return Corruption(articles=articles, key=key)
