@@ -1,7 +1,7 @@
 # Reference
 
-Commands, Findings, output files, the cache and environment variables. Run any command with `--help`
-for the same options in your terminal. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+This page lists the commands, Findings, output files, cache and environment variables. Run any command
+with `--help` for the same options in your terminal. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Wiki layout
 
@@ -21,7 +21,7 @@ reasons.
 
 ## Commands
 
-`uv run llm-wiki-eval --version` prints the installed version. Every command takes `--help`.
+`uv run llm-wiki-eval --version` prints the installed version.
 
 ### `check`
 
@@ -147,9 +147,8 @@ uv run llm-wiki-eval cache clear
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
 live. `compare` and the `validate` actions always print plain text. Below 80 columns the side panel is
-left out. `bench` needs more room for it: 82 columns, or 99
-with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
-run the command again. `--help` has no panels.
+left out. `bench` needs more room for it: 82 columns, or 99 with Ragas. Panels fit the window they are
+printed in; making it narrower afterwards breaks them, so run the command again. `--help` has no panels.
 
 Anywhere else, such as a pipe, a file or CI, the output is plain text. Results go to stdout; progress
 and errors go to stderr. Each is drawn or plain depending on where it goes.
@@ -204,8 +203,9 @@ an earlier run. To keep both reports, pass a different `--output` to one of them
 
 - `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
   how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
-  Claims of each (worst first), lists the Articles and Claims that were not judged, the Unchecked
-  Sentences, the Lost Details and the sentences with nothing to check that hold a detail, and says what is not measured
+  Claims of each (worst first), and says what is not measured. It lists the Articles and Claims that were
+  not judged, the Unchecked Sentences, the Lost Details, and the sentences with nothing to check that hold
+  a number, inline code or a negation
 - `findings.json`, for programs
 
 Fields of `findings.json`:
@@ -225,11 +225,13 @@ Fields of `findings.json`:
 | `articles_left_out` | Number of Articles not judged because of `--articles` or `--max-articles` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |
 
+Values of `reason`:
+
 | `reason` | Meaning |
 | --- | --- |
 | `no_raw_link` | The Article has no Raw Link |
 | `no_existing_raw_source` | None of its Raw Links leads to a Raw Source that exists |
-| `cut_off_answer` | The LLM's answer was cut off, also when asked again with room for a longer one |
+| `cut_off_answer` | The LLM's answer was cut off, even when asked again with room for a longer one |
 | `refused_answer` | The LLM refused to answer |
 | `unreadable_answer` | The LLM's answer was not in the format asked for |
 | `prompt_too_long` | The question did not fit the LLM's context window, for example with `--full-context` |
@@ -239,9 +241,9 @@ would have, such as a wrong API key, no credit or a lost connection, stops the r
 
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
 it. Its `sentence_quoted_instead` is true when the LLM's quote was not in the Article, so that
-`article_quote` is the whole sentence. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
-but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its `reason`. For every other Claim
-`joint_verdict` is null.
+`article_quote` is the whole sentence. A Comparative Claim judged against two or more Raw Sources together
+has no Verdict per Raw Source, but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its
+`reason`. For every other Claim `joint_verdict` is null.
 
 `cost_usd` is null for a model with no price on record. A `line` is null when the Claim's text could
 not be found in the Article.
