@@ -183,12 +183,22 @@ with the reason it was rejected for. Repeat until none are left, and tell the us
 
 ## Review a contradictions file
 
-The same page reviews the statements `bench --contradictions` plants. `docs/reference.md` describes the
-file. Leave `verified_by` at `null`, and do not run `bench` or `eval` on the entries before the human has
-verified them: the results could influence the choice.
+The same page reviews the statements that `bench --contradictions` plants. Each one must be supported
+by one Raw Source and contradicted by another, about the same thing, without giving away where it comes
+from. "Contradictions file" in `docs/reference.md` has the format.
 
-1. Validate with `uv run llm-wiki-eval contradictions validate <wiki root> <contradictions file>`.
-2. Run the `open` command of step 6 with the contradictions file in place of the labels file. The page
-   explains what to check.
-3. Once the review is submitted, run the `apply` command of step 7 with the same file. Fix or remove
-   each rejected entry, then validate and open the page again until none are left.
+Do not run `eval` or `bench` on the entries until the human has verified them. Dropping the ones the
+evaluator misses would make its score look better than it is.
+
+1. **Validate**, with `--wiki-dir` and `--raw-dir` as in step 5:
+   `uv run llm-wiki-eval contradictions validate <wiki root> <contradictions file>`
+2. **Open the page** as in step 6, with the contradictions file in place of the labels file. Tell the
+   user the address, that progress is saved, and which entries you were unsure of.
+3. **Apply the submitted review** as in step 7, with the same file. The rules there hold here too: only
+   the human's review sets `verified_by`, and the review file is not yours to edit.
+4. **Check each rejection against both Raw Sources:**
+   - **The reason holds**: fix the entry and leave `verified_by` at `null`, or remove it if the two
+     sources don't really disagree.
+   - **The Raw Sources say otherwise**: keep the entry, with a clearer quote if there is one. The file
+     has no field for an answer, so quote the passage to the user in your reply.
+5. **Validate and open the page again** until no entry is waiting, and tell the user what you changed.

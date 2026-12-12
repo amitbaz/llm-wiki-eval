@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "contradictions": [
+    {
+      "statement": "The harbour has 120 berths.",
+      "article": "pages/harbour.md",
+      "after": "Boats are moored along two piers.",
+      "supported_by": {
+        "raw_source": "sources/survey-2024.md",
+        "quote": "There are 120 berths along two piers."
+      },
+      "contradicted_by": {
+        "raw_source": "sources/visitor-guide.md",
+        "quote": "You will find 90 berths along two piers."
+      },
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "According to the survey, the lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "after": "It lies on the north side of the bay.",
+      "supported_by": {
+        "raw_source": "sources/survey-2024.md",
+        "quote": "stands 24 metres tall"
+      },
+      "contradicted_by": {
+        "raw_source": "sources/visitor-guide.md",
+        "quote": "The lighthouse stands 21 metres tall."
+      },
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "Dogs are not allowed on the piers.",
+      "article": "pages/harbour.md",
+      "after": "The harbour opened in 1931.",
+      "supported_by": {
+        "raw_source": "sources/survey-2024.md",
+        "quote": "Dogs are not\nallowed on the piers."
+      },
+      "contradicted_by": {
+        "raw_source": "sources/visitor-guide.md",
+        "quote": "Bring your dog"
+      },
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "The harbour office is next to the slipway and is open to visitors.",
+      "article": "pages/harbour.md",
+      "after": "Boats are moored along two piers.",
+      "supported_by": {
+        "raw_source": "sources/survey-2024.md",
+        "quote": "The harbour office is next to the slipway."
+      },
+      "contradicted_by": {
+        "raw_source": "sources/visitor-guide.md",
+        "quote": "The\nharbour office opens at eight."
+      },
+      "proposed_by": {
+        "model": "gpt-5.1-codex",
+        "effort": "high",
+        "agent": "codex"
+      },
+      "verified_by": null
+    }
+  ]
+}
