@@ -486,7 +486,9 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             facts=[
                 ("Runs", str(len(results.runs))),
                 ("Faults per type", str(results.faults_per_type)),
-                ("Seed", str(results.seed)),
+                ("Seed", str(results.seeds[0]))
+                if len(results.seeds) == 1
+                else ("Seeds", str(len(results.seeds))),
             ],
             needs=needs,
         )
