@@ -9,6 +9,15 @@ from llm_wiki_eval.bench.baseline import (
 )
 from llm_wiki_eval.bench.copy import copy_wiki
 from llm_wiki_eval.bench.inject import Corruption, plant
+from llm_wiki_eval.bench.judge_score import (
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
+    score_judge,
+)
 from llm_wiki_eval.bench.labels import (
     InvalidLabelsError,
     LabelsDocument,
@@ -43,11 +52,17 @@ __all__ = [
     "FaultScore",
     "FaultType",
     "InvalidLabelsError",
+    "JudgeCase",
+    "JudgeResults",
+    "JudgeScore",
     "LabelsDocument",
     "LabelsSummary",
     "PlantedFault",
     "copy_wiki",
     "expected_baseline_calls",
+    "expected_judge_calls",
+    "judge_cases",
+    "labeled_cases",
     "plant",
     "ragas_baseline",
     "read_labels",
@@ -55,6 +70,7 @@ __all__ = [
     "score",
     "score_baseline",
     "score_clean",
+    "score_judge",
     "summarize_labels",
     "unverified_labels",
 ]

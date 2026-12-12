@@ -5,7 +5,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary
+from llm_wiki_eval.bench import BenchRun, FaultType, JudgeScore, LabelsSummary
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
@@ -217,6 +217,16 @@ def describe_labels(labels: LabelsSummary) -> str:
         f"{count} {verdict.value.replace('_', ' ')}" for verdict, count in labels.verdicts.items()
     )
     return f"{labels.claims} human-verified labels: {verdicts}"
+
+
+def describe_judge_score(score: JudgeScore) -> list[str]:
+    """How often the judge was right on Claims whose right Verdict is known."""
+    return [
+        f"Unsupported Claims caught: {score.unsupported_caught} of {score.unsupported} "
+        f"({percent(score.caught_share)})",
+        f"Supported Claims passed: {score.supported_passed} of {score.supported} "
+        f"({percent(score.passed_share)})",
+    ]
 
 
 def describe_findings(count: int, report: Path) -> str:

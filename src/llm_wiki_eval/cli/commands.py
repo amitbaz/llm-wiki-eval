@@ -11,16 +11,22 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     InvalidLabelsError,
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
     LabelsDocument,
-    LabelsSummary,
     copy_wiki,
     expected_baseline_calls,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
     plant,
     read_labels,
     run_baseline,
     score,
     score_baseline,
     score_clean,
+    score_judge,
     summarize_labels,
     unverified_labels,
 )
@@ -39,6 +45,7 @@ from llm_wiki_eval.checks import (
 )
 from llm_wiki_eval.cli.providers import cost_usd
 from llm_wiki_eval.core import (
+    LLM,
     FindingsDocument,
     LLMCall,
     LLMUsage,
@@ -69,6 +76,7 @@ from llm_wiki_eval.wiki import (
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 DEFAULT_BENCH_DIR = Path("llm-wiki-eval-bench")
+DEFAULT_JUDGE_DIR = Path("llm-wiki-eval-judge")
 
 
 class CheckError(Exception):
@@ -145,7 +153,7 @@ def validate_labels(
     return read_labels(labels_file, _read(wiki_root, layout))
 
 
-def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
+def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
     """The labels the Benchmark may use: valid, and each verified by a human."""
     try:
         document = read_labels(labels_file, wiki)
@@ -157,7 +165,48 @@ def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
             f"{labels_file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return summarize_labels(document)
+    return document
+
+
+def judge_labels(
+    wiki_root: Path,
+    labels_file: Path,
+    *,
+    providers: Providers,
+    output_dir: Path = DEFAULT_JUDGE_DIR,
+    layout: Layout = DEFAULT_LAYOUT,
+    judging: Callable[[str], None] = lambda _: None,
+    confirm: Callable[[Estimate], bool] | None = None,
+) -> JudgeResults | None:
+    """Measure the judge alone: compare its Verdict with that of each Labeled Claim.
+
+    The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
+    searched for. Writes `judge-results.json`. The labels are refused, and
+    `confirm` is given the estimate, as in `bench`.
+    """
+    wiki = _load(wiki_root, output_dir, layout)
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    expected = Estimate(
+        articles=len({case.claim.location.path for case in cases}),
+        claims=len(cases),
+        calls=expected_judge_calls(cases),
+    )
+    if confirm is not None and not confirm(expected):
+        return None
+    judging("Labeled Claims")
+    results = JudgeResults(
+        wiki=str(wiki_root), model=providers.llm.name, labels=_judge_cases(cases, providers.llm)
+    )
+    write_json(results, output_dir / "judge-results.json")
+    return results
+
+
+def _judge_cases(cases: Sequence[JudgeCase], llm: LLM) -> JudgeScore:
+    calls_before = len(llm.calls_made)
+    started = time.monotonic()
+    judged = judge_cases(llm, cases)
+    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    return score_judge(cases, judged, usage)
 
 
 def evaluate(
@@ -381,7 +430,7 @@ def bench(
             )
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
-    labels = _verified_labels(labels_file, wiki) if labels_file else None
+    labels = summarize_labels(_verified_labels(labels_file, wiki)) if labels_file else None
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(

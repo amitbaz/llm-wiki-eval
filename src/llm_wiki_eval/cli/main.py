@@ -16,11 +16,13 @@ from llm_wiki_eval.bench import (
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import (
     DEFAULT_BENCH_DIR,
+    DEFAULT_JUDGE_DIR,
     DEFAULT_OUTPUT_DIR,
     CheckError,
     bench,
     check,
     evaluate,
+    judge_labels,
     validate_labels,
 )
 from llm_wiki_eval.cli.dashboard import (
@@ -45,6 +47,7 @@ from llm_wiki_eval.cli.wording import (
     describe_bench_run,
     describe_estimate,
     describe_findings,
+    describe_judge_score,
     describe_labels,
     describe_llm_calls,
 )
@@ -278,6 +281,17 @@ def _parser() -> Parser:
     )
     _add_wiki_location_arguments(validate_command)
     validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
+    judge_command = labels_actions.add_parser(
+        "judge",
+        help="measure the judge alone: compare its Verdict with that of each Labeled Claim",
+    )
+    _add_wiki_arguments(judge_command, DEFAULT_JUDGE_DIR, "judge-results.md and judge-results.json")
+    judge_command.add_argument(
+        "labels_file",
+        type=Path,
+        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human",
+    )
+    _add_judging_arguments(judge_command)
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
@@ -339,7 +353,7 @@ def main(
         return _clear_cache()
 
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
-    if args.command == "labels":
+    if args.command == "labels" and args.action == "validate":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
 
     title = f"{args.command} {args.wiki_root}"
@@ -390,6 +404,22 @@ def main(
             if results is None:
                 return _not_judged(dry_run=args.dry_run)
             _print_bench(title, results, args.output)
+            return 0
+        if args.command == "labels":
+            with _follow(title) as progress:
+                judged = judge_labels(
+                    args.wiki_root,
+                    args.labels_file,
+                    providers=make_providers(args.model),
+                    output_dir=args.output,
+                    layout=layout,
+                    judging=progress.judging,
+                    confirm=confirm,
+                )
+            if judged is None:
+                return _not_judged(dry_run=args.dry_run)
+            for line in describe_judge_score(judged.labels):
+                print(line)
             return 0
         document: FindingsDocument | None
         if args.command == "eval":
