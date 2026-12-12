@@ -16,3 +16,7 @@ labels-review.json
 
 # Obsidian settings, made when a Wiki is opened as a vault
 .obsidian/
+
+# critique records saved by the Impeccable design skill
+.impeccable/critique/*.md
+!.impeccable/critique/ignore.md
