@@ -8,6 +8,7 @@ import pytest
 from conftest import RAW, MakeWiki, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM, providers_with
 
+from llm_wiki_eval.checks import ArticleSelection
 from llm_wiki_eval.cli import evaluate
 from llm_wiki_eval.core import RetrievalMode
 
@@ -645,3 +646,61 @@ def test_an_unlinked_raw_source_naming_its_subject_only_in_the_title_is_found(
     [finding] = output(out)["findings"]
     assert finding["type"] == "misattributed_claim"
     assert finding["supported_by"]["raw_source"] == "raw/widgets/talk.md"
+
+
+def coverage_wiki(make_wiki: MakeWiki) -> Path:
+    """Two Articles that can be judged and two that link to no Raw Source, one in each folder."""
+    return make_wiki(
+        {
+            "wiki/gadgets/size.md": UNLINKED,
+            "wiki/gadgets/weight.md": ARTICLE,
+            "wiki/widgets/colour.md": ARTICLE,
+            "wiki/widgets/shape.md": UNLINKED,
+            "raw/widgets/here.md": RAW,
+        }
+    )
+
+
+def test_report_says_what_was_judged_and_what_was_not(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+
+    evaluate(coverage_wiki(make_wiki), providers=providers_with(FakeLLM()), output_dir=out)
+
+    report = (out / "report.md").read_text(encoding="utf-8")
+    summary = report.split("## Summary\n")[1].split("\n## ")[0]
+    assert "- Articles judged: 2\n- Articles not judged: 2" in summary
+    assert "Left out" not in summary
+    not_judged = report.split("## Articles not judged\n")[1].split("\n## ")[0]
+    assert "| wiki/gadgets/size.md | It has no Raw Link. |" in not_judged
+    assert "| wiki/widgets/shape.md | It has no Raw Link. |" in not_judged
+    assert "Omissions" in report.split("## Not measured\n")[1]
+
+
+@pytest.mark.parametrize(
+    ("selection", "not_judged", "left_out"),
+    [
+        (ArticleSelection(pattern="wiki/widgets/*"), ["wiki/widgets/shape.md"], 2),
+        (ArticleSelection(limit=1), ["wiki/gadgets/size.md", "wiki/widgets/shape.md"], 1),
+    ],
+)
+def test_articles_the_user_left_out_are_counted_but_not_listed_as_not_judged(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    selection: ArticleSelection,
+    not_judged: list[str],
+    left_out: int,
+) -> None:
+    out = tmp_path / "out"
+
+    evaluate(
+        coverage_wiki(make_wiki),
+        providers=providers_with(FakeLLM()),
+        output_dir=out,
+        selection=selection,
+    )
+
+    document = output(out)
+    assert [article["path"] for article in document["articles_not_judged"]] == not_judged
+    assert document["articles_left_out"] == left_out
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert f"- Left out by --articles or --max-articles: {left_out}" in report

@@ -264,6 +264,8 @@ class FindingsDocument(FrozenModel):
     """Faithfulness results, one per judged Article."""
     articles_not_judged: tuple[NotJudgedArticle, ...] = ()
     """Without those the user left out; empty when no LLM was to judge any."""
+    articles_left_out: int = 0
+    """How many Articles the user's own selection kept from being judged."""
     raw_sources: dict[str, str] = Field(default_factory=dict[str, str])
     """The text of each Raw Source judged against as a whole, by path from the Wiki root, stored
     once however many Verdicts refer to it."""

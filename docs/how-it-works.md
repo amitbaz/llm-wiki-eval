@@ -13,7 +13,7 @@ can be wrong. That is why every Finding comes with the Article text, the reason,
 text it was judged against: you can check the judge.
 
 An Article is judged only against the Raw Sources it links to. An Article with no Raw Link makes no
-promise that could be tested, so `check` reports the missing link and `eval` skips the Article.
+promise that could be tested, so `check` reports the missing link, and `eval` lists the Article as not judged.
 
 ## How a Claim is judged
 
@@ -32,7 +32,8 @@ promise that could be tested, so `check` reports the missing link and `eval` ski
 | All Not Found | A second chance, described below |
 
 An Article's Faithfulness Score is the share of its Claims that at least one linked Raw Source
-supports.
+supports. It says nothing about Omissions: material in a Raw Source that no Article carries is not
+measured.
 
 ### Claims that compare sources
 

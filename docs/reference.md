@@ -148,8 +148,9 @@ Code, metadata fields and `Status:` blocks are not checked for literals.
 `check` and `eval` each write two files with the same content to the output folder, replacing those of
 an earlier run. To keep both reports, pass a different `--output` to one of them.
 
-- `report.md`, to read: a count of each Finding, the Faithfulness Score per Article (worst first,
-  `eval` only), then the Findings by file
+- `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
+  how many Articles were judged, gives the Faithfulness Score and the supported and judged Claims of
+  each (worst first), lists the Articles that were not judged and says what is not measured
 - `findings.json`, for programs
 
 Fields of `findings.json`:
@@ -163,8 +164,15 @@ Fields of `findings.json`:
 | `articles_checked` | Number of Articles checked or judged |
 | `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
-| `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts, or its `joint_verdict` |
+| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims` and `judged_claims`, and every Claim with its Verdicts, or its `joint_verdict` |
+| `articles_not_judged` | Each Article that could not be judged: its `path` and a `reason`, listed below. Empty for `check` |
+| `articles_left_out` | Number of Articles not judged because of `--articles` or `--max-articles` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |
+
+| `reason` | Meaning |
+| --- | --- |
+| `no_raw_link` | The Article has no Raw Link |
+| `no_existing_raw_source` | None of its Raw Links leads to a Raw Source that exists |
 
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
 it. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,

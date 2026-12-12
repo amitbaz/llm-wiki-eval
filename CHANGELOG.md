@@ -6,6 +6,13 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Added
+
+- `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
+  not judged, with the reason, and show how many Claims were judged and supported beside each
+  Faithfulness Score. The report also says that Omissions are not measured
+  ([#60](https://github.com/amitbaz/llm-wiki-eval/issues/60)).
+
 ### Changed
 
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
