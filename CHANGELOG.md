@@ -6,6 +6,30 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-12
+
+First release.
+
 ### Added
 
+- `check` finds problems without calling an LLM: missing or broken links to Raw Sources, numbers,
+  dates and quotes that the linked Raw Sources don't contain, unused Raw Sources, and an index that
+  no longer matches its Articles.
+- `eval` judges each Claim against the Raw Sources its Article links to, using an Anthropic model. It
+  reports Unsupported Claims, Misattributed Claims and Blended Contradictions, and gives each Article
+  a Faithfulness Score.
+- `eval` prints a cost estimate and asks before it starts. `--dry-run` stops at the estimate, and
+  `--articles` and `--max-articles` limit what is judged.
+- An interrupted `eval` resumes where it stopped when you run it again.
+- `bench` plants known faults in a copy of a Wiki and measures how many the evaluator catches, with
+  an optional Ragas baseline.
+- `labels validate` checks a file of human-verified Claims.
+- `cache clear` removes the files the tool keeps in its cache.
 - `--version` prints the installed version.
+- Every run of `check` and `eval` writes `report.md` to read and `findings.json` for programs.
+
+### Known issues
+
+- The published results in `docs/results/` were recorded before Comparative Claims were judged in a
+  new way, so this version's results will differ
+  ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
