@@ -30,6 +30,10 @@ _Avoid_: Statement, fact, sentence
 A sentence of an article that no claim was taken from, although it was not found to hold nothing to check. The faithfulness score says nothing about it.
 _Avoid_: Skipped text, uncovered sentence
 
+**Lost Detail**:
+A number, piece of inline code or negation of a sentence that none of the claims taken from it has, so it was not judged. A lost condition or other detail is not one: it goes unnoticed.
+_Avoid_: Missing detail, dropped literal
+
 **Comparative Claim**:
 A claim about how two or more raw sources relate (the same, different, added, removed, present in both), so only the raw sources together can support it.
 _Avoid_: Cross-source claim, multi-source claim

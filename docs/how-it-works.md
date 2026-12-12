@@ -50,13 +50,33 @@ blocks are not checked.
 If a Claim's quote is not in the Article, the whole sentence is taken as its quote. A Claim from a table
 is then kept without a line.
 
+### Lost details
+
+A Claim can also leave out the one detail that is wrong. So code compares the words of each sentence
+with its Claims, without an LLM. It looks for three things:
+
+- **Numbers** in digits, also in dates and in names such as `V2`
+- **Inline code**, however it is quoted or spaced. For a function such as `age(birthdate)`, the name is
+  enough: the names of its parameters are not compared
+- **Negations**, such as "not", "never" and "without"
+
+Sentences that lost one join the same second call as those left out. If the new Claims lose more than
+the first ones, the first ones are kept. What is still lost is listed in the report as a Lost Detail, with
+the line of its sentence.
+
+**A sentence that is not listed may still have lost something.** A condition, a name or a number written
+as a word is not looked for. Neither is a sentence that the LLM said has nothing to check. The
+comparison allows for rewording, such as "isn't" for "is not" or "lacks" for "does not have", so it can
+also miss a negation that was lost.
+
 ### When the LLM gives no usable answer
 
 An answer can be cut off, refused or unreadable. The same question would probably get the same answer,
 so it is not asked again, also not when an interrupted run is resumed. If it happens in the
-first call that extracts Claims, the Article is not judged. In the call about the sentences left out,
-only those stay unchecked. If it happens at any step of judging a Claim, that Claim is not
-judged. The report lists both with the reason, and the rest of the Wiki is judged as usual.
+first call that extracts Claims, the Article is not judged. In the second call, the
+sentences left out stay unchecked, and the others keep their first Claims. If it happens at any step of
+judging a Claim, that Claim is not judged. The report lists both with the reason, and the rest of the
+Wiki is judged as usual.
 
 ### Claims that compare sources
 
@@ -146,8 +166,8 @@ Claims of a labels file. Texts under 512 tokens are too short for the cache.
 
 The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
 sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It also
-allows for the numbers, and for a second call per Article about a tenth of its sentences, though that is
-only made when some were left out. It assumes
+allows for the numbers, and for a second call per Article about a fifth of its sentences, though that is
+only made when some were left out or lost a detail. It assumes
 2.3 characters per token, as in that run, one call at a time, and the 3 largest chunks of each Raw
 Source. It expects whole Raw Sources to be read from the cache, but not passages, although some Claims
 do share one.

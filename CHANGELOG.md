@@ -42,6 +42,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   skipped, and the report and `findings.json` list what is still left as Unchecked Sentences. In the
   Benchmark this changes results, but not which faults are planted
   ([#73](https://github.com/amitbaz/llm-wiki-eval/issues/73)).
+- `eval` now looks for numbers, inline code and negations of a sentence that none of its Claims has.
+  The LLM is asked about them in the same second call, and the report and `findings.json` list what is
+  still lost as Lost Details. Other lost details, such as a condition, are not found
+  ([#74](https://github.com/amitbaz/llm-wiki-eval/issues/74)).
 - `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
   not judged, with the reason, and show how many Claims were judged and supported beside each
   Faithfulness Score. The report also says that Omissions are not measured
@@ -50,7 +54,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 ### Changed
 
 - The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
-  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.72. The
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.73. The
   published results are from the 6-Article version
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often

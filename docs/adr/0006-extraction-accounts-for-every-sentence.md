@@ -1,5 +1,5 @@
 ---
-status: accepted, the check for lost details not built yet
+status: accepted
 ---
 
 # Extraction accounts for every sentence

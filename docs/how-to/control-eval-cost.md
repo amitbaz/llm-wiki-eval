@@ -17,8 +17,8 @@ this, in a panel if you run it in a terminal:
 Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
   Articles:  33
   Claims:    about 957
-  LLM calls: about 2468 (8.6M input, 4.2M of it cached, 430K output tokens)
-  Cost:      about $0.72
+  LLM calls: about 2468 (8.6M input, 4.2M of it cached, 441K output tokens)
+  Cost:      about $0.73
   Duration:  about 1.1 hours
   Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
   Assumed: 15% of the Claims in an Article with two or more linked Raw Sources are Comparative Claims, each taking one LLM call with the whole text of all of them.
