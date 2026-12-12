@@ -10,7 +10,10 @@ class LLMCall:
     """The tokens of one call to the LLM, made or expected."""
 
     input_tokens: int
+    """All of them, those written to the provider's prompt cache or read from it included."""
     output_tokens: int
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 class LLM(Protocol):
@@ -26,7 +29,11 @@ class LLM(Protocol):
         """Every call made so far, in order, with the tokens the provider counted."""
         ...
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
+        """`shared` is the start of the prompt, up to where it differs from that of other calls.
+
+        The provider may cache it, which costs a little more the first time and much less after."""
+        ...
 
 
 class Embedder(Protocol):

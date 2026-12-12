@@ -2,9 +2,10 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import anthropic
 import pytest
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli import check, evaluate, main
-from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM
+from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM, cost_usd
 from llm_wiki_eval.core import LLMCall
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS, Judge
 
@@ -328,23 +329,90 @@ def test_prints_the_actual_values_beside_the_estimate(
     assert "Duration:  " in actual
 
 
-def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
-    class Model(BaseModel):
-        answer: str
+class Answer(BaseModel):
+    answer: str
 
-    message = SimpleNamespace(
-        parsed_output=Model(answer="yes"),
-        stop_reason="end_turn",
-        usage=SimpleNamespace(input_tokens=120, output_tokens=7),
+
+@dataclass
+class FakeMessages:
+    """The Anthropic Messages API: always the same reply, with these tokens."""
+
+    usage: SimpleNamespace
+    requests: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+
+    def parse(self, **request: Any) -> SimpleNamespace:
+        self.requests.append(request)
+        return SimpleNamespace(
+            parsed_output=Answer(answer="yes"), stop_reason="end_turn", usage=self.usage
+        )
+
+
+def reported(fresh: int, output: int, written: int | None, read: int | None) -> SimpleNamespace:
+    """Usage as the API reports it: `input_tokens` leaves out those written or read."""
+    return SimpleNamespace(
+        input_tokens=fresh,
+        output_tokens=output,
+        cache_creation_input_tokens=written,
+        cache_read_input_tokens=read,
     )
 
-    def parse(**_: object) -> SimpleNamespace:
-        return message
 
-    client = SimpleNamespace(messages=SimpleNamespace(parse=parse))
-    llm = AnthropicLLM("claude-haiku-5-5", client=cast(anthropic.Anthropic, client))
+def anthropic_llm(messages: FakeMessages) -> AnthropicLLM:
+    client = SimpleNamespace(messages=messages)
+    return AnthropicLLM("claude-haiku-5-5", client=cast(anthropic.Anthropic, client))
 
-    llm.generate("question", Model)
-    llm.generate("question", Model)
+
+def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
+    llm = anthropic_llm(FakeMessages(reported(120, 7, None, None)))
+
+    llm.generate("question", Answer)
+    llm.generate("question", Answer)
 
     assert llm.calls_made == (LLMCall(120, 7), LLMCall(120, 7))
+
+
+def test_anthropic_llm_marks_the_shared_start_of_a_prompt_as_cacheable() -> None:
+    messages = FakeMessages(reported(1, 1, 0, 0))
+    llm = anthropic_llm(messages)
+
+    llm.generate("The source. The claim.", Answer, shared="The source.")
+    llm.generate("The source. The claim.", Answer)
+
+    marked, plain = (request["messages"][0]["content"] for request in messages.requests)
+    assert marked == [
+        {"type": "text", "text": "The source.", "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": " The claim."},
+    ]
+    assert plain == "The source. The claim."
+
+
+def test_anthropic_llm_counts_cached_tokens_as_input_and_apart() -> None:
+    written = anthropic_llm(FakeMessages(reported(20, 7, 1000, 0)))
+    read = anthropic_llm(FakeMessages(reported(20, 7, 0, 1000)))
+
+    for llm in (written, read):
+        llm.generate("question", Answer)
+
+    assert written.calls_made == (LLMCall(1020, 7, cache_write_tokens=1000),)
+    assert read.calls_made == (LLMCall(1020, 7, cache_read_tokens=1000),)
+
+
+@pytest.mark.parametrize(
+    ("model", "call", "dollars"),
+    [
+        ("claude-haiku-5-5", LLMCall(1000, 0, cache_write_tokens=1000), 0.125e-3),
+        ("claude-haiku-5-5", LLMCall(1000, 0, cache_read_tokens=1000), 0.01e-3),
+        ("claude-haiku-5-5", LLMCall(200_000, 0, cache_write_tokens=200_000), 0.625 / 5),
+        ("claude-haiku-5-5", LLMCall(200_000, 0, cache_read_tokens=200_000), 0.05 / 5),
+        ("claude-sonnet-5-5", LLMCall(1000, 0, cache_write_tokens=1000), 2.50e-3),
+        ("claude-sonnet-5-5", LLMCall(1000, 0, cache_read_tokens=1000), 0.10e-3),
+        ("claude-opus-5-5", LLMCall(1000, 0, cache_write_tokens=1000), 5e-3),
+        ("claude-opus-5-5", LLMCall(1000, 0, cache_read_tokens=1000), 0.20e-3),
+        ("claude-fable-5-2", LLMCall(1000, 0, cache_write_tokens=1000), 10e-3),
+        ("claude-fable-5-2", LLMCall(1000, 0, cache_read_tokens=1000), 0.20e-3),
+        # 500 at the normal price, 300 written, 200 read, and 100 of output.
+        ("claude-haiku-5-5", LLMCall(1000, 100, 300, 200), 139.5e-6),
+    ],
+)
+def test_cached_tokens_have_their_own_prices(model: str, call: LLMCall, dollars: float) -> None:
+    assert cost_usd((call,), model) == pytest.approx(dollars)
