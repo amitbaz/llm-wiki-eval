@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import computed_field
 
@@ -18,10 +18,12 @@ from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     CallTexts,
     Checkpoints,
+    ClaimJudge,
     Progress,
-    Step,
     Workers,
+    article_passage,
     expected_tokens,
+    judged_together,
     judging_order,
     line_of,
     linked_raw_sources,
@@ -40,12 +42,8 @@ from llm_wiki_eval.core import (
     SourceVerdict,
     Verdict,
 )
-from llm_wiki_eval.judge import (
-    COMPARE_PROMPT_CHARS,
-    JUDGE_PROMPT_CHARS,
-    ComparisonJudge,
-    Judge,
-)
+from llm_wiki_eval.judge import COMPARE_PROMPT_CHARS, JUDGE_PROMPT_CHARS
+from llm_wiki_eval.retrieval import Passage
 from llm_wiki_eval.wiki import Wiki
 
 
@@ -69,7 +67,7 @@ class JudgeCase:
     @property
     def compared(self) -> bool:
         """Judged once against all Raw Sources together, as `eval` does, not against each."""
-        return self.claim.comparative and len(self.raw_texts) > 1
+        return judged_together(self.claim, self.raw_texts)
 
     @property
     def judged_against(self) -> tuple[CallTexts, ...]:
@@ -150,16 +148,16 @@ def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]
     cases: list[JudgeCase] = []
     for label in document.labels:
         article = articles[label.article]
-        line = line_of(article.text, label.article_quote)
+        claim = Claim(
+            text=label.claim,
+            article_quote=label.article_quote,
+            location=Location(path=label.article, line=line_of(article.text, label.article_quote)),
+            comparative=label.comparative,
+        )
         cases.append(
             JudgeCase(
-                claim=Claim(
-                    text=label.claim,
-                    article_quote=label.article_quote,
-                    location=Location(path=label.article, line=line),
-                    comparative=label.comparative,
-                ),
-                article_passage=label.article_quote if line is None else article.block_at(line),
+                claim=claim,
+                article_passage=article_passage(article, claim),
                 raw_texts={path: texts[path] for path in linked_raw_sources(article, wiki)},
                 expected=label.verdict,
                 reason=label.reason,
@@ -194,6 +192,28 @@ def expected_judge_calls(cases: Sequence[JudgeCase]) -> tuple[LLMCall, ...]:
     return tuple(calls)
 
 
+class _Question(Protocol):
+    """Makes one judge call."""
+
+    def __call__(self, *, shared: bool) -> SourceVerdict | JointVerdict: ...
+
+
+def _questions(judge: ClaimJudge, case: JudgeCase) -> list[tuple[CallTexts, _Question]]:
+    """The judge calls about a case, each with the texts it is judged against."""
+    if case.compared:
+        [texts] = case.judged_against
+        return [
+            (texts, partial(judge.against_all, case.claim, case.article_passage, case.raw_texts))
+        ]
+    return [
+        (
+            (text,),
+            partial(judge.against, case.claim, Passage(raw_source=path, text=text, whole=True)),
+        )
+        for path, text in case.raw_texts.items()
+    ]
+
+
 def judge_cases(
     llm: LLM,
     cases: Sequence[JudgeCase],
@@ -205,59 +225,49 @@ def judge_cases(
     behind them, including those made before an interruption. Claims that share Raw Sources are
     judged one after another, to find them in the provider's prompt cache. At most `concurrency`
     LLM calls are made at once.
-    `progress` is told of each Claim as if it were an Article of its own. Each judged Claim is saved
+    `progress` is told of each Claim as if it were an Article of its own. Each Verdict is saved
     in `checkpoints`, which must be for these cases only."""
     judged_against = [case.judged_against for case in cases]
     shared = shared_texts(judged_against)
-
-    def judged(judge: Judge, comparison: ComparisonJudge, case: JudgeCase) -> JudgedClaim:
-        if case.compared:
-            [texts] = case.judged_against
-            joint = comparison.judge(
-                case.claim, case.article_passage, case.raw_texts, shared=texts in shared
-            )
-            return JudgedClaim(
-                claim=case.claim,
-                verdicts=(),
-                joint_verdict=JointVerdict(
-                    raw_sources=tuple(case.raw_texts), verdict=joint.verdict, reason=joint.reason
-                ),
-            )
-        verdicts: list[SourceVerdict] = []
-        for path, text in case.raw_texts.items():
-            judgment = judge.judge(case.claim.text, text, shared=(text,) in shared)
-            verdicts.append(
-                SourceVerdict(raw_source=path, verdict=judgment.verdict, reason=judgment.reason)
-            )
-        return JudgedClaim(claim=case.claim, verdicts=tuple(verdicts))
 
     results: dict[int, JudgedClaim | NotJudgedClaim] = {}
     calls: list[LLMCall] = []
     order = judging_order(judged_against)
     with Workers(concurrency, progress.stopping) as workers:
         limited = workers.limited(llm)
-        judge, comparison = Judge(limited), ComparisonJudge(limited)
+        judge = ClaimJudge(limited)
 
-        def step(numbered: tuple[int, int]) -> Step[JudgedClaim]:
+        def ask(numbered: tuple[int, int]) -> tuple[JudgedClaim | NotJudgedClaim, list[LLMCall]]:
             number, position = numbered
             case = cases[position]
             path = case.claim.location.path
             progress.article_started(path, number, len(cases))
-            done = checkpoints.step(
-                limited, str(position), partial(judged, judge, comparison, case)
-            )
-            progress.article_done(path)
-            return done
-
-        for position, done in zip(order, workers.map(step, enumerate(order, start=1)), strict=True):
-            calls.extend(done.calls)
-            if done.result:
-                results[position] = done.result
-            else:
-                assert done.not_judged, "a step without a result has a reason"
-                results[position] = NotJudgedClaim(
-                    claim=cases[position].claim, reason=done.not_judged
+            verdicts: list[SourceVerdict] = []
+            joint: JointVerdict | None = None
+            made: list[LLMCall] = []
+            for index, (texts, verdict) in enumerate(_questions(judge, case)):
+                done = checkpoints.step(
+                    limited, f"{position}/{index}", partial(verdict, shared=texts in shared)
                 )
+                made.extend(done.calls)
+                if done.not_judged:
+                    progress.article_done(path)
+                    return NotJudgedClaim(claim=case.claim, reason=done.not_judged), made
+                if isinstance(done.result, JointVerdict):
+                    joint = done.result
+                elif done.result:
+                    verdicts.append(done.result)
+            progress.article_done(path)
+            return (
+                JudgedClaim(claim=case.claim, verdicts=tuple(verdicts), joint_verdict=joint),
+                made,
+            )
+
+        for position, (result, made) in zip(
+            order, workers.map(ask, enumerate(order, start=1)), strict=True
+        ):
+            results[position] = result
+            calls.extend(made)
     return tuple(results[position] for position in range(len(cases))), tuple(calls)
 
 
@@ -266,7 +276,7 @@ def score_judge(
 ) -> JudgeScore:
     """Compares what `judge_cases` gave for the same cases with the expected Verdicts."""
     pairs = [
-        (case, claim, _overall(claim))
+        (case, claim, claim.verdict)
         for case, claim in zip(cases, judged, strict=True)
         if isinstance(claim, JudgedClaim)
     ]
@@ -313,13 +323,6 @@ def score_judge(
         },
         usage=usage,
     )
-
-
-def _overall(judged: JudgedClaim) -> Verdict:
-    """One Verdict over all Raw Sources, as a label has."""
-    if judged.supported:
-        return Verdict.SUPPORTED
-    return Verdict.CONTRADICTED if judged.contradicted else Verdict.NOT_FOUND
 
 
 def _share(part: int, whole: int) -> float | None:

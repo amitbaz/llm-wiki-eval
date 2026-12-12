@@ -36,7 +36,7 @@ from llm_wiki_eval.core import (
 from llm_wiki_eval.judge import judge_prompts
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 6
+CHECKPOINT_VERSION = 7
 """Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
 
 

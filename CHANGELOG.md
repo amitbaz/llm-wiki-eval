@@ -86,6 +86,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
+- Resuming `eval`, `bench` or `labels judge` no longer pays again for the first answers about a Claim that
+  was cut short between two Raw Sources, and counts them in the recorded cost. A run interrupted before
+  you update starts over ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 - Without an API key, `eval`, `bench` and `labels judge` now say to set `ANTHROPIC_API_KEY` and stop
   before they start, instead of showing a Python traceback
   ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).

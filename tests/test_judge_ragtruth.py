@@ -288,8 +288,7 @@ def test_an_interrupted_run_resumes_in_the_labels_or_in_ragtruth(
 
     assert "interrupted run is saved" in capsys.readouterr().err
     assert results() == expected
-    # Only the first of the label's two calls is made again.
-    assert resumed.calls == 5 - (0 if fail_after == 1 else fail_after)
+    assert resumed.calls == 5 - fail_after
 
 
 def test_does_not_resume_from_another_selection(judge: Run) -> None:

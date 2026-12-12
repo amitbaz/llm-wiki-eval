@@ -126,8 +126,8 @@ again judges everything again, so two runs of one Benchmark are independent.
 other option that changes what is judged, or the `--output` folder changed. The Ragas baseline of `bench`
 resumes in the same way, sentence by sentence, unless its version changed.
 
-The LLM calls for the Claim, Article or sentence that was cut short are made again, so a few calls can be
-paid for twice. You can resume with another `--concurrency`. The recorded usage, cost and time include the work finished before the interruption.
+Every answer is saved as it arrives, so only calls that were still waiting for one are made again, and may
+be paid for twice. Ragas is the exception: the sentence that was cut short is scored again. You can resume with another `--concurrency`. The recorded usage, cost and time include the work finished before the interruption.
 
 To start over on purpose, run `llm-wiki-eval cache clear` first. This also removes the rest of the
 [cache](../reference.md#cache).

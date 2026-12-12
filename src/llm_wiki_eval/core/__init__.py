@@ -138,6 +138,14 @@ class JudgedClaim(FrozenModel):
         return bool(self.contradicted_by)
 
     @property
+    def verdict(self) -> Verdict:
+        """One over all linked Raw Sources: Supported if any supports the Claim, else Contradicted
+        if any contradicts it, else Not Found."""
+        if self.supported:
+            return Verdict.SUPPORTED
+        return Verdict.CONTRADICTED if self.contradicted else Verdict.NOT_FOUND
+
+    @property
     def supported_by(self) -> tuple[SourceVerdict, ...]:
         return tuple(source for source in self.verdicts if source.verdict is Verdict.SUPPORTED)
 
@@ -298,9 +306,9 @@ class LLMUsage(FrozenModel):
 
 
 class RunUsage(LLMUsage):
-    """What judging took, over all its attempts when it was resumed. LLM calls of a step an
-    interruption cut short are made again and counted once; the time of the steps finished before
-    the interruption is added."""
+    """What judging took, over all its attempts when it was resumed. LLM calls that
+    an interruption left without an answer are made again and counted once; the time of the steps
+    finished before the interruption is added."""
 
     claims: int
 

@@ -28,6 +28,7 @@ from llm_wiki_eval.checks.faithfulness import (
 )
 from llm_wiki_eval.checks.sharing import CallTexts, judging_order, shared_texts
 from llm_wiki_eval.checks.structural import StructuralCheck
+from llm_wiki_eval.checks.verdicts import ClaimJudge, article_passage, judged_together
 from llm_wiki_eval.checks.workers import Workers
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "CallTexts",
     "Check",
     "Checkpoints",
+    "ClaimJudge",
     "Estimate",
     "FaithfulnessCheck",
     "FaithfulnessResult",
@@ -46,10 +48,12 @@ __all__ = [
     "Step",
     "StructuralCheck",
     "Workers",
+    "article_passage",
     "articles_to_judge",
     "estimate",
     "evaluation_key",
     "expected_tokens",
+    "judged_together",
     "judging_order",
     "line_of",
     "linked_raw_sources",

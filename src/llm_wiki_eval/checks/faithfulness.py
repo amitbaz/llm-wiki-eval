@@ -17,6 +17,7 @@ from llm_wiki_eval.checks.estimate import (
     articles_without_raw_source,
 )
 from llm_wiki_eval.checks.flow import ClaimFlow, ClaimOutcome, Extraction, ExtractionFlow
+from llm_wiki_eval.checks.verdicts import article_passage
 from llm_wiki_eval.checks.workers import Workers
 from llm_wiki_eval.core import (
     ArticleResult,
@@ -51,12 +52,6 @@ def _disputed(article: Article, claim: Claim) -> bool:
     """A Claim whose quote was not located cannot be shown to be under a Disputed block."""
     line = claim.location.line
     return line is not None and article.disputed(line)
-
-
-def _passage(article: Article, claim: Claim) -> str:
-    """The Article text around the Claim: its quote alone when that was not located."""
-    line = claim.location.line
-    return claim.article_quote if line is None else article.block_at(line)
 
 
 def _score(claims: list[JudgedClaim]) -> float | None:
@@ -233,7 +228,7 @@ class FaithfulnessCheck:
                     linked,
                     number=position + 1,
                     disputed=_disputed(article, claim),
-                    article_passage=_passage(article, claim),
+                    article_passage=article_passage(article, claim),
                 )
                 judged.add(position, outcome)
 
@@ -254,7 +249,7 @@ class FaithfulnessCheck:
                     workers.start(
                         partial(judge, judged, article, linked, position, claims[position])
                     )
-                    for position in flow.judging_order(article.path, claims, linked)
+                    for position in flow.plan_article(article.path, claims, linked)
                 )
             for each in started:
                 workers.result(each)
