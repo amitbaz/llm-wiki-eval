@@ -163,8 +163,9 @@ def test_does_not_resume_from_other_work(judge: Run, changed: str) -> None:
     elif changed == "output":
         judge.out = judge.out.with_name("other")
     else:
+        # Both files end in a paragraph the judge is shown.
         path = judge.wiki / ("wiki/press.md" if changed == "article" else TWO)
-        path.write_text(path.read_text("utf-8") + "\nMore.\n", "utf-8")
+        path.write_text(path.read_text("utf-8") + "It is loud.\n", "utf-8")
 
     judge(*labels, llm=llm)
 

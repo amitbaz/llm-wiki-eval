@@ -4,8 +4,9 @@
 caught. Use it to decide how far to trust the evaluator, or to compare models and retrieval modes.
 Your Wiki is not changed.
 
-It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`, and it cannot
-be resumed. Each extra [seed](#plant-other-faults) adds a copy.
+It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`. Each
+extra [seed](#plant-other-faults) adds a copy. If it is interrupted, run the same command again to
+[resume it](control-eval-cost.md#resume-an-interrupted-run).
 
 ## Run it
 
@@ -152,7 +153,18 @@ Verdict a human has verified. To make a labels file, see [Label Claims](label-cl
 
 Each Claim is judged against whole Raw Sources, so a mistake is the judge's and not the search's.
 
-To add the same comparison to a benchmark, pass the file to `bench`:
+To test the judge on real mistakes made by LLMs too, add the [RAGTruth selection](../../ragtruth/README.md).
+The first command downloads its texts, which are not in the repository:
+
+```sh
+uv run python scripts/select_ragtruth.py
+uv run llm-wiki-eval labels judge sample sample/labels.json --ragtruth ragtruth/selection.json
+```
+
+Its results are shown apart, since its sentences come from news and web pages rather than a Wiki. Leave
+out the Wiki and its labels to run it alone.
+
+To add the comparison with your labels to a benchmark, pass the file to `bench`:
 
 ```sh
 uv run llm-wiki-eval bench sample --labels sample/labels.json

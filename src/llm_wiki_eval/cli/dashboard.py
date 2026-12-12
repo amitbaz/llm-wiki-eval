@@ -25,7 +25,6 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     JudgeResults,
-    describe_judge_score,
 )
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import logo
@@ -37,6 +36,7 @@ from llm_wiki_eval.cli.wording import (
     cost_text,
     describe_clean_copy,
     describe_findings,
+    describe_judge_results,
     describe_labels,
     describe_llm_calls,
     describe_misses,
@@ -535,17 +535,22 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
 
 
 def show_judge_results(console: Console, title: str, results: JudgeResults, report: Path) -> None:
-    score = results.labels
+    scores = [score for score in (results.labels, results.ragtruth) if score]
+    costs = [score.usage.cost_usd for score in scores]
+    known = [cost for cost in costs if cost is not None]
+    lines: list[str] = []
+    for number, described in enumerate(describe_judge_results(results)):
+        lines += [*([""] if number else []), *described]
     console.print(
         framed(
             console,
             title,
-            Group(*map(Text, describe_judge_score(score))),
-            face=_verdict(len(score.disagreements)),
+            Group(*map(Text, lines)),
+            face=_verdict(sum(len(score.disagreements) for score in scores)),
             facts=[
-                ("Claims", str(score.claims)),
-                ("LLM calls", str(score.usage.llm_calls)),
-                ("Cost", dollars(score.usage.cost_usd)),
+                ("Claims", str(sum(score.claims for score in scores))),
+                ("LLM calls", str(sum(score.usage.llm_calls for score in scores))),
+                ("Cost", dollars(sum(known) if len(known) == len(costs) else None)),
             ],
         )
     )

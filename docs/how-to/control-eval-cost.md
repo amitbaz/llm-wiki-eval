@@ -95,12 +95,23 @@ A cut-off, refused or unreadable LLM answer does not stop the run. The Article o
 the report as not judged, and resuming does not ask about it again. To ask again, run `eval` again once
 it has finished.
 
+This works for `bench` and `labels judge` too. A finished run is never reused: running the same command
+again judges everything again, so two runs of one Benchmark are independent.
+
 `eval` starts over instead of resuming if any of these changed:
 
 - the text of a selected Article or of any Raw Source
 - the Articles selected
 - the model that judges or the one that extracts, or whether `--full-context` is passed
 - the path of the wiki project
-- the version of `llm-wiki-eval`
+- the prompts or the version of `llm-wiki-eval`
 
-`bench` cannot be resumed.
+`bench` and `labels judge` also start over if the labels, the RAGTruth selection, the contradictions, any
+other option that changes what is judged, or the `--output` folder changed. The Ragas baseline of `bench`
+resumes in the same way, sentence by sentence, unless its version changed.
+
+The LLM calls for the Claim, Article or sentence that was cut short are made again, so a few calls can be
+paid for twice. The recorded usage, cost and time include the work finished before the interruption.
+
+To start over on purpose, run `llm-wiki-eval cache clear` first. This also removes the rest of the
+[cache](../reference.md#cache).

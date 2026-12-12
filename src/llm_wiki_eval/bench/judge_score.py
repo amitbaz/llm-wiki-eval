@@ -61,6 +61,8 @@ class JudgeCase:
     """Why the expected Verdict is right, if recorded."""
     evidence: tuple[Evidence, ...] = ()
     """Quotes for the expected Verdict, if recorded."""
+    texts_publishable: bool = True
+    """Whether the results may hold the `raw_texts`, or must only name them."""
 
     @property
     def compared(self) -> bool:
@@ -116,7 +118,8 @@ class JudgeScore(FrozenModel):
     """Those a broken LLM answer left without a Verdict."""
     disagreements: tuple[Disagreement, ...]
     raw_sources: dict[str, str]
-    """The text of each Raw Source a disagreement was judged against, by path."""
+    """The text of each Raw Source a disagreement was judged against, by path. Without those that
+    are not ours to publish, such as RAGTruth's."""
     usage: LLMUsage
 
     @computed_field
@@ -129,10 +132,13 @@ class JudgeResults(FrozenModel):
     """The contents of `judge-results.json`. Bump `schema_version` on breaking changes."""
 
     schema_version: Literal[1] = 1
-    wiki: str
     model: str
-    labels: JudgeScore
+    wiki: str | None = None
+    """The Wiki the Labeled Claims are from; None without them."""
+    labels: JudgeScore | None = None
     """On the Wiki's human-verified Labeled Claims."""
+    ragtruth: JudgeScore | None = None
+    """On sentences from RAGTruth. Kept apart: they are news and web answers, not Wikis."""
 
 
 def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]:
@@ -279,7 +285,10 @@ def score_judge(
             for case, claim, verdict in differing
         ),
         raw_sources={
-            path: text for case, _, _ in differing for path, text in case.raw_texts.items()
+            path: text
+            for case, _, _ in differing
+            if case.texts_publishable
+            for path, text in case.raw_texts.items()
         },
         usage=usage,
     )
