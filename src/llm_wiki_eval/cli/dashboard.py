@@ -26,6 +26,7 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     JudgeResults,
+    percent,
 )
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import logo
@@ -49,7 +50,6 @@ from llm_wiki_eval.cli.wording import (
     elapsed,
     fault_counts,
     mode_name,
-    percent,
     tokens,
 )
 from llm_wiki_eval.core import ArticleResult, FindingsDocument, NotJudgedArticle, RunUsage
