@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/amitbaz/llm-wiki-eval/actions/workflows/ci.yml"><img src="https://github.com/amitbaz/llm-wiki-eval/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/amitbaz/llm-wiki-eval/releases/latest"><img src="https://img.shields.io/github/v/release/amitbaz/llm-wiki-eval" alt="Latest release"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" alt="Python 3.12 or later"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
@@ -25,7 +26,14 @@ sources contradict or don't support. It never writes to the wiki.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later. Install the latest release, without
+cloning the repository:
+
+```sh
+uv tool install git+https://github.com/amitbaz/llm-wiki-eval@v0.1.0
+```
+
+To try the sample wiki or change the code, clone the repository instead:
 
 ```sh
 git clone https://github.com/amitbaz/llm-wiki-eval.git
@@ -33,13 +41,15 @@ cd llm-wiki-eval
 uv sync
 ```
 
+In a clone, put `uv run` before each command, as the guides do: `uv run llm-wiki-eval`.
+
 ## Check a wiki
 
 Point `check` at a folder with two subfolders: `raw/` for your Raw Sources, the original documents,
 and `wiki/` for your Articles, the pages the LLM wrote from them. `check` is free and calls no LLM:
 
 ```sh
-uv run llm-wiki-eval check path/to/wiki-project
+llm-wiki-eval check path/to/wiki-project
 ```
 
 The report lists each problem with its file and line:
@@ -56,7 +66,7 @@ and asks before it starts.
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
-uv run llm-wiki-eval eval path/to/wiki-project
+llm-wiki-eval eval path/to/wiki-project
 ```
 
 Both commands write `report.md` and `findings.json` to `./llm-wiki-eval-report/`.

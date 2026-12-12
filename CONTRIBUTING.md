@@ -52,7 +52,7 @@ Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
 2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`. Skip this for 0.1.0, which is
    already set.
 3. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
-   `## Unreleased` above it.
+   `## Unreleased` above it. Update the version in the README's install command.
 4. Open a pull request and merge it once `checks` passes.
 5. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
    the merged commit and publish the release:
