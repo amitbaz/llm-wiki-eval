@@ -68,6 +68,10 @@ class Progress(IndexProgress, Protocol):
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None: ...
 
+    def article_not_judged(self, article: NotJudgedArticle) -> None:
+        """Told instead of `article_judged` when a broken LLM answer left nothing to judge."""
+        ...
+
 
 class _Silent:
     def interrupted_run_found(self) -> None:
@@ -86,6 +90,9 @@ class _Silent:
         pass
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None:
+        pass
+
+    def article_not_judged(self, article: NotJudgedArticle) -> None:
         pass
 
 
@@ -137,10 +144,17 @@ class FaithfulnessCheck:
         flow = ClaimFlow(self._llm, self._retriever(wiki), raw_texts, checkpoints)
         calls: list[LLMCall] = []
         articles: list[ArticleResult] = []
+        not_judged = articles_without_raw_source(wiki, selection)
         findings: list[Finding] = []
         for number, (article, linked) in enumerate(to_judge, start=1):
             progress.article_started(article.path, number, len(to_judge))
             extracted = extraction.run(article)
+            calls.extend(extracted.calls)
+            if extracted.not_judged:
+                skipped = NotJudgedArticle(path=article.path, reason=extracted.not_judged)
+                progress.article_not_judged(skipped)
+                not_judged.append(skipped)
+                continue
             outcomes = [
                 flow.run(
                     claim,
@@ -151,7 +165,6 @@ class FaithfulnessCheck:
                 )
                 for index, claim in enumerate(extracted.claims, start=1)
             ]
-            calls.extend(extracted.calls)
             calls.extend(call for outcome in outcomes for call in outcome.calls)
             judged = [outcome.judged for outcome in outcomes]
             found = [outcome.finding for outcome in outcomes if outcome.finding]
@@ -172,7 +185,7 @@ class FaithfulnessCheck:
                 judged_whole.update(claim.joint_verdict.raw_sources)
         return FaithfulnessResult(
             articles=tuple(articles),
-            not_judged=tuple(articles_without_raw_source(wiki, selection)),
+            not_judged=tuple(not_judged),
             findings=tuple(findings),
             raw_sources={path: raw_texts[path] for path in raw_texts if path in judged_whole},
             calls=tuple(calls),

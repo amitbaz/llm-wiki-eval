@@ -11,6 +11,7 @@ __all__ = [
     "LLM",
     "ArticleResult",
     "BlendedContradiction",
+    "BrokenAnswerError",
     "Claim",
     "DefectKind",
     "Embedder",
@@ -217,6 +218,18 @@ class NotJudgedReason(StrEnum):
     NO_RAW_LINK = "no_raw_link"
     NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
     """It has Raw Links, but none leads to a Raw Source that exists."""
+    CUT_OFF_ANSWER = "cut_off_answer"
+    REFUSED_ANSWER = "refused_answer"
+    UNREADABLE_ANSWER = "unreadable_answer"
+
+
+class BrokenAnswerError(Exception):
+    """The LLM answered one question with nothing usable. Other questions can still be answered, so
+    unlike a lost connection this need not stop a run."""
+
+    def __init__(self, reason: NotJudgedReason) -> None:
+        super().__init__(reason.value)
+        self.reason = reason
 
 
 class NotJudgedArticle(FrozenModel):

@@ -18,10 +18,12 @@ from llm_wiki_eval.checks.estimate import ArticleSelection, articles_to_judge
 from llm_wiki_eval.core import (
     LLM,
     BlendedContradiction,
+    BrokenAnswerError,
     Claim,
     JointVerdict,
     LLMCall,
     MisattributedClaim,
+    NotJudgedReason,
     Providers,
     RetrievalMode,
     SourceVerdict,
@@ -30,7 +32,7 @@ from llm_wiki_eval.core import (
 )
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 3
+CHECKPOINT_VERSION = 4
 """Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
 
 
@@ -52,6 +54,7 @@ _SAVED_TYPES = (
     JointVerdict,
     LLMCall,
     MisattributedClaim,
+    NotJudgedReason,
     SourceVerdict,
     Took,
     UnsupportedClaim,
@@ -60,12 +63,18 @@ _SAVED_TYPES = (
 """The only classes rebuilt from a checkpoint file; LangGraph otherwise rebuilds any it names."""
 
 
-def measured[T](llm: LLM, step: Callable[[], T]) -> tuple[T, Took]:
-    """The step's result, with the LLM calls it made and how long it ran."""
+def measured(llm: LLM, step: Callable[[], dict[str, object]]) -> dict[str, object]:
+    """What a step of the flow changes in its state: its results, or `not_judged` with the reason
+    when an LLM answer was broken, so that a resumed run does not ask again; and `took`, the LLM
+    calls it made and how long it ran."""
     calls_before = len(llm.calls_made)
     started = time.monotonic()
-    result = step()
-    return result, Took(llm.calls_made[calls_before:], time.monotonic() - started)
+    try:
+        changes = step()
+    except BrokenAnswerError as error:
+        changes = {"not_judged": error.reason}
+    took = Took(llm.calls_made[calls_before:], time.monotonic() - started)
+    return {**changes, "took": took}
 
 
 def run_key(

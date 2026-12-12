@@ -16,6 +16,8 @@ Routes after `judge`:
 - Not Found in all, again -> search the Raw Sources the Article does not link to. One supports the
   Claim -> Misattributed Claim, none -> Unsupported Claim;
 - otherwise -> done.
+
+A broken LLM answer ends the flow at any step: the Article or Claim is then not judged.
 """
 
 import operator
@@ -37,6 +39,7 @@ from llm_wiki_eval.core import (
     JudgedClaim,
     LLMCall,
     MisattributedClaim,
+    NotJudgedReason,
     SourceVerdict,
     UnsupportedClaim,
     Verdict,
@@ -50,12 +53,16 @@ class ExtractionState(TypedDict):
     path: str
     """The Article's."""
     claims: NotRequired[tuple[Claim, ...]]
+    not_judged: NotRequired[NotJudgedReason]
+    """Set instead of `claims` when an LLM answer was broken."""
     took: NotRequired[Took]
 
 
 @dataclass(frozen=True)
 class Extraction:
     claims: tuple[Claim, ...]
+    not_judged: NotJudgedReason | None
+    """Why the Article has no Claims to judge, when an LLM answer was broken."""
     calls: tuple[LLMCall, ...]
 
 
@@ -77,12 +84,13 @@ class ExtractionFlow:
         state: ExtractionState = self._checkpoints.run(
             self._graph, {"path": article.path}, article.path
         )
-        return Extraction(claims=state.get("claims", ()), calls=_calls(state))
+        return Extraction(
+            claims=state.get("claims", ()), not_judged=state.get("not_judged"), calls=_calls(state)
+        )
 
     def _extract_node(self, state: ExtractionState) -> dict[str, object]:
         article = self._articles[state["path"]]
-        claims, took = measured(self._llm, lambda: tuple(self._extractor.extract(article)))
-        return {"claims": claims, "took": took}
+        return measured(self._llm, lambda: {"claims": tuple(self._extractor.extract(article))})
 
 
 class ClaimState(TypedDict):
@@ -190,12 +198,15 @@ class ClaimFlow:
     def _compare_node(self, state: ClaimState) -> dict[str, object]:
         linked = state["linked"]
         texts = {path: self._raw_texts[path] for path in linked}
-        judgment, took = measured(
-            self._llm,
-            lambda: self._comparison.judge(state["claim"], state["article_passage"], texts),
-        )
-        joint = JointVerdict(raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason)
-        return {"joint_verdict": joint, "took": took}
+
+        def compare() -> dict[str, object]:
+            judgment = self._comparison.judge(state["claim"], state["article_passage"], texts)
+            joint = JointVerdict(
+                raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason
+            )
+            return {"joint_verdict": joint}
+
+        return measured(self._llm, compare)
 
     @staticmethod
     def _route_compared(state: ClaimState) -> str:
@@ -209,8 +220,7 @@ class ClaimFlow:
         return self._retriever.retrieve(query, state["linked"])
 
     def _reformulate_node(self, state: ClaimState) -> dict[str, object]:
-        query, took = measured(self._llm, lambda: reformulate(self._llm, state["claim"]))
-        return {"query": query, "took": took}
+        return measured(self._llm, lambda: {"query": reformulate(self._llm, state["claim"])})
 
     def _judge_node(self, state: ClaimState) -> dict[str, object]:
         passages = state.get("passages") or self._retrieve(state)
@@ -223,8 +233,7 @@ class ClaimFlow:
                 return earlier
             return self._verdict(state["claim"], passage)
 
-        verdicts, took = measured(self._llm, lambda: tuple(map(verdict, passages)))
-        return {"verdicts": verdicts, "took": took}
+        return measured(self._llm, lambda: {"verdicts": tuple(map(verdict, passages))})
 
     def _verdict(self, claim: Claim, passage: Passage) -> SourceVerdict:
         judgment = self._judge.judge(claim.text, passage.text)
@@ -258,8 +267,7 @@ class ClaimFlow:
             verdicts = (self._verdict(claim, passage) for passage in passages)
             return next((each for each in verdicts if each.verdict is Verdict.SUPPORTED), None)
 
-        support, took = measured(self._llm, first_support)
-        return {"supported_elsewhere": support, "took": took}
+        return measured(self._llm, lambda: {"supported_elsewhere": first_support()})
 
     @staticmethod
     def _route_search(state: ClaimState) -> str:

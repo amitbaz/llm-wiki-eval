@@ -30,6 +30,9 @@ _VERDICT_NAMES = {
 _NOT_JUDGED_REASONS = {
     NotJudgedReason.NO_RAW_LINK: "It has no Raw Link.",
     NotJudgedReason.NO_EXISTING_RAW_SOURCE: "None of its Raw Links leads to a Raw Source.",
+    NotJudgedReason.CUT_OFF_ANSWER: "The LLM's answer was cut off.",
+    NotJudgedReason.REFUSED_ANSWER: "The LLM refused to answer.",
+    NotJudgedReason.UNREADABLE_ANSWER: "The LLM's answer could not be read.",
 }
 
 
