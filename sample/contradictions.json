@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "contradictions": [
+    {
+      "statement": "To see it, start the app with `npm run start`.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "after": "The tutorial itself only shows the results in an alert dialog.",
+      "supported_by": {
+        "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+        "quote": "To view the application, run `npm run start` in a command line"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+        "quote": "To view the application, run `npm run dev` in a command line"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "The style sheet to import is `survey-core/defaultV2.min.css`.",
+      "article": "wiki/surveyjs/react-getting-started.md",
+      "after": "Importing the Form Library style sheet applies the Default theme.",
+      "supported_by": {
+        "raw_source": "raw/surveyjs/2024-08-20-react-form-library-v1.md",
+        "quote": "import the Form Library style sheet:\n\n```js\nimport 'survey-core/defaultV2.min.css';"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/surveyjs/2026-02-12-react-form-library-v2.md",
+        "quote": "import the Form Library style sheet:\n\n```js\n// components/Survey.tsx\nimport 'survey-core/survey-core.css';"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "For example, `dateDiff` takes two dates and an interval, which must be `\"days\"`, `\"months\"` or `\"years\"`.",
+      "article": "wiki/surveyjs/expressions.md",
+      "after": "One expression can call several functions, and functions take arguments.",
+      "supported_by": {
+        "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+        "quote": "dateDiff(fromDate: any, toDate: any, interval: \"days\" | \"months\" | \"years\"): number"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+        "quote": "dateDiff(fromDate: any, toDate: any, interval: \"days\" | \"hours\" | \"minutes\" | \"seconds\" | \"months\" | \"years\"): number"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "The function `maxInArray` also always returns a number.",
+      "article": "wiki/surveyjs/expressions.md",
+      "after": "- **Numeric**: evaluates to a number, for example `sum({total1}, {total2})`.",
+      "supported_by": {
+        "raw_source": "raw/surveyjs/2024-12-30-conditional-logic-and-dynamic-texts-v1.md",
+        "quote": "maxInArray(question: expression, dataFieldName: string, filter?: expression): number"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/surveyjs/2026-05-18-conditional-logic-and-dynamic-texts-v2.md",
+        "quote": "maxInArray(question: expression, valueField: string, returnFieldOrFilter?: string | expression, filter?: expression): number | string"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "From Mars, a message can take up to 45 minutes to arrive.",
+      "article": "wiki/mars-analog/communication-delay.md",
+      "after": "On the space station, help from the ground is available almost at once.",
+      "supported_by": {
+        "raw_source": "raw/mars-analog/2026-10-19-mars-crew-marks-one-year-inside-habitat.md",
+        "quote": "communication delays lasting up to 45 minutes each way"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md",
+        "quote": "Any information sent at the speed of light could take somewhere on the order of three to twenty-three minutes one way"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "On Mars, a message would need at least 13 minutes to arrive.",
+      "article": "wiki/mars-analog/selecting-an-analog-crew.md",
+      "after": "The aim was independence, because help from the ground would be [slow to arrive](communication-delay.md).",
+      "supported_by": {
+        "raw_source": "raw/mars-analog/2025-12-05-hwhap-transcript-chapea-mission-2.md",
+        "quote": "When astronauts go to Mars, you’re going to have a time delay that’s anywhere between 13 to 22 minutes."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/mars-analog/2026-10-23-hwhap-transcript-chapea-2-audio-log-4.md",
+        "quote": "Any information sent at the speed of light could take somewhere on the order of three to twenty-three minutes one way"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "A fault about 14,000 km long, roughly a third of the way around the planet, would be enough for a magnitude 10 earthquake.",
+      "article": "wiki/earthquakes/earthquake-magnitude.md",
+      "after": "The largest earthquake ever recorded was a magnitude 9.5 on May 22, 1960 in Chile, on a fault almost 1,000 miles long.",
+      "supported_by": {
+        "raw_source": "raw/earthquakes/earthquake-magnitude-energy-release-and-shaking-intensity.md",
+        "quote": "You would need ~14,000km fault length, with a seismogenic thickness averaging 40km (width of 100km), to slip and average of 30m to produce an Mw 10."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/earthquakes/can-megaquakes-really-happen-a-magnitude-10-or-larger.md",
+        "quote": "No fault long enough to generate a magnitude 10 earthquake is known to exist, and if it did, it would extend around most of the planet."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "The value of the `license` key is a table.",
+      "article": "wiki/python-packaging/project-metadata.md",
+      "after": "Anything left for a tool to fill in must be listed as dynamic.",
+      "supported_by": {
+        "raw_source": "raw/python-packaging/2020-06-22-pep-0621-storing-project-metadata-in-pyproject-toml.md",
+        "quote": "``license``\n'''''''''''\n- Format: Table"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/python-packaging/2019-08-15-pep-0639-improving-license-clarity-with-better-package-metad.md",
+        "quote": "``license`` key in the ``[project]`` table is defined to contain a top-level\nstring value."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "statement": "When it is missing, the repository has no separate metadata for that file.",
+      "article": "wiki/python-packaging/package-index-api.md",
+      "after": "If the attribute is missing, tools download the package as before.",
+      "supported_by": {
+        "raw_source": "raw/python-packaging/2021-05-10-pep-0658-serve-distribution-metadata-in-the-simple-repositor.md",
+        "quote": "The attribute's absence\nindicates that a separate metadata entry is not available for the\ndistribution"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/python-packaging/2022-05-04-pep-0691-json-based-simple-api-for-python-package-indexes.md",
+        "quote": "If this key is missing then the metadata file may or may not exist."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    }
+  ]
+}

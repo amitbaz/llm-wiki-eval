@@ -1,0 +1,441 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "claim": "Near the coast, a tsunami slows to 20 to 30 miles per hour.",
+      "article": "wiki/ocean/tsunamis.md",
+      "article_quote": "Near the coast it slows to 20 to 30 miles per hour",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source says tsunami waves slow down when they reach the coast and gives the same speed.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/2022-03-20-tsunami-support-nop54.md",
+          "quote": "When waves reach the coast, they do slow down, but still can move onshore at speeds of 20 to 30 miles per hour."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Meteotsunamis of two feet or more happen about once a year along the U.S. East Coast.",
+      "article": "wiki/ocean/meteotsunamis.md",
+      "article_quote": "Events of two feet or more, which can do harm, happen about once a year.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The study's author calls events of two feet or more potentially hazardous and says they happen once a year or so.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/2019-07-10-meteotsunamis.md",
+          "quote": "When you look at potentially hazardous events, those were probably, say, two feet or more. Those might happen once a year or so."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "At Narragansett Bay, the state required sewage treatment plants to cut nutrients by 50 percent.",
+      "article": "wiki/ocean/ocean-dead-zones.md",
+      "article_quote": "After a fish kill the state required treatment plants to cut nutrients by 50 percent.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source gives the same rule and the same percentage.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/2018-02-22-hypoxia-nop13.md",
+          "quote": "the state imposed regulations on sewage treatment plants to reduce nutrient loading by 50 percent"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Tested on Honolulu in 2020, NOAA's monthly outlook predicted 40 of the 46 flood days one month ahead.",
+      "article": "wiki/ocean/high-tide-flooding.md",
+      "article_quote": "Tested on Honolulu in 2020, it predicted 40 of the 46 flood days one month ahead.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source gives the same two numbers and the same lead time.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/high-tide-flooding-nop77.md",
+          "quote": "we were able to predict 40 out of the 46 flood days accurately with one month lead time"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Lionfish have no venom sac at the base of their spines.",
+      "article": "wiki/ocean/invasive-lionfish.md",
+      "article_quote": "there is no sac at the base, as is often said",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source says there is no such sac, although people commonly say there is.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/lionfish-dds29.md",
+          "quote": "There is no venomous sac at the base of the spine as is commonly said."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Testing every harvested beach in Alaska is impossible.",
+      "article": "wiki/ocean/algal-bloom-forecasts.md",
+      "article_quote": "Alaska's coastline is longer than that of the lower 48 states combined, so testing every harvested beach is impossible.",
+      "comparative": false,
+      "verdict": "not_found",
+      "reason": "The source says only that it is very difficult to monitor more than a small number of the shellfish beds that are harvested. No linked source says it is impossible.",
+      "evidence": [
+        {
+          "raw_source": "raw/ocean/hab-forecasting-nop82.md",
+          "quote": "it is very difficult to effectively monitor more than a small number of shellfish beds that are harvested"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "In Kubernetes v1.36, ephemeral containers are not supported on static Pods.",
+      "article": "wiki/kubernetes/ephemeral-containers.md",
+      "article_quote": "It is not supported on static Pods, according to the v1.36 documentation.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "A note in the v1.36 documentation says so.",
+      "evidence": [
+        {
+          "raw_source": "raw/kubernetes/2024-01-19-ephemeral-containers-v1-36.md",
+          "quote": "Ephemeral containers are not supported by [static pods]"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "To avoid clock differences, the v1.21 documentation says NTP is required on all nodes, while the v1.36 documentation only warns about the risk.",
+      "article": "wiki/kubernetes/cleaning-up-finished-jobs.md",
+      "article_quote": "The v1.21 documentation says NTP is required on all nodes to avoid this. The v1.36 documentation only warns about the risk.",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The v1.21 page says that running NTP is required. The v1.36 page has the same warning about clocks but does not mention NTP anywhere.",
+      "evidence": [
+        {
+          "raw_source": "raw/kubernetes/2021-02-26-ttlafterfinished-v1-21.md",
+          "quote": "In Kubernetes, it's required to run NTP on all nodes"
+        },
+        {
+          "raw_source": "raw/kubernetes/2024-10-14-ttlafterfinished-v1-36.md",
+          "quote": "Clocks aren't always correct, but the difference should be\nvery small. Please be aware of this risk when setting a non-zero TTL."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "In-place Pod resize is useful for databases.",
+      "article": "wiki/kubernetes/in-place-pod-resize.md",
+      "article_quote": "databases and other stateful services, for which a restart is costly",
+      "comparative": false,
+      "verdict": "not_found",
+      "reason": "The posts say that restarts disrupt stateful services, batch jobs and similar workloads, but none of them mentions databases.",
+      "evidence": [
+        {
+          "raw_source": "raw/kubernetes/2025-12-19-blog-ippr-goes-ga.md",
+          "quote": "For stateful services, batch jobs, or latency-sensitive\nworkloads, this was an incredibly disruptive operation."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Under the Kubernetes release policy of 2021, the first release of the year starts in the second or third week of January.",
+      "article": "wiki/kubernetes/release-cadence-and-support.md",
+      "article_quote": "The first release of the year starts in the second or third week of January.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The policy quoted in the 2021 post says so.",
+      "evidence": [
+        {
+          "raw_source": "raw/kubernetes/2021-07-20-blog-kubernetes-release-cadence.md",
+          "quote": "The first Kubernetes release of a calendar year should start at the second or third\n   week of January"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "A code sent by text message is the best-known example of out-of-band authentication.",
+      "article": "wiki/digital-identity/out-of-band-authentication.md",
+      "article_quote": "A code sent by text message is the best-known example.",
+      "comparative": false,
+      "verdict": "not_found",
+      "reason": "The sources list text messages (SMS) as one way to send the code, but do not say which example is best known.",
+      "evidence": [
+        {
+          "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-authenticators.md",
+          "quote": "This method SHALL only be used if a secret is being sent from the verifier to the out-of-band device via the PSTN (SMS or voice)."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Revision 3 allows a randomly assigned secret of only 6 characters, which may be all digits.",
+      "article": "wiki/digital-identity/passwords.md",
+      "article_quote": "Revision 3 also lets a service assign a random secret of only 6 characters, which may be all digits.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source sets a minimum of 6 characters for randomly chosen secrets and allows them to be entirely numeric.",
+      "evidence": [
+        {
+          "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-authenticators.md",
+          "quote": "Memorized secrets chosen randomly by the CSP or verifier SHALL be at least 6 characters in length and MAY be entirely numeric."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Revision 4 allows at most 50 failed biometric attempts in total, or 100 when presentation attack detection (PAD) is in place.",
+      "article": "wiki/digital-identity/biometrics.md",
+      "article_quote": "up to 50 failures in total, or 100 with PAD",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source gives the same two overall limits.",
+      "evidence": [
+        {
+          "raw_source": "raw/digital-identity/sp-800-63b-rev4-authenticators.md",
+          "quote": "with an overall limit of no more than 50 consecutive failed authentication attempts or 100 if PAD is implemented"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Revision 3 requires phishing resistance only at AAL3, while Revision 4 also requires services to offer a phishing-resistant option at AAL2.",
+      "article": "wiki/digital-identity/authentication-assurance-levels.md",
+      "article_quote": "Revision 3 calls this verifier impersonation resistance and requires it only at AAL3. Revision 4 also requires services to offer at least one phishing-resistant option at AAL2.",
+      "comparative": true,
+      "verdict": "supported",
+      "reason": "The Revision 3 summary table, whose columns are AAL1, AAL2 and AAL3, lists verifier-impersonation resistance as required only in the last one. Revision 4 requires a phishing-resistant option at AAL2.",
+      "evidence": [
+        {
+          "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-aal.md",
+          "quote": "**Verifier-impersonation resistance** | Not required | Not required | Required |"
+        },
+        {
+          "raw_source": "raw/digital-identity/sp-800-63b-rev4-aal.md",
+          "quote": "Verifiers **SHALL** offer at least one phishing-resistant authentication option at AAL2"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "RFC 3185 and RFC 3425 give the same basic reason why such traits do not work with `dyn`: a `dyn` type must name all associated types, and this one has no name.",
+      "article": "wiki/rust-language/async-fn-in-traits.md",
+      "article_quote": "Both RFCs give the same basic reason: a `dyn` type must name all associated types, and this one has no name.",
+      "comparative": true,
+      "verdict": "not_found",
+      "reason": "Only RFC 3425 gives this reason. RFC 3185 says that the topic is complex and links to another document for the details.",
+      "evidence": [
+        {
+          "raw_source": "raw/rust-language/2023-04-27-rfc-3425-return-position-impl-trait-in-traits.md",
+          "quote": "This is because dyn types currently require that all associated types are named, and the `$` type cannot be named."
+        },
+        {
+          "raw_source": "raw/rust-language/2021-10-13-rfc-3185-static-async-fn-in-trait.md",
+          "quote": "Supporting async fn and dyn is a complex topic -- you can read the details on the [dyn traits]"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Among packages published since the start of 2023, 13.8% declared a minimum supported Rust version.",
+      "article": "wiki/rust-language/minimum-supported-rust-version.md",
+      "article_quote": "Among packages published since the start of 2023, the share was 13.8%.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source gives the same share for packages uploaded since the start of 2023.",
+      "evidence": [
+        {
+          "raw_source": "raw/rust-language/2023-11-14-rfc-3537-msrv-resolver.md",
+          "quote": "When limiting to the 61,758 \"recently\" published packages (an upload since the start of 2023),\nonly 8,550 (13.8%) have the field set."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "`cargo fix --edition` rewrites code so that it works in both the old and the new Rust edition.",
+      "article": "wiki/rust-language/editions.md",
+      "article_quote": "It rewrites the code so that it works in both the old and the new edition.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The source says the same about the code that the command produces.",
+      "evidence": [
+        {
+          "raw_source": "raw/rust-language/2021-02-19-rfc-3085-edition-2021.md",
+          "quote": "Instead, it produces code that works in both the old and the new edition."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "11 federal appeals courts apply the discovery rule to copyright claims.",
+      "article": "wiki/supreme-court/copyright-damages.md",
+      "article_quote": "11 federal appeals courts use the discovery rule",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The opinion counts 11 Courts of Appeals that apply it.",
+      "evidence": [
+        {
+          "raw_source": "raw/supreme-court/2024-05-09-warner-chappell-opinion.md",
+          "quote": "the many Courts of Appeals applying a copyright discovery rule (11 at last count)"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "A person with 25 or more foreign accounts need only report how many there are, unless the Treasury asks for details.",
+      "article": "wiki/supreme-court/foreign-account-penalties.md",
+      "article_quote": "A person with 25 or more accounts need only report how many there are, unless the Treasury asks for details.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The opinion says such a person need only give the total number of accounts. The syllabus adds that the Secretary of the Treasury may ask for more.",
+      "evidence": [
+        {
+          "raw_source": "raw/supreme-court/2023-02-28-bittner-opinion.md",
+          "quote": "individuals with 25 or more accounts need only check a box and disclose the total number of accounts"
+        },
+        {
+          "raw_source": "raw/supreme-court/2023-02-28-bittner-syllabus.md",
+          "quote": "with 25 or more accounts do not need to list each account or provide account-specific details unless the Secretary requests more “detailed information.”"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "McElrath asked the Georgia Supreme Court to cancel only his felony-murder conviction.",
+      "article": "wiki/supreme-court/inconsistent-verdicts.md",
+      "article_quote": "McElrath asked the Georgia Supreme Court to cancel only the conviction.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The opinion says that he had requested only this, but that the court cancelled both murder verdicts.",
+      "evidence": [
+        {
+          "raw_source": "raw/supreme-court/2024-02-21-mcelrath-opinion.md",
+          "quote": "But instead of vacating only the felony-murder conviction, as McElrath had requested, the State Supreme Court vacated both the malice-murder and felony-murder verdicts."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "At Diaz's trial, a car specialist testified that a driver would almost certainly not have known about the drugs.",
+      "article": "wiki/supreme-court/expert-testimony-on-mental-state.md",
+      "article_quote": "a car specialist testified that a driver would almost certainly not have known about the drugs",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The concurring opinion describes the testimony in the same words.",
+      "evidence": [
+        {
+          "raw_source": "raw/supreme-court/2024-06-20-diaz-jackson-concurring.md",
+          "quote": "Diaz called an automobile specialist who testified that a driver of her particular car would almost certainly not know that it contained drugs."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    }
+  ]
+}
