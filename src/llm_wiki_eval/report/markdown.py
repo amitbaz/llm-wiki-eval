@@ -29,7 +29,7 @@ _VERDICT_NAMES = {
 
 _NOT_JUDGED_REASONS = {
     NotJudgedReason.NO_RAW_LINK: "It has no Raw Link.",
-    NotJudgedReason.NO_EXISTING_RAW_SOURCE: "None of its Raw Links leads to an existing Raw Source.",
+    NotJudgedReason.NO_EXISTING_RAW_SOURCE: "None of its Raw Links leads to a Raw Source.",
 }
 
 
