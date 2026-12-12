@@ -6,8 +6,19 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Added
+
+- `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
+  faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
+  every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+
 ### Changed
 
+- `bench --labels` makes the same comparison instead of only counting the labels, which adds at
+  least one LLM call per label. `labels` in `bench.json` has new fields for it, and the disagreements
+  are in `judge-results.md` ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- A labels file is refused when a label's Article links to no Raw Source, since there is nothing to
+  judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 

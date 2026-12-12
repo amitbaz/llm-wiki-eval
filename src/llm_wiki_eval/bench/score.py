@@ -9,7 +9,7 @@ from typing import Literal
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.baseline import BaselineResult
-from llm_wiki_eval.bench.labels import LabelsSummary
+from llm_wiki_eval.bench.judge_score import JudgeScore
 from llm_wiki_eval.bench.sentences import line_spans
 from llm_wiki_eval.core import (
     BlendedContradiction,
@@ -134,8 +134,9 @@ class BenchResults(FrozenModel):
     seed: int
     faults_per_type: int
     runs: tuple[BenchRun, ...]
-    labels: LabelsSummary | None = None
-    """The human-verified Labeled Claims of the Wiki; None when the run was given none."""
+    labels: JudgeScore | None = None
+    """How the judge did on the human-verified Labeled Claims of the Wiki; None when the run
+    was given none."""
 
 
 def _detection(finding: Finding) -> Detection | None:

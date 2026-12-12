@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     AnswerKey,
     Baseline,
     BaselineResult,
@@ -22,12 +23,12 @@ from llm_wiki_eval.bench import (
     labeled_cases,
     plant,
     read_labels,
+    render_judge_results,
     run_baseline,
     score,
     score_baseline,
     score_clean,
     score_judge,
-    summarize_labels,
     unverified_labels,
 )
 from llm_wiki_eval.checks import (
@@ -53,7 +54,7 @@ from llm_wiki_eval.core import (
     RetrievalMode,
     RunUsage,
 )
-from llm_wiki_eval.report import write_json, write_report
+from llm_wiki_eval.report import write_json, write_report, write_text
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     HybridRetriever,
@@ -175,14 +176,15 @@ def judge_labels(
     providers: Providers,
     output_dir: Path = DEFAULT_JUDGE_DIR,
     layout: Layout = DEFAULT_LAYOUT,
+    progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> JudgeResults | None:
     """Measure the judge alone: compare its Verdict with that of each Labeled Claim.
 
     The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
-    searched for. Writes `judge-results.json`. The labels are refused, and
-    `confirm` is given the estimate, as in `bench`.
+    searched for. Writes `judge-results.json` and `judge-results.md`. The labels are
+    refused, and `confirm` is given the estimate, as in `bench`.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
@@ -195,16 +197,19 @@ def judge_labels(
         return None
     judging("Labeled Claims")
     results = JudgeResults(
-        wiki=str(wiki_root), model=providers.llm.name, labels=_judge_cases(cases, providers.llm)
+        wiki=str(wiki_root),
+        model=providers.llm.name,
+        labels=_judge_cases(cases, providers.llm, progress),
     )
     write_json(results, output_dir / "judge-results.json")
+    write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
     return results
 
 
-def _judge_cases(cases: Sequence[JudgeCase], llm: LLM) -> JudgeScore:
+def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> JudgeScore:
     calls_before = len(llm.calls_made)
     started = time.monotonic()
-    judged = judge_cases(llm, cases)
+    judged = judge_cases(llm, cases, progress)
     usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
     return score_judge(cases, judged, usage)
 
@@ -417,8 +422,9 @@ def bench(
     `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
-    before any LLM call unless all are valid and verified by a human.
+    in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
+    `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
+    human. Their disagreements are also written to `judge-results.md`.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
     """
@@ -430,7 +436,7 @@ def bench(
             )
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
-    labels = summarize_labels(_verified_labels(labels_file, wiki)) if labels_file else None
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
     corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
     if not corruption.key.faults:
         raise CheckError(
@@ -459,10 +465,19 @@ def bench(
                     for copied in copies.values()
                     if baseline
                     for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
-                ),
+                )
+                + expected_judge_calls(cases),
             )
             if not confirm(expected):
                 return None
+
+        # First, since it is quick: a problem with the judge shows before the long part.
+        labels: JudgeScore | None = None
+        if cases:
+            judging("Labeled Claims")
+            labels = _judge_cases(cases, providers.llm, progress)
+            tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
+            write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
         structural: Check = StructuralCheck()
         runs: list[BenchRun] = []

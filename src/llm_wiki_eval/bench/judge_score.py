@@ -10,7 +10,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 from llm_wiki_eval.bench.labels import Evidence, LabelsDocument
-from llm_wiki_eval.checks import VERDICT_TOKENS, expected_tokens, line_of, linked_raw_sources
+from llm_wiki_eval.checks import (
+    VERDICT_TOKENS,
+    Progress,
+    expected_tokens,
+    line_of,
+    linked_raw_sources,
+)
 from llm_wiki_eval.core import (
     LLM,
     Claim,
@@ -146,8 +152,11 @@ def expected_judge_calls(cases: Iterable[JudgeCase]) -> tuple[LLMCall, ...]:
     return tuple(LLMCall(expected_tokens(each), VERDICT_TOKENS) for each in chars)
 
 
-def judge_cases(llm: LLM, cases: Iterable[JudgeCase]) -> tuple[JudgedClaim, ...]:
-    """The judge's Verdicts on each Claim, in order."""
+def judge_cases(
+    llm: LLM, cases: Sequence[JudgeCase], progress: Progress
+) -> tuple[JudgedClaim, ...]:
+    """The judge's Verdicts on each Claim, in order. `progress` is told of each Claim as if it were
+    an Article of its own."""
     judge, comparison = Judge(llm), ComparisonJudge(llm)
 
     def judged(case: JudgeCase) -> JudgedClaim:
@@ -168,7 +177,11 @@ def judge_cases(llm: LLM, cases: Iterable[JudgeCase]) -> tuple[JudgedClaim, ...]
             )
         return JudgedClaim(claim=case.claim, verdicts=tuple(verdicts))
 
-    return tuple(map(judged, cases))
+    results: list[JudgedClaim] = []
+    for number, case in enumerate(cases, start=1):
+        progress.article_started(case.claim.location.path, number, len(cases))
+        results.append(judged(case))
+    return tuple(results)
 
 
 def score_judge(

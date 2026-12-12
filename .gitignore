@@ -11,6 +11,9 @@ llm-wiki-eval-report/
 # default bench output directory
 llm-wiki-eval-bench/
 
+# default labels judge output directory
+llm-wiki-eval-judge/
+
 # saved by the label-claims review page; the result goes into the labels file
 labels-review.json
 

@@ -44,6 +44,7 @@ def replay() -> None:
         show_evaluation,
         terminal,
     )
+    from llm_wiki_eval.cli.wording import describe_estimate
     from llm_wiki_eval.core import FindingsDocument
     from llm_wiki_eval.retrieval import largest_passage
     from llm_wiki_eval.wiki import load_wiki
@@ -64,7 +65,7 @@ def replay() -> None:
     for letter in "llm-wiki-eval eval sample":
         say(letter, 0.04)
     say("\n", 0.3)
-    show_estimate(console, expected, document.model)
+    show_estimate(console, describe_estimate(expected, document.model))
     say("Judge these Articles? [y/N] ", 1.8)
     say("y\n", 0.4)
     with LiveProgress(console, "eval sample") as progress:
