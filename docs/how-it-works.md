@@ -114,7 +114,7 @@ the 3 largest chunks of each Raw Source.
 
 When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
 Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of
-them. In one run on the sample wiki the share was 31 of 214. A wiki whose Articles compare their
+them. In one run on the sample wiki, when it had 6 Articles, the share was 31 of 214. A wiki whose Articles compare their
 sources more often costs more than the estimate says, and one that rarely does costs less.
 
 It leaves out:

@@ -16,7 +16,7 @@ CLAIMS_PER_SENTENCE = 1.5
 """A sentence often holds more than one Claim; erring high keeps the estimate on the safe side."""
 COMPARATIVE_SHARE = 0.15
 """The share of Claims taken to be comparative in an Article with two or more linked Raw Sources.
-In the recorded `eval` of the sample Wiki it was 31 of 214."""
+In the recorded `eval` of the 6-Article sample Wiki it was 31 of 214."""
 CHARS_PER_TOKEN = 4
 EXTRACTED_TOKENS_PER_CLAIM = 50
 """A Claim and its quote, as structured output."""

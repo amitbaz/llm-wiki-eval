@@ -1,5 +1,9 @@
 # Results on the sample wiki
 
+> **Made with the 6-Article version of the sample.** The [sample wiki](../../sample/README.md) has since
+> grown to 33 Articles on five topics. These runs cover only its SurveyJS Articles, which have not
+> changed. The commands below now judge all 33 Articles, so they cost more and give other numbers.
+
 Two runs on the [sample wiki](../../sample/README.md) show what the evaluator finds and how far to
 trust it:
 

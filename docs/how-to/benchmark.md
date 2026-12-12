@@ -64,7 +64,9 @@ the unmodified copy is judged only once:
 uv run llm-wiki-eval bench sample --seed 1,2,3
 ```
 
-If the Wiki has room for fewer, `bench` plants what fits and prints a note.
+If the Wiki has room for fewer, `bench` plants what fits and prints a note. The sample wiki has room for
+11 removed `Status: Disputed` blocks and at least 60 of each other type, so `--faults-per-type 47`
+plants 152 faults.
 
 ## Compare with Ragas
 

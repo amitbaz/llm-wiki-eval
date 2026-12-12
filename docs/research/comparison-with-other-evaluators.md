@@ -2,6 +2,7 @@
 
 Design review, 2026-12-12. Sources are code, official docs, papers and model cards. No model was run.
 Each weakness is marked **proven** (seen in our code or recorded runs), **likely** or **speculative**.
+"The sample" here is its first version: 6 Articles, with two sources each and no transcripts.
 
 Terms used below:
 

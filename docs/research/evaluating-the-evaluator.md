@@ -1,7 +1,8 @@
 # Evaluating the evaluator
 
 How published work handles six questions about our Benchmark, judge and Claim extraction, and what we
-should do. Researched on 2026-12-12. No paid LLM calls were made.
+should do. Researched on 2026-12-12. No paid LLM calls were made. "The sample" here is its first version,
+with 6 Articles.
 
 Each recommendation is marked **[source]** (a source says it directly), **[inferred]** (we reason from
 sources) or **[ours]** (our own judgment).

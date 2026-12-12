@@ -23,6 +23,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Changed
 
+- The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.75. The
+  published results are from the 6-Article version
+  ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
   them, replace `seed` with `seeds`, a list
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
@@ -37,8 +41,8 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 ### Fixed
 
 - The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
-  against the whole text of all linked Raw Sources. For the sample wiki it says about $0.17 instead of
-  $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
+  against the whole text of all linked Raw Sources. For the 6-Article sample wiki it says about $0.17
+  instead of $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
 
 ## 0.1.0 - 2026-12-12
 

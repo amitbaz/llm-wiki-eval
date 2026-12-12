@@ -18,7 +18,7 @@ Run every command below from this folder.
 
 ## 2. Check the sample wiki
 
-The repository includes a small wiki about SurveyJS. Copy it, so that you can change it freely:
+The repository includes a wiki of 33 Articles on five topics. Copy it, so that you can change it freely:
 
 ```sh
 cp -R sample /tmp/my-wiki
@@ -38,10 +38,13 @@ uv run llm-wiki-eval check /tmp/my-wiki
 It draws a panel with the result, and prints below it:
 
 ```text
-0 findings. Report: llm-wiki-eval-report/report.md
+9 findings. Report: llm-wiki-eval-report/report.md
 ```
 
-Every link to a Raw Source works, and every number, date and long quote is in the sources.
+Every link to a Raw Source works. The 9 Findings are dates, a number and quotes that are not in the
+sources letter for letter, such as a date written `2024-09-18` where the source spells out the month.
+[The sample wiki README](../sample/README.md#what-check-reports) explains each one. They stay, because
+an LLM wrote these Articles and nobody corrected them.
 
 ## 3. Break it
 
@@ -61,12 +64,13 @@ uv run llm-wiki-eval check /tmp/my-wiki
 The panel counts each kind of Finding, and below it:
 
 ```text
-3 findings. Report: llm-wiki-eval-report/report.md
+12 findings. Report: llm-wiki-eval-report/report.md
 ```
 
 ## 4. Read the report
 
-Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file:
+Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file. Among the 9
+from before are three new ones:
 
 ```markdown
 ### raw/surveyjs/2024-11-13-store-survey-results-v1.md
@@ -82,7 +86,7 @@ Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem 
 - **Structural Defect: broken Raw Link** (line 4): `../../raw/surveyjs/store-survey-results-v1.md` points to no existing Raw Source.
 ```
 
-You made two mistakes and got three Findings, because the broken link left its Raw Source with no
+You made two mistakes and got three new Findings, because the broken link left its Raw Source with no
 Article linking to it. One repair will clear both.
 
 ## 5. Repair it
@@ -93,7 +97,7 @@ Undo your two edits, then check once more:
 uv run llm-wiki-eval check /tmp/my-wiki
 ```
 
-It reports `0 findings` again.
+It reports `9 findings` again.
 
 ## 6. Judge an Article with an LLM
 
@@ -102,7 +106,7 @@ API key and judge one Article:
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
-uv run llm-wiki-eval eval /tmp/my-wiki --max-articles 1 --output /tmp/my-wiki-eval
+uv run llm-wiki-eval eval /tmp/my-wiki --articles 'wiki/surveyjs/accessing-survey-results.md' --output /tmp/my-wiki-eval
 ```
 
 Before any LLM call, it prints an estimate and asks:
@@ -129,7 +133,7 @@ Type `y`. The first run also downloads an embedding model of about 70 MB.
 ## 7. Judge the judge
 
 Open `/tmp/my-wiki-eval/report.md`. An LLM wrote the Verdicts, so your Findings can differ a little
-from the ones here, which come from a run on the whole sample wiki.
+from the ones here, which come from a run on all the SurveyJS Articles.
 
 The Article's **Faithfulness Score** is the share of its Claims that its linked Raw Sources support.
 In that run it was 96%, from 28 Claims.
