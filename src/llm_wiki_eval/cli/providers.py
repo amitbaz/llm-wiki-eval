@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import anthropic
-from anthropic.types import Message, TextBlockParam
+from anthropic.types import Message, MessageParam, OutputConfigParam, TextBlockParam
 from pydantic import BaseModel, ValidationError
 
 from llm_wiki_eval.checks import Estimate
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 _MAX_TOKENS = 16_000
+"""Of an answer and the thinking before it, which the model does not show."""
 
 
 LONG_PROMPT_TOKENS = 100_000
@@ -65,6 +66,15 @@ PRICES = {
 }
 """From https://platform.claude.com/docs/en/about-claude/pricing and, for the cache,
 https://platform.claude.com/docs/en/build-with-claude/prompt-caching, December 2026."""
+
+
+def _most_tokens(model: str) -> int:
+    """The highest `max_tokens` to ask this model for. More than it allows is an error.
+
+    From https://platform.claude.com/docs/en/models/overview, December 2026: 128K for every model
+    with a price here, and 64K for older ones."""
+    return 128_000 if model in PRICES else 64_000
+
 
 SECONDS_PER_CALL = 0.7
 """Rough time to first token of one call, for duration estimates."""
@@ -129,12 +139,18 @@ _LONGEST_WAIT = 300
 """Not worth it to wait for longer, even if the API says so."""
 
 
+_STATUS_OF = {"rate_limit_error": 429, "overloaded_error": 529, "api_error": 500}
+"""The status of an error that comes in the middle of a streamed answer, which began with a 200."""
+
+
 def _wait_before_retry(error: anthropic.APIError, failures: int) -> float | None:
     """The seconds to wait after this many failures of one call; None to give up."""
     asked: float | None = None
     waits: tuple[float, ...] = _ERROR_WAITS
     if isinstance(error, anthropic.APIStatusError):
         status, headers = error.status_code, error.response.headers
+        if status == 200:
+            status = _STATUS_OF.get(error.type or "", status)
         if status in (429, 529):
             waits = _BUSY_WAITS
         elif status < 500 and status not in (408, 409):
@@ -168,6 +184,19 @@ def _content(prompt: str, shared: str) -> str | list[TextBlockParam]:
     ]
 
 
+def _tokens(message: Message) -> LLMCall:
+    usage = message.usage
+    written = usage.cache_creation_input_tokens or 0
+    read = usage.cache_read_input_tokens or 0
+    return LLMCall(
+        # The API's own count leaves out what was written or read.
+        input_tokens=usage.input_tokens + written + read,
+        output_tokens=usage.output_tokens,
+        cache_write_tokens=written,
+        cache_read_tokens=read,
+    )
+
+
 class AnthropicLLM:
     """A Claude model through the Anthropic API, with structured outputs."""
 
@@ -192,19 +221,10 @@ class AnthropicLLM:
         with self._making_client:
             # One for all threads, which share its connections.
             client = self._client = self._client or anthropic.Anthropic()
-        message = self._ask(client, prompt, schema, shared)
-        usage = message.usage
-        written = usage.cache_creation_input_tokens or 0
-        read = usage.cache_read_input_tokens or 0
-        self._log.calls.append(
-            LLMCall(
-                # The API's own count leaves out what was written or read.
-                input_tokens=usage.input_tokens + written + read,
-                output_tokens=usage.output_tokens,
-                cache_write_tokens=written,
-                cache_read_tokens=read,
-            )
-        )
+        message = self._ask(client, prompt, schema, shared, _MAX_TOKENS)
+        if message.stop_reason == "max_tokens":
+            # Only now, so that a model that repeats itself seldom gets to do so at length.
+            message = self._ask(client, prompt, schema, shared, _most_tokens(self._model))
         if reason := _BROKEN_BY.get(message.stop_reason or ""):
             raise BrokenAnswerError(reason)
         text = "".join(block.text for block in message.content if block.type == "text")
@@ -214,31 +234,50 @@ class AnthropicLLM:
             raise BrokenAnswerError(NotJudgedReason.UNREADABLE_ANSWER) from error
 
     def _ask(
-        self, client: anthropic.Anthropic, prompt: str, schema: type[BaseModel], shared: str
+        self,
+        client: anthropic.Anthropic,
+        prompt: str,
+        schema: type[BaseModel],
+        shared: str,
+        max_tokens: int,
     ) -> Message:
-        """Retries here and not in the client, which gives up on a busy API within seconds."""
+        """One answer, its tokens counted.
+
+        Retries here and not in the client, which gives up on a busy API within seconds."""
         # Not `messages.parse`: on a cut-off answer it raises before the tokens can be counted.
-        create = client.with_options(max_retries=0).messages.create
+        messages = client.with_options(max_retries=0).messages
+        question: list[MessageParam] = [{"role": "user", "content": _content(prompt, shared)}]
+        output: OutputConfigParam = {
+            "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+        }
         failures = 0
         while True:
             try:
-                return create(
-                    model=self._model,
-                    max_tokens=_MAX_TOKENS,
-                    messages=[{"role": "user", "content": _content(prompt, shared)}],
-                    output_config={
-                        "format": {
-                            "type": "json_schema",
-                            "schema": anthropic.transform_schema(schema),
-                        }
-                    },
-                )
+                if max_tokens == _MAX_TOKENS:
+                    message = messages.create(
+                        model=self._model,
+                        max_tokens=max_tokens,
+                        messages=question,
+                        output_config=output,
+                    )
+                else:
+                    # The client refuses a limit that may take over 10 minutes, unless streamed.
+                    with messages.stream(
+                        model=self._model,
+                        max_tokens=max_tokens,
+                        messages=question,
+                        output_config=output,
+                    ) as stream:
+                        message = stream.get_final_message()
             except anthropic.APIError as error:
                 failures += 1
                 wait = _wait_before_retry(error, failures)
                 if wait is None:
                     raise
                 time.sleep(wait)
+            else:
+                self._log.calls.append(_tokens(message))
+                return message
 
 
 class LocalEmbedder:

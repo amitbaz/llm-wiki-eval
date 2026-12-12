@@ -86,6 +86,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
+- A long Article is no longer left out because the LLM's answer was cut off. The question is asked once
+  more with room for a longer answer
+  ([#75](https://github.com/amitbaz/llm-wiki-eval/issues/75)).
 - The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
   against the whole text of all linked Raw Sources
   ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).

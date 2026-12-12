@@ -229,7 +229,7 @@ Fields of `findings.json`:
 | --- | --- |
 | `no_raw_link` | The Article has no Raw Link |
 | `no_existing_raw_source` | None of its Raw Links leads to a Raw Source that exists |
-| `cut_off_answer` | The LLM's answer was cut off, for example because it was too long |
+| `cut_off_answer` | The LLM's answer was cut off, also when asked again with room for a longer one |
 | `refused_answer` | The LLM refused to answer |
 | `unreadable_answer` | The LLM's answer was not in the format asked for |
 
