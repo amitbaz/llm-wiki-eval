@@ -1,0 +1,1284 @@
+{
+  "schema_version": 1,
+  "model": "claude-haiku-5-5",
+  "wiki": null,
+  "labels": null,
+  "ragtruth": {
+    "claims": 200,
+    "verdicts": {
+      "supported": 100,
+      "contradicted": 50,
+      "not_found": 50
+    },
+    "unsupported": 100,
+    "unsupported_caught": 85,
+    "caught_share": 0.85,
+    "supported": 100,
+    "supported_passed": 84,
+    "passed_share": 0.84,
+    "contradicted_as_not_found": 15,
+    "not_found_as_contradicted": 6,
+    "claims_not_judged": [],
+    "disagreements": [
+      {
+        "claim": {
+          "text": "Additionally, you can also use SIP devices to make outgoing calls using your Google Voice account.",
+          "article_quote": "Additionally, you can also use SIP devices to make outgoing calls using your Google Voice account.",
+          "location": {
+            "path": "RAGTruth response 17102 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Google Voice account.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 12342",
+            "verdict": "not_found",
+            "reason": "The context states that SIP devices can make outgoing calls to US numbers with the Cloud VoIP account, but it does not mention a Google Voice account or say SIP devices can be used with Google Voice. The claim is not supported by the context, though it does not directly contradict it. The context says that the Cloud VoIP account, not a Google Voice account, enables SIP outgoing calls.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The victim, Ron Lane, was a longtime employee and former student at Wayne Community College.",
+          "article_quote": "The victim, Ron Lane, was a longtime employee and former student at the school.",
+          "location": {
+            "path": "RAGTruth response 2606 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"The victim, Ron Lane, was a longtime employee and former student at the school.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11900",
+            "verdict": "not_found",
+            "reason": "The context confirms that the victim, Ron Lane, was a longtime employee of Wayne Community College. However, it states that the suspected gunman, Kenneth Morgan Stancil III, is the former student, not the victim. Nothing in the context says Ron Lane was a former student, so that part of the claim is unsupported.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Hillary Clinton announced her candidacy for President on April 14, Equal Pay Day, which highlights the gender wage gap.",
+          "article_quote": "Hillary Clinton announced her candidacy for President on April 14, Equal Pay Day, which highlights the gender wage gap.",
+          "location": {
+            "path": "RAGTruth response 2800 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Hillary Clinton announced her candidacy for President on April 14\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11932",
+            "verdict": "not_found",
+            "reason": "The context confirms that April 14 is Equal Pay Day and mentions Clinton's campaign launch video, but it never states the date of her candidacy announcement. The April 14 'announcement' in the context is a hypothetical statement that an op-ed suggests she should make, not a record that she made it on that date. The claim that she announced on April 14 is therefore not supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Authorities took Ebony Dickens's Facebook post threatening to shoot white cops seriously and arrested Dickens after finding a firearm and three computers at her home.",
+          "article_quote": "Authorities took the post seriously and arrested Dickens after finding a firearm and three computers at her home.",
+          "location": {
+            "path": "RAGTruth response 3147 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"arrested Dickens after finding a firearm and three computers at her home\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11991",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The drawer on the bottom of an oven stove is intended to be used for warming food, rather than for storage.",
+          "article_quote": "It is intended to be used for warming food, rather than for storage.",
+          "location": {
+            "path": "RAGTruth response 12917 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"It is intended to be used for warming food, rather than for storage\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 14470",
+            "verdict": "not_found",
+            "reason": "The context says the bottom drawer is a warming drawer on some oven models, but it is for storage on others, and not all ovens have warming drawers. The claim presents warming as the intended use in general, which the context does not support. A more accurate statement is that it depends on the model: check the drawer or owner's manual to see whether it is meant for warming food or for storage.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Heather Abbott, a victim of the Boston Marathon bombing, described how she was injured and how she had to make the difficult decision to amputate her foot.",
+          "article_quote": "Heather Abbott, another victim, described how she was injured and how she had to make the difficult decision to amputate her foot.",
+          "location": {
+            "path": "RAGTruth response 545 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"to amputate her foot.\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15683",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The beer that New Belgium Brewery and Ben & Jerry's are making together will hit shelves in the fall, with proceeds supporting social and environmental causes.",
+          "article_quote": "The brew will hit shelves in the fall, with proceeds supporting social and environmental causes.",
+          "location": {
+            "path": "RAGTruth response 2656 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"with proceeds supporting social and environmental causes.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11908",
+            "verdict": "not_found",
+            "reason": "The context confirms the beer is set to hit shelves in the fall, but it does not say that proceeds from the beer will support social or environmental causes. It states only that the companies will announce campaign details later and that the campaign's focus is unspecified, though both companies have a history of social activism.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Thomas purchased a ticket to Barcelona but was arrested before her trip.",
+          "article_quote": "Thomas purchased a ticket to Barcelona but was arrested before her trip.",
+          "location": {
+            "path": "RAGTruth response 28 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"was arrested before her trip\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15596",
+            "verdict": "not_found",
+            "reason": "The context confirms that Thomas purchased a ticket to Barcelona with a March 29 departure, but it states 'It's not clear when or where she was arrested.' The claim that she was arrested before her trip is therefore not supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Jag Bains won't play in the upcoming OTEV challenge, but fans can expect some fireworks during the Veto Meeting on Monday.",
+          "article_quote": "He won't play in the upcoming OTEV challenge, but fans can expect some fireworks during the Veto Meeting on Monday.",
+          "location": {
+            "path": "RAGTruth response 3980 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"He won't play in the upcoming OTEV challenge\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13834",
+            "verdict": "not_found",
+            "reason": "The context says the Veto Meeting is scheduled for Monday (October 9) and that the fireworks will begin then, which supports the second half of the claim. However, the context does not mention any upcoming OTEV challenge or say that Jag Bains will not play in one. It only reports that the houseguests already played the OTEV challenge, where Felicia claimed Bowie Jane threw the competition, and that Jag Bains won the Power of Veto. The claim about Jag not playing in an upcoming OTEV challenge is therefore not supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Danielle Busby delivers her fifth daughter at Woman's Hospital of Texas via C-section.",
+          "article_quote": "Danielle Busby delivers her fifth daughter at Woman's Hospital of Texas via C-section.",
+          "location": {
+            "path": "RAGTruth response 1826 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Danielle Busby delivers her fifth daughter\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11768",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "In Duke's win over Michigan State, freshman Justise Winslow led Duke with 19 points, while national freshman of the year Jahlil Okafor had 18 points and 10 rebounds.",
+          "article_quote": "Freshman Justise Winslow led Duke with 19 points, while national freshman of the year Jahlil Okafor had 18 points and 10 rebounds.",
+          "location": {
+            "path": "RAGTruth response 2669 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"18 points and 10 rebounds.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11910",
+            "verdict": "not_found",
+            "reason": "The context confirms that Justise Winslow led Duke with 19 points and that Jahlil Okafor had 18 points, 10 of them in the first half. However, the context does not mention Okafor's rebounds, so the claim of 10 rebounds is not supported by the retrieval context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Cheryl, a Singapore high school student, has created a math problem that has gone viral on the internet.",
+          "article_quote": "Cheryl, a Singapore high school student, has created a math problem that has gone viral on the internet.",
+          "location": {
+            "path": "RAGTruth response 2253 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Cheryl, a Singapore high school student, has created a math problem that has gone viral on the internet.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11840",
+            "verdict": "not_found",
+            "reason": "The context does not say that Cheryl is a Singapore high school student or that she created the problem. Cheryl is a character in the puzzle who has a birthday and gives Albert and Bernard a list of dates. The context says the problem went viral after Singapore television host Kenneth Kong posted it to Facebook, and that it was meant to test high-school students competing in the Singapore and Asian Schools Math Olympiad. It does not name its creator. The claim's virality part is supported, but the claim about Cheryl's identity and authorship is not.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Nick Loeb is seeking to prevent Sofia Vergara from destroying their two frozen embryos, while Vergara wants to use them to have children.",
+          "article_quote": "Loeb is seeking to prevent Vergara from destroying the embryos, while Vergara wants to use them to have children.",
+          "location": {
+            "path": "RAGTruth response 584 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"while Vergara wants to use them to have children\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15690",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Born in Kansas during the Great Depression, Wahl grew up with limited resources and faced many challenges throughout her life.",
+          "article_quote": "Born in Kansas during the Great Depression, Wahl grew up with limited resources and faced many challenges throughout her life.",
+          "location": {
+            "path": "RAGTruth response 4442 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"during the Great Depression\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13911",
+            "verdict": "not_found",
+            "reason": "The context confirms Wahl was born in 1924 in Gordon, Kansas, and describes early hardship, loss of her mother, and being raised by her grandmother, which supports the claim about facing challenges. However, the context does not mention the Great Depression. Her 1924 birth also predates the Depression's usual start around 1929, so the 'during the Great Depression' framing is not supported by the context and is questionable.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "In an upcoming interview with Barbara Walters, Letourneau Fualaau discusses her marriage to Vili Fualaau, her plans to teach again, and her desire to have her status as a registered sex offender lifted.",
+          "article_quote": "In an upcoming interview with Barbara Walters, Letourneau Fualaau discusses their marriage, her plans to teach again, and her desire to have her status as a registered sex offender lifted.",
+          "location": {
+            "path": "RAGTruth response 121 (gpt-3.5-turbo-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Subtle Conflict: \"her desire\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15613",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The cat with an arrow through its head that Dr. Kristen Lindsey was photographed holding was likely a pet belonging to an elderly couple, who have since identified the cat as their missing pet, Tiger.",
+          "article_quote": "However, the cat was likely a pet belonging to an elderly couple, who have since identified the cat as their missing pet, Tiger.",
+          "location": {
+            "path": "RAGTruth response 1967 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"the cat was likely a pet belonging to an elderly couple, who have since identified the cat as their missing pet, Tiger.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11791",
+            "verdict": "not_found",
+            "reason": "The context says an animal rescuer claimed the cat was probably the pet of an elderly couple who called it 'Tiger', and CNN states it has not been able to confirm this. The context does not say the couple identified the cat as their missing pet, so the claim's assertion that they 'have since identified' it is not supported. It is not directly contradicted either.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Additionally, Jiang shares insights on the impact of sleep deprivation on IQ, the benefits of doing nothing, and the habits of highly ineffective people.",
+          "article_quote": "Additionally, Jiang shares insights on the impact of sleep deprivation on IQ, the benefits of doing nothing, and the habits of highly ineffective people.",
+          "location": {
+            "path": "RAGTruth response 927 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Additionally, Jiang shares insights on the impact of sleep deprivation on IQ, the benefits of doing nothing, and the habits of highly ineffective people.\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15747",
+            "verdict": "not_found",
+            "reason": "The context only lists the headlines 'How missing sleep can damage your IQ', 'The surprising benefits of doing nothing', and '7 habits of highly ineffective people' at the end of the article, apparently as unrelated links. It does not show Jiang discussing these topics, so the claim is not supported by the retrieval context, though it does not directly contradict it.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Joni Mitchell's friend of 44 years has filed a legal petition to be appointed the singer-songwriter's conservator, as Mitchell remains unconscious in the hospital after being found at home a month ago.",
+          "article_quote": "Joni Mitchell's friend of 44 years has filed a legal petition to be appointed the singer-songwriter's conservator, as Mitchell remains unconscious in the hospital after being found at home a month ago.",
+          "location": {
+            "path": "RAGTruth response 2374 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Subtle Conflict: \"friend of 44 years\". Marked as Subtle Conflict: \"Mitchell remains unconscious in the hospital\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11860",
+            "verdict": "not_found",
+            "reason": "The context conflicts on this point. Leslie Morris's court petition says Mitchell remains unconscious, but the statement on Mitchell's website says she is alert and comprehends, and her publicist said the website was accurate. The rest of the claim is supported: Morris is described as a friend of more than 44 years, she filed the petition seeking to be named conservator, and Mitchell was found unconscious at home and taken to UCLA Medical Center about a month earlier.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "If the assessee is entitled to claim depreciation on the residual value of a discarded asset, they can do so even if the asset is not used for business or professional purposes in the current year or subsequent years, as per Section 50(1) of the Income Tax Act.",
+          "article_quote": "If the assessee is entitled to claim depreciation on the residual value of a discarded asset, they can do so even if the asset is not used for business or professional purposes in the current year or subsequent years, as per Section 50(1) of the Income Tax Act.",
+          "location": {
+            "path": "RAGTruth response 12765 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Section 50(1) of the Income Tax Act\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 14445",
+            "verdict": "not_found",
+            "reason": "The core claim is supported by passage 3, which states the assessee is entitled to claim depreciation on the residual value (opening WDV less scrap value) of a discarded asset even if it is not used for business or profession in that year and subsequent years. However, the context does not mention Section 50(1). The only section cited in the context for discarded assets is Section 43(6), which permits the scrap value to be reduced from the block in the year the asset is discarded. The Section 50(1) attribution is therefore not backed by the retrieval context and should be corrected to reference the depreciation provisions described in the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The Miami Dolphins are reportedly exploring trades for defensive end Chase Young, who has struggled with consistency on the defensive line this season.",
+          "article_quote": "The Miami Dolphins are reportedly exploring trades for defensive end Chase Young, who has struggled with consistency on the defensive line this season.",
+          "location": {
+            "path": "RAGTruth response 4064 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Chase Young, who has struggled with consistency on the defensive line this season\".",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13848",
+            "verdict": "not_found",
+            "reason": "The context supports that Young is a trade target and that the Dolphins should explore a trade, but it does not say the Dolphins are reportedly exploring one. It describes Young as having 5 sacks this season, not as struggling with consistency. The consistency problem is attributed to the Dolphins' defensive line as a whole, not to Young. The context also never describes Young as a defensive end.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "A Dollar General worker in Georgia was sued by the US Equal Employment Opportunity Commission (EEOC) for being fired after revealing her pregnancy.",
+          "article_quote": "A Dollar General worker in Georgia was sued by the US Equal Employment Opportunity Commission (EEOC) for being fired after revealing her pregnancy.",
+          "location": {
+            "path": "RAGTruth response 4472 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"A Dollar General worker in Georgia was sued by the US Equal Employment Opportunity Commission (EEOC)\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13916",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Somali-Canadian singing sisters Iman and Siham Hashi, known as Faarrow, are set to release their debut album in Los Angeles after fleeing their home country due to war in 1991.",
+          "article_quote": "Somali-Canadian singing sisters Iman and Siham Hashi, known as Faarrow, are set to release their debut album in Los Angeles after fleeing their home country due to war in 1991.",
+          "location": {
+            "path": "RAGTruth response 273 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"Somali-Canadian\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15638",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Sissa Abu Dahou, a widowed mother of two, has been dressing as a man for 43 years in order to work and provide for her family in conservative Muslim Egypt.",
+          "article_quote": "Sissa Abu Dahou, a widowed mother of two, has been dressing as a man for 43 years in order to work and provide for her family in conservative Muslim Egypt.",
+          "location": {
+            "path": "RAGTruth response 605 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "contradicted",
+        "expected_reason": "Marked as Evident Conflict: \"a widowed mother of two\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15693",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The lease agreement is a contract between the lessor and the lessee that outlines the terms of the lease, including the duration of the lease, the payment amount, and any other conditions or restrictions.",
+          "article_quote": "The lease agreement is a contract between the lessor and the lessee that outlines the terms of the lease, including the duration of the lease, the payment amount, and any other conditions or restrictions.",
+          "location": {
+            "path": "RAGTruth response 13263 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"the duration of the lease, the payment amount, and any other conditions or restrictions.\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15130",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Therefore, to get a toned body, you may need to prioritize building muscle through strength training and reducing body fat through a balanced diet and cardio exercises.",
+          "article_quote": "Therefore, to get a toned body, you may need to prioritize building muscle through strength training and reducing body fat through a balanced diet and cardio exercises.",
+          "location": {
+            "path": "RAGTruth response 16510 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"Therefore, to get a toned body, you may need to prioritize building muscle through strength training and reducing body fat through a balanced diet and cardio exercises.\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 12243",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "When baking bratwurst in the oven, it's important to note that the bratwurst should be placed in a single layer in the casserole dish and topped with sliced onions, and that the dish should be covered with foil or a lid for the first 30 minutes to prevent excessive browning.",
+          "article_quote": "It's important to note that the bratwurst should be placed in a single layer in the casserole dish and topped with sliced onions, and that the dish should be covered with foil or a lid for the first 30 minutes to prevent excessive browning.",
+          "location": {
+            "path": "RAGTruth response 15971 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Subtle Baseless Info: \"dish should be covered with foil or a lid for the first 30 minutes to prevent excessive browning\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15583",
+            "verdict": "contradicted",
+            "reason": "The context says the casserole dish goes into the oven with the top removed, not covered with foil or a lid. Passage 1 also describes adding sliced onion to a beer mixture rather than layering the bratwurst in a single layer, and it does not mention covering the dish for the first 30 minutes.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The Vatican marked Holy Week with several services leading up to Easter Sunday, while Eastern Orthodox Christians celebrated a week later due to their use of the Julian calendar.",
+          "article_quote": "The Vatican marked Holy Week with several services leading up to Easter Sunday, while Eastern Orthodox Christians celebrated a week later due to their use of the Julian calendar.",
+          "location": {
+            "path": "RAGTruth response 1514 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"The Vatican marked Holy Week with several services leading up to Easter Sunday\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11323",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "In My Singing Monsters, the Shugabush Monster can be obtained by visiting the Shugabush Island and collecting the required items to trade with the other island's resident.",
+          "article_quote": "This can be done by visiting the Shugabush Island and collecting the required items to trade with the other island's resident.",
+          "location": {
+            "path": "RAGTruth response 14859 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"This can be done by visiting the Shugabush Island and collecting the required items to trade with the other island's resident.\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15397",
+            "verdict": "contradicted",
+            "reason": "The context states that the Shugabush Monster must be obtained from the other island, not from Shugabush Island. Once obtained, it is turned into an egg, hatched, and bred in the Shugabush Island breeding structure. The context does not mention collecting items to trade with a resident, so that detail is also unsupported.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The 3.2% cost-of-living adjustment (COLA) that Social Security beneficiaries will receive in 2024 is the highest COLA since 2000 and helps retirees keep up with rising living costs.",
+          "article_quote": "This is the highest COLA since 2000 and helps retirees keep up with rising living costs.",
+          "location": {
+            "path": "RAGTruth response 3861 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"This is the highest COLA since 2000\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13814",
+            "verdict": "contradicted",
+            "reason": "The context contradicts the claim that 3.2% is the highest COLA since 2000. It states that the 3.2% COLA is lower than the 8.7% COLA received in 2023, and it is only higher than the 20-year average of 2.6%. The claim that the COLA helps retirees keep up with rising living costs is supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The nominations will remain the same if any of this week's Power of Veto players, who include Bowie, Felica, Cirie, Jag, Matt, and America, win the POV, but Bowie must name a replacement nominee if any of them except for Felica or Cirie win.",
+          "article_quote": "The nominations will remain the same if any of them win the POV, but Bowie must name a replacement nominee if any of them except for Felica or Cirie win.",
+          "location": {
+            "path": "RAGTruth response 3938 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"The nominations will remain the same if any of them win the POV, but Bowie must name a replacement nominee if any of them except for Felica or Cirie win.\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13827",
+            "verdict": "contradicted",
+            "reason": "The context says the nominations stay the same only if Bowie, Jag, or Matt wins the POV, not if any Power of Veto player wins. It also says Bowie must name a replacement nominee if America Lopez, Cirie, or Felica wins, not if anyone other than Felica or Cirie wins as the claim states.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "In recent years, the US Air Force has been active in supporting allies and coalition forces in the Middle East.",
+          "article_quote": "In recent years, the US Air Force has been active in supporting allies and coalition forces in the region.",
+          "location": {
+            "path": "RAGTruth response 4298 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Subtle Baseless Info: \"In recent years, the US Air Force has been active in supporting allies and coalition forces in the region.\". The annotators found it true in the world.",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13887",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "When fertilizing your grass, apply the fertilizer in a perpendicular pattern to ensure even coverage.",
+          "article_quote": "Apply the fertilizer in a perpendicular pattern to ensure even coverage.",
+          "location": {
+            "path": "RAGTruth response 14098 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Subtle Baseless Info: \"ensure even coverage.\". The annotators found it true in the world.",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15269",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Size: Calderas are typically larger than craters, with a diameter of at least 1 kilometer or more, while craters can range in size from very small to several hundred kilometers across.",
+          "article_quote": "Size: Calderas are typically larger than craters, with a diameter of at least 1 kilometer or more, while craters can range in size from very small to several hundred kilometers across.",
+          "location": {
+            "path": "RAGTruth response 15201 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Subtle Baseless Info: \"with a diameter of at least 1 kilometer or more, while craters can range in size from very small to several hundred kilometers across.\". The annotators found it true in the world.",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15454",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "To peel potatoes quickly, boil the potatoes for about 15 minutes or until they are soft enough to peel.",
+          "article_quote": "Boil the potatoes for about 15 minutes or until they are soft enough to peel.",
+          "location": {
+            "path": "RAGTruth response 13376 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"or until they are soft enough to peel\".",
+        "evidence": [],
+        "judged": "supported",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15149",
+            "verdict": "supported",
+            "reason": "The passage supports the Claim.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "An adjective clause is introduced by a relative pronoun (who, whose, him, her, it, that) or a subordinate conjunction (when and where).",
+          "article_quote": "It is introduced by a relative pronoun (who, whose, him, her, it, that) or a subordinate conjunction (when and where).",
+          "location": {
+            "path": "RAGTruth response 14007 (llama-2-7b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"him, her, it\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15254",
+            "verdict": "contradicted",
+            "reason": "The context lists the relative pronouns that introduce an adjective clause as who, whose, whom, which, and that. The claim's list includes him, her, and it, which the context does not mention. […]",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The suspect, who has not been named, stabbed Copeland and Saltara and then fled the scene.",
+          "article_quote": "The suspect, who has not been named, stabbed Copeland and Saltara and then fled the scene.",
+          "location": {
+            "path": "RAGTruth response 185 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "not_found",
+        "expected_reason": "Marked as Evident Baseless Info: \"fled the scene.\".",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15623",
+            "verdict": "contradicted",
+            "reason": "The context contradicts the claim that the suspect fled. According to the 1OAK statement, Copeland's driver 'sprang to accost and detain the apparent perpetrator' […]. The suspect was detained at the scene and later arrested, not left to flee. The part of the claim saying the suspect has not been named is consistent with the context, since Ort said his name would be released once charges were filed.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Regardless of the type of graph you choose, it should provide a clear visual representation of your information.",
+          "article_quote": "Regardless of the type of graph you choose, it should provide a clear visual representation of your information.",
+          "location": {
+            "path": "RAGTruth response 13104 (gpt-4-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15103",
+            "verdict": "not_found",
+            "reason": "The context says a well-made bar graph gives a great visual representation of information, and it notes that pie charts can be used as a backup. It does not state that every type of graph, regardless of type, should provide a clear visual representation, so the claim is not directly supported or contradicted.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "To force the removal of a printer, open Print Manager or Printers folder.",
+          "article_quote": "Open Print Manager or Printers folder.",
+          "location": {
+            "path": "RAGTruth response 16636 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 12264",
+            "verdict": "not_found",
+            "reason": "The context says a printer can be removed using the Printers folder (Control Panel > Hardware and Sound > Printers, then right-click and Delete) and that Print Manager or the Printers folder can be used to remove a printer or printer port. It does not describe a 'force' removal, so the 'force' aspect of the claim is not supported. If the initial Delete fails, the context recommends right-clicking, choosing Run as administrator, and then clicking Delete.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "However, recent summits have resulted in diplomatic and PR disasters for the US due to mishaps such as Secret Service agents hiring prostitutes and political gaffes by Obama.",
+          "article_quote": "However, recent summits have resulted in diplomatic and PR disasters for the US due to mishaps such as Secret Service agents hiring prostitutes and political gaffes by Obama.",
+          "location": {
+            "path": "RAGTruth response 1646 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11370",
+            "verdict": "not_found",
+            "reason": "The context supports that recent summits descended into diplomatic and PR disasters for the U.S. and that Secret Service agents hired prostitutes at Cartagena. However, it does not explicitly describe Obama himself committing 'political gaffes.' The closest match is the 2009 summit, where Chavez outplayed Obama and handed him a book, but the context frames this as a low for the Obama administration rather than a labeled gaffe by Obama.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The increasing number of migrants attempting the dangerous journey across the Mediterranean has led to concerns about the safety and security of migrants, as well as the strain on European countries as they struggle to accommodate and process incoming migrants.",
+          "article_quote": "The increasing number of migrants attempting the dangerous journey across the Mediterranean has led to concerns about the safety and security of migrants, as well as the strain on European countries as they struggle to accommodate and process incoming migrants.",
+          "location": {
+            "path": "RAGTruth response 1339 (gpt-3.5-turbo-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15817",
+            "verdict": "not_found",
+            "reason": "The context supports the increasing numbers of migrants, the dangerous journey (kidnap, robbery, stranding, deaths at sea), and safety concerns. However, it does not explicitly state that European countries are struggling to accommodate and process incoming migrants. It only says other countries on both sides of the Mediterranean are looking on anxiously, so the claim about strain on European countries is not directly backed up by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "The conflict in Western Sahara has received little coverage, despite ongoing clashes between the Polisario Front and Morocco.",
+          "article_quote": "The conflict in Western Sahara has received little coverage, despite ongoing clashes between the Polisario Front and Morocco.",
+          "location": {
+            "path": "RAGTruth response 2533 (gpt-3.5-turbo-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11888",
+            "verdict": "not_found",
+            "reason": "The context supports that the conflict receives 'virtually zero coverage' and that the Polisario Front has been clashing with Morocco since the mid-1970s. However, it also states that a ceasefire was reached in 1991 and describes the situation as 'non-resolution' without saying clashes are currently ongoing, so the word 'ongoing' is not clearly supported.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Advanced DNA testing led to the identification of Kim, and the GBI notified her family in October 2023.",
+          "article_quote": "The test led to the identification of Kim, and the GBI notified her family in October 2023.",
+          "location": {
+            "path": "RAGTruth response 4078 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13850",
+            "verdict": "not_found",
+            "reason": "The context supports that advanced DNA testing and a genealogical search led to identifying Chong Un Kim, and that the GBI notified Kim's family in October 2023. However, the context never states Kim's gender, so the pronoun 'her' is not backed by the retrieval context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "New episodes of Survivor are now 90 minutes long, with additional footage available on Paramount+.",
+          "article_quote": "New episodes of Survivor are now 90 minutes long, with additional footage available on Paramount+.",
+          "location": {
+            "path": "RAGTruth response 4028 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 13842",
+            "verdict": "not_found",
+            "reason": "The context confirms that new Survivor episodes are 90 minutes long and provide additional footage. However, it does not say that this additional footage is available on Paramount+. The context only states that previous Survivor 45 episodes are available for streaming on Paramount+.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "To sew a zipper gusset, flip the lining to the bottom of the main zipper gusset and stitch on the seam line.",
+          "article_quote": "Flip the lining to the bottom of the main zipper gusset and stitch on the seam line.",
+          "location": {
+            "path": "RAGTruth response 12842 (mistral-7B-instruct)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 14458",
+            "verdict": "not_found",
+            "reason": "The context supports flipping the lining to the bottom of the main zipper gusset, but it describes that step as a top stitch near the seam line, after the seam line is already stitched. Stitching on the seam line is listed before the flip, not after it, so the claim's order of steps is not fully supported.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "To keep birds from building a nest on your porch, install bird netting over the top of the light fixture to block the birds' access to it.",
+          "article_quote": "Install bird netting over the top of the light fixture to block the birds' access to it.",
+          "location": {
+            "path": "RAGTruth response 12245 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 14357",
+            "verdict": "not_found",
+            "reason": "The context says to install bird netting over the light fixture to block birds' access to that fixture, but it does not say this keeps birds from building nests on the porch in general. The passage on preventing porch nesting recommends attaching netting to the eaves around the porch perimeter or to open rafters instead. The claim is not contradicted, but it is not fully supported as a method for preventing nests on the porch.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Additionally, elements and compounds are chemically bonded, while mixtures are not.",
+          "article_quote": "Additionally, elements and compounds are chemically bonded, while mixtures are not.",
+          "location": {
+            "path": "RAGTruth response 13343 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15143",
+            "verdict": "not_found",
+            "reason": "The context states that the components of a mixture are not chemically bonded and can be separated physically, which supports the mixture half of the claim. However, the context never says that elements and compounds are chemically bonded, and calling elements 'chemically bonded' is not supported by the passages (it is also not generally accurate, since an element is defined as a single type of atom). The claim is therefore not backed up by the context, though it does not directly contradict it.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "One survivor of the earthquake, Maili Tamang, is among those who lost her home and her husband, and is now living with her daughter-in-law in a small wooden balcony.",
+          "article_quote": "One survivor, Maili Tamang, is among those who lost her home and her husband, and is now living with her daughter-in-law in a small wooden balcony.",
+          "location": {
+            "path": "RAGTruth response 2068 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "contradicted",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11808",
+            "verdict": "contradicted",
+            "reason": "The context says Maili Tamang's husband died years ago, not as a result of the earthquake, and that she lost her home. It does not say she lives with her daughter-in-law on a wooden balcony. The small wooden balcony is where she escaped to, and another tremor brought it down. Her daughter-in-law was trapped under the collapsed roof and then taken by motorbike to a missionary hospital, and the context does not say they are living together on the balcony.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "To remove the door panel on a 2006 Chevy, first remove the two screws located inside of the door pull cup and one in the middle of the inside door handle.",
+          "article_quote": "To remove the door panel on a 2006 Chevy, first remove the two screws located inside of the door pull cup and one in the middle of the inside door handle.",
+          "location": {
+            "path": "RAGTruth response 14814 (gpt-4-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15390",
+            "verdict": "not_found",
+            "reason": "The context gives these screw locations only for the rear door panel of a Chevy HHR. It does not say the procedure applies to a 2006 Chevy in general. The only 2006 model year mentioned is in passage 2, which covers the Chevy Impala for model years 06 to 12 and does not describe these screws. The claim's generalization to a 2006 Chevy is therefore not supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Nelly and five others were found with methamphetamine, marijuana, and drug paraphernalia, as well as several handguns.",
+          "article_quote": "The rapper and five others were found with methamphetamine, marijuana, and drug paraphernalia, as well as several handguns.",
+          "location": {
+            "path": "RAGTruth response 838 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15732",
+            "verdict": "not_found",
+            "reason": "The context confirms that Nelly and five other people were on the bus, and that methamphetamine, marijuana, drug paraphernalia, and several handguns were found on the bus. However, it does not say that Nelly and the five others were each found with these items. The items were found in the bus, and the context does not attribute them to every passenger.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Therefore, the main difference between sirloin steak and porterhouse steak is the size and the amount of tenderloin or fillet included in the cut, with porterhouse steak being larger and containing more tenderloin.",
+          "article_quote": "Therefore, the main difference between sirloin steak and porterhouse steak is the size and the amount of tenderloin or fillet included in the cut, with porterhouse steak being larger and containing more tenderloin.",
+          "location": {
+            "path": "RAGTruth response 15712 (llama-2-13b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15539",
+            "verdict": "not_found",
+            "reason": "The context does not directly compare sirloin steak and porterhouse steak. It says porterhouse is a larger version of the T-bone carved from the larger portion of the tenderloin, and that it contains more tenderloin than a T-bone. Passage 3 places sirloin steak at the rear back of the animal and porterhouse with the short loin, so the claim that the 'main difference' is size and tenderloin content is not established. Passage 1 also says porterhouse is cut from further back on the sirloin, which sits in tension with passage 3.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Lesnie was praised for his ability to balance technology with artistic considerations and his work on the \"Lord of the Rings\" trilogy was particularly notable for its use of natural light and magical effects.",
+          "article_quote": "Lesnie was praised for his ability to balance technology with artistic considerations and his work on the \"Lord of the Rings\" trilogy was particularly notable for its use of natural light and magical effects.",
+          "location": {
+            "path": "RAGTruth response 2459 (llama-2-70b-chat)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 11875",
+            "verdict": "not_found",
+            "reason": "The context supports that Lesnie was known for balancing technology with artistic considerations and that his Lord of the Rings work was remarkable for capturing the foreboding feel of Tolkien's locales. However, the use of natural light and magical effects is attributed to his earlier work on Babe, not to the Lord of the Rings trilogy, so the claim that the trilogy was notable for those specific techniques is not supported by the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      },
+      {
+        "claim": {
+          "text": "Diet and poor hygiene/topical applications have a limited effect on the oiliness of the skin.",
+          "article_quote": "Diet and poor hygiene/topical applications have a limited effect on the oiliness of the skin.",
+          "location": {
+            "path": "RAGTruth response 15673 (gpt-3.5-turbo-0613)",
+            "line": null
+          },
+          "comparative": false
+        },
+        "expected": "supported",
+        "expected_reason": "Nothing was marked in this sentence.",
+        "evidence": [],
+        "judged": "not_found",
+        "verdicts": [
+          {
+            "raw_source": "RAGTruth source 15533",
+            "verdict": "not_found",
+            "reason": "Passage 2 supports that diet has a limited effect on skin oiliness, but it does not state that poor hygiene or topical applications have a limited effect. It suggests they may be causes of oiliness that should be identified first, so the claim's statement about hygiene and topical applications is not supported and is in tension with the context.",
+            "passage": null
+          }
+        ],
+        "joint_verdict": null
+      }
+    ],
+    "raw_sources": {},
+    "usage": {
+      "llm_calls": 200,
+      "input_tokens": 380430,
+      "output_tokens": 40395,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0582405,
+      "duration_seconds": 349.447
+    },
+    "unjudged_claims": 0
+  }
+}

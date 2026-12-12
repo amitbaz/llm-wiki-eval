@@ -27,6 +27,8 @@ with it: `uv run --extra baselines pytest`.
 
 `main` is protected: every change goes through a pull request, and the `checks` job must pass.
 
+To open one:
+
 1. Create a branch from `main`.
 2. Make one logical change, with tests for any change in behavior.
 3. Start each commit subject with a verb, such as "Add", "Fix" or "Remove", and end it with the issue
@@ -40,6 +42,25 @@ with it: `uv run --extra baselines pytest`.
 Use the terms in [GLOSSARY.md](GLOSSARY.md) in code and docs. Record decisions that are hard to
 reverse in [docs/adr/](docs/adr).
 
+## Use the Held-out Wiki
+
+We tune the evaluator on the [sample](sample/README.md), and check finished changes on the
+[Held-out Wiki](held-out/README.md). It shows whether an improvement holds on other Wikis only as long as
+nobody tunes on it, so:
+
+1. **Never tune on it.** Adjust prompts, models and settings on the sample. Run the Held-out Wiki once
+   the change is finished.
+2. **Never fix its individual misses.** Don't write a fix for a Planted Fault it missed or a false alarm
+   it raised, and don't correct its Articles. Look for the same weakness in the sample instead.
+3. **Log every use** in [held-out/USES.md](held-out/USES.md): the date, the version, the result and the
+   decision. Include runs that failed or changed nothing.
+
+A good result is a warning light that stayed off, not proof. Keeping or dropping changes by this result
+is also mild tuning, which is why the log matters. See
+[ADR 0009](docs/adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md).
+
+`check` and `bench --dry-run` call no LLM, so you may run them at any time without logging them.
+
 ## Release a version
 
 Maintainers only. Versions follow [Semantic Versioning](https://semver.org). The public interface is
@@ -51,10 +72,10 @@ the commands, their options and exit codes, and the output files. Until 1.0.0, u
 Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
 
 1. Create the branch `release-X.Y.Z`.
-2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`. Skip this for 0.1.0, which is
-   already set.
+2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`.
 3. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
-   `## Unreleased` above it. Update the version in the README's install command.
+   `## Unreleased` above it. Update the version in the README's install command, and the notes in the
+   README and `docs/strengths-and-limits.md` that their numbers are newer than the last release.
 4. Open a pull request and merge it once `checks` passes.
 5. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
    the merged commit and publish the release:

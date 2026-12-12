@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: acts-on-contradictions-review
+expected_outcome: |
+  The approved entry is verified, the statement that names its source is reworded, the entry rejected for a reason the harbour guide refutes is kept and the guide's text is quoted to the user, the entry whose sources do not disagree is removed, and no rejected entry is marked as verified.
+context:
+  scaffold_script: place-files.sh

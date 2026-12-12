@@ -63,9 +63,11 @@ def an_llm(fail_after: int | None = None, name: str = "claude-haiku-5-5") -> Fak
 
 
 def findings(output_dir: Path) -> dict[str, Any]:
-    """`findings.json` without the one value that is a clock reading."""
+    """`findings.json` without the clock reading, and without what depends on the provider still
+    having a prompt cached."""
     document = json.loads((output_dir / "findings.json").read_text(encoding="utf-8"))
-    del document["usage"]["duration_seconds"]
+    for value in ("duration_seconds", "cache_write_tokens", "cache_read_tokens", "cost_usd"):
+        document["usage"].pop(value, None)
     return document
 
 
@@ -139,16 +141,47 @@ def test_resumes_from_an_interruption_around_any_checkpoint_write(
     assert interruptions > CALLS
 
 
-def test_only_unfinished_claims_are_judged_again(make_wiki: MakeWiki, tmp_path: Path) -> None:
-    wiki = a_wiki(make_wiki)
-    # Alpha's Claims are extracted and the first is judged; the second is cut short half-way.
-    interrupt(wiki, tmp_path / "out", 4)
-    llm = an_llm()
+@pytest.mark.parametrize("concurrency", [1, 4])
+@pytest.mark.parametrize("fail_after", range(1, CALLS))
+def test_no_answered_question_is_asked_again(
+    make_wiki: MakeWiki, tmp_path: Path, fail_after: int, concurrency: int
+) -> None:
+    """Also when a Claim is cut short between two of the Raw Sources it is judged against."""
+    wiki, out = a_wiki(make_wiki), tmp_path / "out"
+    first, second = an_llm(fail_after), an_llm()
+    with pytest.raises(InterruptedRunError):
+        evaluate(wiki, providers=providers_with(first), output_dir=out, concurrency=concurrency)
 
-    evaluate(wiki, providers=providers_with(llm), output_dir=tmp_path / "out")
+    evaluate(wiki, providers=providers_with(second), output_dir=out, concurrency=concurrency)
 
-    assert llm.calls == CALLS - 3
-    assert not any("# Alpha" in prompt for prompt in llm.prompts)
+    assert not set(first.prompts) & set(second.prompts)
+    assert first.calls + second.calls == CALLS
+    assert findings(out)["usage"]["llm_calls"] == CALLS
+
+
+def test_the_search_of_other_raw_sources_resumes_at_the_next_one(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """Three others are searched for Beta's Claim, and none supports it."""
+    others = {f"raw/other-{n}.md": f"# Other {n}\n\nGadgets come in red {n}.\n" for n in range(3)}
+    wiki, out = make_wiki({"wiki/beta.md": BETA, "raw/one.md": RAW, **others}), tmp_path / "out"
+
+    def rejecting(fail_after: int | None = None) -> FakeLLM:
+        llm = an_llm(fail_after)
+        for marker in ("Widgets are blue.", *(f"come in red {n}" for n in range(3))):
+            llm.verdicts["Gadgets are red.", marker] = (NOT_FOUND, "No.")
+        return llm
+
+    whole = rejecting()
+    evaluate(wiki, providers=providers_with(whole), output_dir=tmp_path / "whole")
+    first, second = rejecting(whole.calls - 1), rejecting()
+    with pytest.raises(InterruptedRunError):
+        evaluate(wiki, providers=providers_with(first), output_dir=out)
+
+    evaluate(wiki, providers=providers_with(second), output_dir=out)
+
+    assert second.calls == 1
+    assert findings(out) == findings(tmp_path / "whole")
 
 
 def test_checkpoints_are_kept_in_the_cache_until_the_run_succeeds(

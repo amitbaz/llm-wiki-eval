@@ -1,26 +1,38 @@
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
 import anthropic
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     Baseline,
     BenchResults,
-    InvalidLabelsError,
+    ComparisonError,
+    FaultType,
+    InvalidEntriesError,
+    JudgeResults,
+    compare_results,
     ragas_baseline,
+    read_results,
+    unverified_contradictions,
     unverified_labels,
 )
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli.commands import (
     DEFAULT_BENCH_DIR,
+    DEFAULT_JUDGE_DIR,
     DEFAULT_OUTPUT_DIR,
     CheckError,
+    JudgeEstimate,
     bench,
     check,
     evaluate,
+    judge_labels,
+    validate_contradictions,
     validate_labels,
 )
 from llm_wiki_eval.cli.dashboard import (
@@ -30,23 +42,33 @@ from llm_wiki_eval.cli.dashboard import (
     show_error,
     show_estimate,
     show_evaluation,
+    show_judge_results,
     terminal,
 )
 from llm_wiki_eval.cli.help import Parser
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
+    Models,
+    NoCredentialsError,
     ProviderError,
     default_providers,
 )
 from llm_wiki_eval.cli.wording import (
     FAULT_NAMES,
+    HOW_TO_RESUME,
     PrintedProgress,
+    counted,
     describe_actual,
     describe_bench_run,
+    describe_comparison,
     describe_estimate,
     describe_findings,
+    describe_gaps,
+    describe_judge_estimate,
+    describe_judge_results,
     describe_labels,
     describe_llm_calls,
+    describe_usage,
 )
 from llm_wiki_eval.core import (
     LLM,
@@ -92,11 +114,11 @@ def _print_error(message: str) -> None:
         print(f"error: {message}", file=sys.stderr)
 
 
-def _print_estimate(estimate: Estimate, model: str) -> None:
+def _print_estimate(description: str) -> None:
     if console := terminal(sys.stdout):
-        show_estimate(console, estimate, model)
+        show_estimate(console, description)
     else:
-        print(describe_estimate(estimate, model), flush=True)
+        print(description, flush=True)
 
 
 def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
@@ -113,7 +135,8 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
     short = [
         FAULT_NAMES[fault_type]
         for fault_type, score in results.runs[0].scores.items()
-        if score.planted < results.faults_per_type
+        if fault_type is not FaultType.BLENDED_CONTRADICTION  # As many as their file holds.
+        and score.planted < results.faults_per_type * len(results.seeds)
     ]
     if short:
         print(
@@ -123,29 +146,49 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
         )
     if console is None:
         if results.labels:
-            print(describe_labels(results.labels))
+            print(*describe_labels(results.labels), sep="\n")
+            print(f"  Disagreements are listed in {results_file.with_name(JUDGE_REPORT)}")
         print(f"Results: {results_file}")
 
 
+def _print_judge_results(title: str, results: JudgeResults, report: Path) -> None:
+    if console := terminal(sys.stdout):
+        show_judge_results(console, title, results, report)
+        return
+    scores = [score for score in (results.labels, results.ragtruth) if score]
+    for score, lines in zip(scores, describe_judge_results(results), strict=True):
+        print(*lines, f"  LLM calls: {describe_usage(score.usage)}", sep="\n")
+    print(f"Report: {report}")
+
+
 def _print_findings(
-    title: str, document: FindingsDocument, estimate: Estimate | None, model: str, report: Path
+    title: str, document: FindingsDocument, estimate: Estimate | None, models: Models, report: Path
 ) -> None:
     """`estimate` is None for a run that judged nothing with an LLM."""
     usage = document.usage
     console = terminal(sys.stdout)
     if usage is not None and estimate is not None:
         if console:
-            show_evaluation(console, title, document, usage, estimate, model, report)
+            show_evaluation(console, title, document, usage, estimate, models, report)
             return
-        print(describe_actual(usage, document.articles_checked, estimate, model))
+        print(describe_actual(usage, document.articles_checked, estimate, models))
+        for gap in describe_gaps(document):
+            print(gap)
     elif console:
         show_check(console, title, document, report)
         return
     print(describe_findings(len(document.findings), report))
 
 
-def _add_wiki_location_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("wiki_root", type=Path, help="folder holding the raw and wiki folders")
+def _add_wiki_location_arguments(
+    command: argparse.ArgumentParser, *, wiki_optional: bool = False
+) -> None:
+    command.add_argument(
+        "wiki_root",
+        type=Path,
+        nargs="?" if wiki_optional else None,
+        help="folder holding the raw and wiki folders",
+    )
     command.add_argument(
         "--wiki-dir",
         type=Path,
@@ -164,8 +207,10 @@ def _add_wiki_arguments(
     command: argparse.ArgumentParser,
     output: Path = DEFAULT_OUTPUT_DIR,
     outputs: str = "report.md and findings.json",
+    *,
+    wiki_optional: bool = False,
 ) -> None:
-    _add_wiki_location_arguments(command)
+    _add_wiki_location_arguments(command, wiki_optional=wiki_optional)
     command.add_argument(
         "-o",
         "--output",
@@ -179,7 +224,7 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help="Anthropic model ID that extracts and judges Claims (default: %(default)s)",
+        help="Anthropic model ID that judges Claims (default: %(default)s)",
     )
     command.add_argument(
         "--dry-run",
@@ -189,7 +234,26 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
     )
+    command.add_argument(
+        "--concurrency",
+        type=_positive,
+        default=DEFAULT_CONCURRENCY,
+        metavar="N",
+        help="make up to N LLM calls at once, for Articles and Claims in any order. Raise it if "
+        "your Anthropic rate limits allow; the results are the same (default: %(default)s)",
+    )
 
+
+def _add_extraction_argument(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--extraction-model",
+        metavar="MODEL",
+        help="Anthropic model ID that extracts Claims from Articles (default: the --model)",
+    )
+
+
+DEFAULT_CONCURRENCY = 4
+"""Within the lowest rate limits of the Anthropic API."""
 
 _BENCH_MODES = {
     "hybrid": (RetrievalMode.HYBRID,),
@@ -206,6 +270,14 @@ def _positive(value: str) -> int:
     return number
 
 
+def _seeds(value: str) -> tuple[int, ...]:
+    """Argparse reports the ValueError of a part that is not a number."""
+    seeds = tuple(int(seed) for seed in value.split(","))
+    if len(set(seeds)) < len(seeds):
+        raise argparse.ArgumentTypeError(f"each seed only once, not {value}")
+    return seeds
+
+
 def _parser() -> Parser:
     parser = Parser(
         prog="llm-wiki-eval",
@@ -214,6 +286,8 @@ def _parser() -> Parser:
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {version('llm-wiki-eval')}"
     )
+    # For the commands that do not take them.
+    parser.set_defaults(model=DEFAULT_MODEL, extraction_model=None)
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     _add_wiki_arguments(commands.add_parser("check", help="run the free, deterministic checks"))
     eval_command = commands.add_parser(
@@ -221,6 +295,7 @@ def _parser() -> Parser:
     )
     _add_wiki_arguments(eval_command)
     _add_judging_arguments(eval_command)
+    _add_extraction_argument(eval_command)
     eval_command.add_argument(
         "--full-context",
         action="store_true",
@@ -247,6 +322,7 @@ def _parser() -> Parser:
     )
     _add_wiki_arguments(bench_command, DEFAULT_BENCH_DIR, "bench.json and answer-key.json")
     _add_judging_arguments(bench_command)
+    _add_extraction_argument(bench_command)
     bench_command.add_argument(
         "--retrieval",
         choices=list(_BENCH_MODES),
@@ -259,18 +335,38 @@ def _parser() -> Parser:
         type=_positive,
         default=10,
         metavar="N",
-        help="Planted Faults of each type, fewer if the Wiki has no room (default: %(default)s)",
+        help="Planted Faults of each type but blended contradictions, fewer if the Wiki has no "
+        "room (default: %(default)s)",
     )
     bench_command.add_argument(
-        "--seed", type=int, default=0, help="chooses the Planted Faults (default: %(default)s)"
+        "--seed",
+        type=_seeds,
+        default="0",
+        metavar="N[,N...]",
+        help="chooses the Planted Faults. Several, such as 1,2,3, plant faults in a copy each and "
+        "share one unmodified copy (default: %(default)s)",
     )
     bench_command.add_argument(
         "--labels",
         type=Path,
         metavar="FILE",
-        help="Labeled Claims of the Wiki to count in the results; refused unless each is valid "
-        "and verified by a human",
+        help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
+        "is valid and verified by a human",
     )
+    bench_command.add_argument(
+        "--contradictions",
+        type=Path,
+        metavar="FILE",
+        help="statements to plant as blended contradictions, all of them, once; refused unless "
+        "each is valid and verified by a human",
+    )
+    compare_command = commands.add_parser(
+        "compare",
+        help="show whether a change helped: compare two bench.json files with the same Planted "
+        "Faults, without an LLM",
+    )
+    compare_command.add_argument("before", type=Path, help="bench.json from before the change")
+    compare_command.add_argument("after", type=Path, help="bench.json from after the change")
     labels_command = commands.add_parser("labels", help="work with Labeled Claims")
     labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
     validate_command = labels_actions.add_parser(
@@ -278,9 +374,58 @@ def _parser() -> Parser:
     )
     _add_wiki_location_arguments(validate_command)
     validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
+    judge_command = labels_actions.add_parser(
+        "judge",
+        help="measure the judge alone: compare its Verdict with that of each Labeled Claim, or of "
+        "each sentence from RAGTruth",
+    )
+    _add_wiki_arguments(
+        judge_command,
+        DEFAULT_JUDGE_DIR,
+        "judge-results.md and judge-results.json",
+        wiki_optional=True,
+    )
+    judge_command.add_argument(
+        "labels_file",
+        type=Path,
+        nargs="?",
+        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human. "
+        "It and wiki_root can be left out with --ragtruth",
+    )
+    judge_command.add_argument(
+        "--ragtruth",
+        type=Path,
+        metavar="FILE",
+        help="selection of sentences from RAGTruth to compare the judge's Verdict with, such as "
+        "ragtruth/selection.json; reported apart from the Labeled Claims",
+    )
+    judge_command.set_defaults(command_parser=judge_command)
+    _add_judging_arguments(judge_command)
+    contradictions_command = commands.add_parser(
+        "contradictions", help="work with the contradictions `bench` plants"
+    )
+    contradictions_actions = contradictions_command.add_subparsers(
+        dest="action", required=True, metavar="action"
+    )
+    validate_contradictions_command = contradictions_actions.add_parser(
+        "validate",
+        help="check the schema of a contradictions file, that every quote is verbatim and that "
+        "each statement has a place to go",
+    )
+    _add_wiki_location_arguments(validate_contradictions_command)
+    validate_contradictions_command.add_argument(
+        "contradictions_file", type=Path, help="JSON file of contradictions to plant"
+    )
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
+
+
+def _providers(make_providers: MakeProviders, models: Models) -> Providers:
+    providers = make_providers(models.judge)
+    if models.extraction == models.judge:
+        return providers
+    return replace(providers, extraction_llm=make_providers(models.extraction).llm)
 
 
 def _clear_cache() -> int:
@@ -294,24 +439,58 @@ def _clear_cache() -> int:
     return 0
 
 
-def _validate_labels(wiki_root: Path, labels_file: Path, layout: Layout) -> int:
+def _compare(before_file: Path, after_file: Path) -> int:
     try:
-        document = validate_labels(wiki_root, labels_file, layout=layout)
-    except InvalidLabelsError as error:
+        before, after = read_results(before_file), read_results(after_file)
+        comparisons = compare_results(before, after)
+    except (ComparisonError, OSError) as error:
+        _print_error(str(error))
+        return 2
+
+    def models(results: BenchResults) -> Models:
+        return Models(results.model, results.extraction_model or results.model)
+
+    print(f"Before: {before_file} ({models(before)})")
+    print(f"After:  {after_file} ({models(after)})")
+    for comparison in comparisons:
+        print(f"\n{describe_comparison(comparison)}")
+    return 0
+
+
+def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int:
+    """Checks a file of entries of this kind with `read`, which returns how many it holds and how
+    many of them no human has verified."""
+    try:
+        count, waiting = read()
+    except InvalidEntriesError as error:
         if console := terminal(sys.stderr):
-            show_error(console, "\n".join(error.problems), title=f"{labels_file} is not valid")
+            show_error(console, "\n".join(error.problems), title=f"{file} is not valid")
         else:
-            print(f"{labels_file} is not valid:", file=sys.stderr)
+            print(f"{file} is not valid:", file=sys.stderr)
             for problem in error.problems:
                 print(f"  {problem}", file=sys.stderr)
         return 1
     except (CheckError, OSError) as error:
         _print_error(str(error))
         return 2
-    count = len(document.labels)
-    waiting = len(unverified_labels(document))
-    print(f"{count} label{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
+    print(f"{counted(count, kind)} valid, {waiting} not verified by a human")
     return 0
+
+
+def _validate_labels(wiki_root: Path, file: Path, layout: Layout) -> int:
+    def read() -> tuple[int, int]:
+        document = validate_labels(wiki_root, file, layout=layout)
+        return len(document.labels), len(unverified_labels(document))
+
+    return _validate(file, "label", read)
+
+
+def _validate_contradictions(wiki_root: Path, file: Path, layout: Layout) -> int:
+    def read() -> tuple[int, int]:
+        document = validate_contradictions(wiki_root, file, layout=layout)
+        return len(document.contradictions), len(unverified_contradictions(document))
+
+    return _validate(file, "contradiction", read)
 
 
 def _not_judged(*, dry_run: bool) -> int:
@@ -331,26 +510,54 @@ def main(
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
 
-    `labels validate` exits 1 when the labels are not valid.
-    `eval` and `bench` exit 1 when the estimate is not confirmed, and 0 after a dry run.
+    `labels validate` and `contradictions validate` exit 1 when the file is not valid.
+    `eval`, `bench` and `labels judge` exit 1 when the estimate is not confirmed, and 0
+    after a dry run. A run stopped with Ctrl-C exits 130.
     """
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
+    if args.command == "compare":
+        return _compare(args.before, args.after)
+
+    if args.command == "labels" and args.action == "judge":
+        wiki_and_labels = (args.wiki_root, args.labels_file)
+        if wiki_and_labels.count(None) == 1 or (None in wiki_and_labels and not args.ragtruth):
+            args.command_parser.error(
+                "give both wiki_root and labels_file, --ragtruth, or all three"
+            )
 
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
-    if args.command == "labels":
+    if args.command == "labels" and args.action == "validate":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
+    if args.command == "contradictions":
+        return _validate_contradictions(args.wiki_root, args.contradictions_file, layout)
 
-    title = f"{args.command} {args.wiki_root}"
+    name = "labels judge" if args.command == "labels" else args.command
+    title = f"{name} {args.wiki_root or args.ragtruth}"
+    models = Models(judge=args.model, extraction=args.extraction_model or args.model)
     estimates: list[Estimate] = []
     baseline: Baseline | None = None
 
+    question = f"Judge these {'Claims' if args.command == 'labels' else 'Articles'}? [y/N] "
+
+    confirmed = False
+
     def confirm(estimate: Estimate) -> bool:
+        nonlocal confirmed
         estimates.append(estimate)
-        _print_estimate(estimate, args.model)
+        if isinstance(estimate, JudgeEstimate):
+            given = {
+                "Labeled Claims": estimate.labeled_claims,
+                "RAGTruth sentences": estimate.ragtruth_sentences,
+            }
+            _print_estimate(describe_judge_estimate(estimate, models, given))
+        else:
+            _print_estimate(describe_estimate(estimate, models))
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
+        if args.command == "bench" and args.labels:
+            print("  LLM calls, cost and duration include judging the Labeled Claims.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "
@@ -360,11 +567,12 @@ def main(
         if args.dry_run:
             print("Dry run: no LLM call made.")
             return False
-        return not estimate.calls or args.yes or ask("Judge these Articles? [y/N] ")
+        confirmed = not estimate.calls or args.yes or ask(question)
+        return confirmed
 
     try:
         if args.command == "bench":
-            providers = make_providers(args.model)
+            providers = _providers(make_providers, models)
             baseline = make_baseline(providers.llm)
             if baseline is None:
                 print(
@@ -378,25 +586,45 @@ def main(
                     providers=providers,
                     output_dir=args.output,
                     layout=layout,
-                    seed=args.seed,
+                    seeds=args.seed,
                     faults_per_type=args.faults_per_type,
                     retrieval=_BENCH_MODES[args.retrieval],
                     labels_file=args.labels,
+                    contradictions_file=args.contradictions,
                     baseline=baseline,
                     progress=progress,
                     judging=progress.judging,
+                    concurrency=args.concurrency,
                     confirm=confirm,
                 )
             if results is None:
                 return _not_judged(dry_run=args.dry_run)
             _print_bench(title, results, args.output)
             return 0
+        if args.command == "labels":
+            with _follow(title) as progress:
+                judged = judge_labels(
+                    args.wiki_root,
+                    args.labels_file,
+                    providers=_providers(make_providers, models),
+                    ragtruth_file=args.ragtruth,
+                    output_dir=args.output,
+                    layout=layout,
+                    progress=progress,
+                    judging=progress.judging,
+                    concurrency=args.concurrency,
+                    confirm=confirm,
+                )
+            if judged is None:
+                return _not_judged(dry_run=args.dry_run)
+            _print_judge_results(title, judged, args.output / JUDGE_REPORT)
+            return 0
         document: FindingsDocument | None
         if args.command == "eval":
             with _follow(title) as progress:
                 document = evaluate(
                     args.wiki_root,
-                    providers=make_providers(args.model),
+                    providers=_providers(make_providers, models),
                     output_dir=args.output,
                     layout=layout,
                     progress=progress,
@@ -404,25 +632,30 @@ def main(
                     if args.full_context
                     else RetrievalMode.HYBRID,
                     selection=ArticleSelection(pattern=args.articles, limit=args.max_articles),
+                    concurrency=args.concurrency,
                     confirm=confirm,
                 )
         else:
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         _print_error(str(error))
-        if args.command == "eval" and not isinstance(error, (CheckError, OSError)):
-            print(
-                "Claims judged so far are saved. Run the same command again to resume.",
-                file=sys.stderr,
-            )
+        if args.command != "check" and not isinstance(
+            error, (CheckError, OSError, NoCredentialsError)
+        ):
+            print(HOW_TO_RESUME, file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("Interrupted.", file=sys.stderr)
+        if confirmed:
+            print(HOW_TO_RESUME, file=sys.stderr)
+        return 130
     if document is None:
         return _not_judged(dry_run=args.dry_run)
     _print_findings(
         title,
         document,
         estimates[0] if estimates else None,
-        args.model if estimates else "",
+        models,
         args.output / "report.md",
     )
     return 0

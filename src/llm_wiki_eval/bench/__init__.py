@@ -7,23 +7,54 @@ from llm_wiki_eval.bench.baseline import (
     expected_baseline_calls,
     run_baseline,
 )
+from llm_wiki_eval.bench.compare import (
+    SIGNIFICANCE,
+    Change,
+    ComparisonError,
+    RunComparison,
+    compare_results,
+    read_results,
+)
+from llm_wiki_eval.bench.contradictions import (
+    ContradictionsDocument,
+    InvalidContradictionsError,
+    read_contradictions,
+    unverified_contradictions,
+)
 from llm_wiki_eval.bench.copy import copy_wiki
+from llm_wiki_eval.bench.entries import InvalidEntriesError
 from llm_wiki_eval.bench.inject import Corruption, plant
+from llm_wiki_eval.bench.judge_report import (
+    JUDGE_REPORT,
+    describe_judge_score,
+    percent,
+    render_judge_results,
+)
+from llm_wiki_eval.bench.judge_score import (
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
+    score_judge,
+)
 from llm_wiki_eval.bench.labels import (
     InvalidLabelsError,
     LabelsDocument,
-    LabelsSummary,
     read_labels,
-    summarize_labels,
     unverified_labels,
 )
+from llm_wiki_eval.bench.misses import LostAt
 from llm_wiki_eval.bench.ragas import ragas_baseline
+from llm_wiki_eval.bench.ragtruth import InvalidSelectionError, ragtruth_cases, read_selection
 from llm_wiki_eval.bench.score import (
     BaselineRun,
     BenchResults,
     BenchRun,
     CleanScore,
     Detection,
+    FaultOutcome,
     FaultScore,
     score,
     score_baseline,
@@ -31,30 +62,55 @@ from llm_wiki_eval.bench.score import (
 )
 
 __all__ = [
+    "JUDGE_REPORT",
+    "SIGNIFICANCE",
     "AnswerKey",
     "Baseline",
     "BaselineResult",
     "BaselineRun",
     "BenchResults",
     "BenchRun",
+    "Change",
     "CleanScore",
+    "ComparisonError",
+    "ContradictionsDocument",
     "Corruption",
     "Detection",
+    "FaultOutcome",
     "FaultScore",
     "FaultType",
+    "InvalidContradictionsError",
+    "InvalidEntriesError",
     "InvalidLabelsError",
+    "InvalidSelectionError",
+    "JudgeCase",
+    "JudgeResults",
+    "JudgeScore",
     "LabelsDocument",
-    "LabelsSummary",
+    "LostAt",
     "PlantedFault",
+    "RunComparison",
+    "compare_results",
     "copy_wiki",
+    "describe_judge_score",
     "expected_baseline_calls",
+    "expected_judge_calls",
+    "judge_cases",
+    "labeled_cases",
+    "percent",
     "plant",
     "ragas_baseline",
+    "ragtruth_cases",
+    "read_contradictions",
     "read_labels",
+    "read_results",
+    "read_selection",
+    "render_judge_results",
     "run_baseline",
     "score",
     "score_baseline",
     "score_clean",
-    "summarize_labels",
+    "score_judge",
+    "unverified_contradictions",
     "unverified_labels",
 ]

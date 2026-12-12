@@ -1,13 +1,19 @@
+import re
 from collections import Counter
 from itertools import groupby
 
+from llm_wiki_eval.checks import details
 from llm_wiki_eval.core import (
+    ArticleResult,
+    ArticleSentence,
     BlendedContradiction,
     DefectKind,
     Finding,
     FindingsDocument,
     JointVerdict,
     MisattributedClaim,
+    NotJudgedClaim,
+    NotJudgedReason,
     RetrievalMode,
     SourceVerdict,
     StructuralDefect,
@@ -24,6 +30,15 @@ _VERDICT_NAMES = {
     Verdict.SUPPORTED: "Supported",
     Verdict.CONTRADICTED: "Contradicted",
     Verdict.NOT_FOUND: "Not Found",
+}
+
+_NOT_JUDGED_REASONS = {
+    NotJudgedReason.NO_RAW_LINK: "It has no Raw Link.",
+    NotJudgedReason.NO_EXISTING_RAW_SOURCE: "None of its Raw Links leads to a Raw Source.",
+    NotJudgedReason.CUT_OFF_ANSWER: "The LLM's answer was cut off.",
+    NotJudgedReason.REFUSED_ANSWER: "The LLM refused to answer.",
+    NotJudgedReason.UNREADABLE_ANSWER: "The LLM's answer could not be read.",
+    NotJudgedReason.PROMPT_TOO_LONG: "The question was too long for the LLM.",
 }
 
 
@@ -153,8 +168,45 @@ def _path_of(finding: Finding) -> str:
     return finding.location.path
 
 
-def _score(score: float | None) -> str:
-    return "n/a (no Claims)" if score is None else f"{score:.0%}"
+def _score(article: ArticleResult) -> str:
+    if article.faithfulness_score is not None:
+        return f"{article.faithfulness_score:.0%}"
+    return "n/a (no Claims judged)" if article.claims_not_judged else "n/a (no Claims)"
+
+
+def not_judged_line(unjudged: NotJudgedClaim) -> str:
+    """A bullet with the Claim, where it is and why it has no Verdict."""
+    claim = unjudged.claim
+    line = claim.location.line
+    where = f" (line {line})" if line else " (line not found)"
+    reason = _NOT_JUDGED_REASONS[unjudged.reason]
+    return f"- `{claim.location.path}`{where}: {claim.text}\n  - {reason}"
+
+
+def _sentence_line(sentence: ArticleSentence) -> str:
+    """A bullet with where the sentence is, and its text on one line."""
+    location = sentence.location
+    return f"- `{location.path}` (line {location.line}): {' '.join(sentence.text.split())}"
+
+
+_ONLY_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)\.?")
+
+
+def _coverage(document: FindingsDocument) -> str:
+    unchecked = sum(len(each.unchecked_sentences) for each in document.articles)
+    nothing = sum(len(each.sentences_with_nothing_to_check) for each in document.articles)
+    lost = sum(len(each.sentences_with_lost_details) for each in document.articles)
+    lines = [
+        f"- Articles judged: {len(document.articles)}",
+        f"- Articles not judged: {len(document.articles_not_judged)}",
+        f"- Claims not judged: {sum(each.unjudged_claims for each in document.articles)}",
+        f"- Unchecked Sentences: {unchecked}",
+        f"- Sentences with nothing to check: {nothing}",
+        f"- Sentences with Lost Details: {lost}",
+    ]
+    if document.articles_left_out:
+        lines.append(f"- Left out by --articles or --max-articles: {document.articles_left_out}")
+    return "\n".join(lines)
 
 
 def render_markdown(document: FindingsDocument) -> str:
@@ -162,17 +214,23 @@ def render_markdown(document: FindingsDocument) -> str:
     header = [f"Wiki: `{document.wiki}`"]
     if document.model:
         header.append(f"Model: `{document.model}`")
+    if document.extraction_model != document.model:
+        header.append(f"Extraction model: `{document.extraction_model}`")
     if document.retrieval:
         header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
     if usage := document.usage:
+        cached = f", {usage.cache_read_tokens:,} of it cached" if usage.cache_read_tokens else ""
         cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.4f}"
         header.append(
             f"Run: {usage.claims} Claims, LLM calls: {usage.llm_calls} "
-            f"({usage.input_tokens:,} input, {usage.output_tokens:,} output tokens), "
+            f"({usage.input_tokens:,} input{cached}, {usage.output_tokens:,} output tokens), "
             f"cost {cost}, {usage.duration_seconds:.0f} s"
         )
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
+    judging = document.model is not None
+    if judging:
+        blocks.append(_coverage(document))
     if not count:
         blocks.append("No findings.")
     else:
@@ -188,15 +246,93 @@ def render_markdown(document: FindingsDocument) -> str:
             ),
         )
         rows = [
-            f"| {article.path} | {_score(article.faithfulness_score)} | {len(article.claims)} |"
+            f"| {article.path} | {_score(article)} "
+            f"| {article.supported_claims} | {article.judged_claims} "
+            f"| {article.unjudged_claims} | {len(article.unchecked_sentences)} |"
             for article in worst_first
         ]
         blocks.append("## Faithfulness Score per Article")
         blocks.append(
-            "Share of each Article's Claims that its linked Raw Sources support, worst first."
+            "Share of each Article's judged Claims that its linked Raw Sources support, worst "
+            "first."
         )
         blocks.append(
-            "\n".join(["| Article | Faithfulness Score | Claims |", "| --- | --- | --- |", *rows])
+            "\n".join(
+                [
+                    "| Article | Faithfulness Score | Supported Claims | Judged Claims "
+                    "| Claims not judged | Unchecked Sentences |",
+                    "| --- | --- | --- | --- | --- | --- |",
+                    *rows,
+                ]
+            )
+        )
+    if document.articles_not_judged:
+        rows = [
+            f"| {article.path} | {_NOT_JUDGED_REASONS[article.reason]} |"
+            for article in document.articles_not_judged
+        ]
+        blocks.append("## Articles not judged")
+        blocks.append("These Articles have no Faithfulness Score, and may hold mistakes.")
+        blocks.append("\n".join(["| Article | Reason |", "| --- | --- |", *rows]))
+    unjudged = [claim for article in document.articles for claim in article.claims_not_judged]
+    if unjudged:
+        blocks.append("## Claims not judged")
+        blocks.append("These Claims count in no Faithfulness Score, and may be wrong.")
+        blocks.append("\n".join(map(not_judged_line, unjudged)))
+    unchecked = [each for article in document.articles for each in article.unchecked_sentences]
+    if unchecked:
+        blocks.append("## Unchecked Sentences")
+        blocks.append(
+            "The LLM took no Claim from these sentences and did not say that they hold nothing to "
+            "check. They count in no Faithfulness Score, and may be wrong."
+        )
+        blocks.append("\n".join(map(_sentence_line, unchecked)))
+    doubtful = [
+        (each, held)
+        for article in document.articles
+        for each in article.sentences_with_nothing_to_check
+        if not _ONLY_LINK_RE.fullmatch(each.text) and (held := details(each.text))
+    ]
+    if doubtful:
+        blocks.append("## Nothing to check, but with details")
+        blocks.append(
+            "The LLM said that these sentences assert nothing, so they were not judged. They hold "
+            "a number, inline code or a negation, so check for yourself whether that is right."
+        )
+        blocks.append(
+            "\n".join(
+                f"{_sentence_line(each)}\n  - Holds: {', '.join(held)}" for each, held in doubtful
+            )
+        )
+    incomplete = [
+        each for article in document.articles for each in article.sentences_with_lost_details
+    ]
+    if incomplete:
+        blocks.append("## Lost Details")
+        blocks.append(
+            "These numbers, pieces of inline code and negations are in no Claim taken from their "
+            "sentence, so they were not judged and may be wrong."
+        )
+        blocks.append(
+            "\n".join(
+                f"{_sentence_line(each)}\n  - Lost: {', '.join(each.lost_details)}"
+                for each in incomplete
+            )
+        )
+    if judging:
+        blocks.append("## Not measured")
+        blocks.append(
+            "Omissions are not measured: this report does not say what a Raw Source holds that no "
+            "Article carries."
+        )
+        blocks.append(
+            "Table rows are sent to the LLM but not counted: a table row that was skipped is not "
+            "listed as an Unchecked Sentence. Titles, headings and code blocks are not checked."
+        )
+        blocks.append(
+            "Only numbers in digits, inline code and negations are looked for in the Claims of "
+            "their sentence, by comparing words. A lost condition, name or other detail is not "
+            "listed, so a sentence that is not listed may still have lost one."
         )
     if count:
         blocks.append("## Findings")

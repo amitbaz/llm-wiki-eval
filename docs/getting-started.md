@@ -18,7 +18,7 @@ Run every command below from this folder.
 
 ## 2. Check the sample wiki
 
-The repository includes a small wiki about SurveyJS. Copy it, so that you can change it freely:
+The repository includes a wiki of 33 Articles on five topics. Copy it, so that you can change it freely:
 
 ```sh
 cp -R sample /tmp/my-wiki
@@ -38,14 +38,17 @@ uv run llm-wiki-eval check /tmp/my-wiki
 It draws a panel with the result, and prints below it:
 
 ```text
-0 findings. Report: llm-wiki-eval-report/report.md
+9 findings. Report: llm-wiki-eval-report/report.md
 ```
 
-Every link to a Raw Source works, and every number, date and long quote is in the sources.
+Every link to a Raw Source works. The 9 Findings are dates, numbers and quotes that are not in the
+sources letter for letter, such as a date written `2024-09-18` where the source spells out the month.
+[The sample wiki README](../sample/README.md#what-check-reports) explains each one. They stay, because
+an LLM wrote these Articles and nobody corrected them.
 
 ## 3. Break it
 
-Make two mistakes that an LLM could make when it compiles a wiki.
+Make two mistakes that an LLM could make when it compiles a wiki:
 
 1. Open `/tmp/my-wiki/wiki/surveyjs/react-getting-started.md`. On line 26, change `v1.9.100` to
    `v1.9.200`.
@@ -61,12 +64,13 @@ uv run llm-wiki-eval check /tmp/my-wiki
 The panel counts each kind of Finding, and below it:
 
 ```text
-3 findings. Report: llm-wiki-eval-report/report.md
+12 findings. Report: llm-wiki-eval-report/report.md
 ```
 
 ## 4. Read the report
 
-Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file:
+Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file. Among the 9
+from before are three new ones:
 
 ```markdown
 ### raw/surveyjs/2024-11-13-store-survey-results-v1.md
@@ -82,7 +86,7 @@ Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem 
 - **Structural Defect: broken Raw Link** (line 4): `../../raw/surveyjs/store-survey-results-v1.md` points to no existing Raw Source.
 ```
 
-You made two mistakes and got three Findings, because the broken link left its Raw Source with no
+You made two mistakes and got three new Findings, because the broken link left its Raw Source with no
 Article linking to it. One repair will clear both.
 
 ## 5. Repair it
@@ -93,7 +97,7 @@ Undo your two edits, then check once more:
 uv run llm-wiki-eval check /tmp/my-wiki
 ```
 
-It reports `0 findings` again.
+It reports `9 findings` again.
 
 ## 6. Judge an Article with an LLM
 
@@ -102,7 +106,7 @@ API key and judge one Article:
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
-uv run llm-wiki-eval eval /tmp/my-wiki --max-articles 1 --output /tmp/my-wiki-eval
+uv run llm-wiki-eval eval /tmp/my-wiki --articles 'wiki/surveyjs/accessing-survey-results.md' --output /tmp/my-wiki-eval
 ```
 
 Before any LLM call, it prints an estimate and asks:
@@ -110,14 +114,15 @@ Before any LLM call, it prints an estimate and asks:
 ```text
 ╭─ Estimate for claude-haiku-5-5 ──────────────────────────────────────────────╮
 │ Articles:  1                                                                 │
-│ Claims:    about 29                                                          │
-│ LLM calls: about 59 (67K input, 5K output tokens)                            │
-│ Cost:      under $0.01                                                       │
-│ Duration:  about 2 minutes                                                   │
+│ Claims:    about 24                                                          │
+│ LLM calls: about 46 (108K input, 17K of it cached, 9K output tokens)         │
+│ Cost:      about $0.01                                                       │
+│ Duration:  under a minute, making up to 4 LLM calls at once                  │
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
 │ more LLM calls plus one per linked Raw Source.                               │
-│ Not foreseen: a Comparative Claim with two or more linked Raw Sources takes  │
-│ one LLM call, with the whole text of all of them.                            │
+│ Assumed: 15% of the Claims in an Article with two or more linked Raw Sources │
+│ are Comparative Claims, each taking one LLM call with the whole text of all  │
+│ of them.                                                                     │
 │ Claims guessed from sentences, before extraction.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Judge these Articles? [y/N]
@@ -128,7 +133,7 @@ Type `y`. The first run also downloads an embedding model of about 70 MB.
 ## 7. Judge the judge
 
 Open `/tmp/my-wiki-eval/report.md`. An LLM wrote the Verdicts, so your Findings can differ a little
-from the ones here, which come from a run on the whole sample wiki.
+from the ones here, which come from a run on all the SurveyJS Articles.
 
 The Article's **Faithfulness Score** is the share of its Claims that its linked Raw Sources support.
 In that run it was 96%, from 28 Claims.
@@ -142,8 +147,7 @@ here):
   - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of objects, but those objects are not entirely flat. Each object can contain a nested 'data' array (present when isNode is true) with its own name, title, value, displayValue, isNode, and data entries. A more accurate statement is that results are returned as an array of objects with nested details for multi-value questions.
 ```
 
-This is a real mistake in the Article. `check` could not find it, because no number, date or quote is
-wrong.
+This is a real mistake in the Article. `check` can't find it, because no number, date or quote is wrong.
 
 A Finding in another Article, `storing-survey-results.md`, was a false alarm:
 
@@ -167,6 +171,7 @@ rm -r /tmp/my-wiki /tmp/my-wiki-eval llm-wiki-eval-report
 
 - Check your own wiki: `uv run llm-wiki-eval check path/to/wiki-project`
 - [Control the cost of an eval](how-to/control-eval-cost.md) before you judge a whole wiki
+- [Strengths and limits](strengths-and-limits.md) shows what the tool does well, and what to check by hand
 - [How it works](how-it-works.md) explains how a Claim is judged
-- [Results on the sample wiki](results/README.md) shows what a full run reported, and which Findings were false alarms
+- [Recorded results](results/README.md) shows what a full run reported, and which Findings were false alarms
 - The [reference](reference.md#findings) lists every kind of Finding

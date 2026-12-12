@@ -3,14 +3,17 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
-from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
+from llm_wiki_eval.core.providers import LLM, CallLog, Embedder, LLMCall, Providers
 
 __all__ = [
     "LLM",
     "ArticleResult",
+    "ArticleSentence",
     "BlendedContradiction",
+    "BrokenAnswerError",
+    "CallLog",
     "Claim",
     "DefectKind",
     "Embedder",
@@ -24,9 +27,13 @@ __all__ = [
     "LLMUsage",
     "Location",
     "MisattributedClaim",
+    "NotJudgedArticle",
+    "NotJudgedClaim",
+    "NotJudgedReason",
     "Providers",
     "RetrievalMode",
     "RunUsage",
+    "SentenceWithLostDetails",
     "SourceVerdict",
     "StructuralDefect",
     "UnsupportedClaim",
@@ -106,6 +113,9 @@ class Claim(FrozenModel):
     """The line is None when the quote could not be found in the Article."""
     comparative: bool
     """Whether it is a Comparative Claim: about how two or more Raw Sources relate."""
+    sentence_quoted_instead: bool = False
+    """The extractor's quote is not in the Article, so `article_quote` is the whole sentence the
+    Claim was given for. The Claim may be about any part of it."""
 
 
 class JudgedClaim(FrozenModel):
@@ -126,6 +136,14 @@ class JudgedClaim(FrozenModel):
         if self.joint_verdict:
             return self.joint_verdict.verdict is Verdict.CONTRADICTED
         return bool(self.contradicted_by)
+
+    @property
+    def verdict(self) -> Verdict:
+        """One over all linked Raw Sources: Supported if any supports the Claim, else Contradicted
+        if any contradicts it, else Not Found."""
+        if self.supported:
+            return Verdict.SUPPORTED
+        return Verdict.CONTRADICTED if self.contradicted else Verdict.NOT_FOUND
 
     @property
     def supported_by(self) -> tuple[SourceVerdict, ...]:
@@ -194,11 +212,80 @@ Finding = Annotated[
 ]
 
 
+class NotJudgedReason(StrEnum):
+    NO_RAW_LINK = "no_raw_link"
+    NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
+    """It has Raw Links, but none leads to a Raw Source that exists."""
+    CUT_OFF_ANSWER = "cut_off_answer"
+    REFUSED_ANSWER = "refused_answer"
+    UNREADABLE_ANSWER = "unreadable_answer"
+    PROMPT_TOO_LONG = "prompt_too_long"
+    """The LLM gave no answer, because the question does not fit its context window."""
+
+
+class NotJudgedClaim(FrozenModel):
+    """A Claim that a broken LLM answer left without a Verdict."""
+
+    claim: Claim
+    reason: NotJudgedReason
+
+
+class ArticleSentence(FrozenModel):
+    text: str
+    """As the Article has it, Markdown included."""
+    location: Location
+
+
+class SentenceWithLostDetails(ArticleSentence):
+    lost_details: tuple[str, ...]
+    """Its numbers, inline code and negations that none of its Claims has, as the Article has them.
+    Other lost details are not known."""
+
+
 class ArticleResult(FrozenModel):
     path: str
     faithfulness_score: float | None
-    """The share of the Article's Claims its linked Raw Sources support; None with no Claims."""
+    """The share of the Article's judged Claims its linked Raw Sources support; None with none."""
     claims: tuple[JudgedClaim, ...]
+    claims_not_judged: tuple[NotJudgedClaim, ...] = ()
+    """Extracted, but left out of `claims` and the score."""
+    unchecked_sentences: tuple[ArticleSentence, ...] = ()
+    """The Unchecked Sentences: the LLM did not answer about them, also when asked again."""
+    sentences_with_nothing_to_check: tuple[ArticleSentence, ...] = ()
+    """Those the LLM said assert nothing. Table rows are in neither list."""
+    sentences_with_lost_details: tuple[SentenceWithLostDetails, ...] = ()
+    """After asking again. Their Claims are in `claims` like any other."""
+
+    @computed_field
+    @property
+    def supported_claims(self) -> int:
+        return sum(claim.supported for claim in self.claims)
+
+    @computed_field
+    @property
+    def judged_claims(self) -> int:
+        return len(self.claims)
+
+    @computed_field
+    @property
+    def unjudged_claims(self) -> int:
+        return len(self.claims_not_judged)
+
+
+class BrokenAnswerError(Exception):
+    """The LLM gave nothing usable for one question. Other questions can still be answered, so
+    unlike a lost connection this need not stop a run."""
+
+    def __init__(self, reason: NotJudgedReason) -> None:
+        super().__init__(reason.value)
+        self.reason = reason
+
+
+class NotJudgedArticle(FrozenModel):
+    """An Article the run was asked to judge but could not."""
+
+    path: str
+    reason: NotJudgedReason
 
 
 class LLMUsage(FrozenModel):
@@ -208,6 +295,10 @@ class LLMUsage(FrozenModel):
     input_tokens: int
     output_tokens: int
     """As the model provider counted them."""
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
+    """The input tokens written to the provider's prompt cache and read from it, each with a price
+    of its own. They are among `input_tokens`."""
     cost_usd: float | None
     """None when no price is on record for the model."""
     duration_seconds: float
@@ -215,9 +306,9 @@ class LLMUsage(FrozenModel):
 
 
 class RunUsage(LLMUsage):
-    """What judging took, over all its attempts when it was resumed. LLM calls of a step an
-    interruption cut short are made again and counted once; the time of the steps finished before
-    the interruption is added."""
+    """What judging took, over all its attempts when it was resumed. LLM calls that
+    an interruption left without an answer are made again and counted once; the time of the steps
+    finished before the interruption is added."""
 
     claims: int
 
@@ -228,7 +319,9 @@ class FindingsDocument(FrozenModel):
     schema_version: Literal[8] = 8
     wiki: str
     model: str | None = None
-    """The LLM that extracted and judged the Claims; None when no LLM ran."""
+    """The LLM that judged the Claims; None when no LLM ran."""
+    extraction_model: str | None = None
+    """The LLM that extracted the Claims, often the same; None when no LLM ran."""
     retrieval: RetrievalMode | None = None
     """How the passages Claims were judged against were chosen; None when no LLM ran."""
     articles_checked: int
@@ -237,6 +330,10 @@ class FindingsDocument(FrozenModel):
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
     """Faithfulness results, one per judged Article."""
+    articles_not_judged: tuple[NotJudgedArticle, ...] = ()
+    """Without those the user left out; empty when no LLM was to judge any."""
+    articles_left_out: int = 0
+    """How many Articles the user's own selection kept from being judged."""
     raw_sources: dict[str, str] = Field(default_factory=dict[str, str])
     """The text of each Raw Source judged against as a whole, by path from the Wiki root, stored
     once however many Verdicts refer to it."""
