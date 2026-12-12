@@ -201,6 +201,8 @@ def test_links_in_code_blocks_and_html_comments_are_not_raw_links(
         "```\n<!--\n```\n\n{}\n\n```\n-->\n```\n",
         "- ```\n  <!--\n  ```\n\n{}\n\n<!-- note -->\n",
         "<!-- before --> {} <!-- after -->\n",
+        "Code `over\na line <!-- break` and {} -->\n",
+        "Escaped \\<!-- {} -->\n",
         "A stray <!-- opener.\n\n{}\n\n<!-- note -->\n",
     ],
 )
@@ -324,3 +326,54 @@ def test_the_index_reads_links_as_articles_do(make_wiki: MakeWiki) -> None:
         ("size(1).md", 8, "wiki/size(1).md"),
         ("gone(1).md", 9, None),
     ]
+
+
+@pytest.mark.parametrize(
+    ("field", "targets"),
+    [
+        ("[a](../raw/a.md 'x ('); [b](../raw/b.md)", ["../raw/a.md", "../raw/b.md"]),
+        ("[a](../raw/a.md#s(); [b](../raw/b.md)", ["../raw/a.md", "../raw/b.md"]),
+        ("[a](../out/a.md 'x (')", ["../out/a.md"]),
+        ("[a](../raw/a(1.md)", ["../raw/a(1.md"]),
+        ("([a.md](../raw/a.md); [b.md](../raw/b.md))", ["../raw/a.md", "../raw/b.md"]),
+        ("[a](../raw/my notes.md)", ["../raw/my notes.md"]),
+        (r"[a](../raw/a\(1\).md)", []),
+    ],
+)
+def test_a_raw_field_link_ends_where_its_path_does(
+    make_wiki: MakeWiki, field: str, targets: list[str]
+) -> None:
+    assert links_in(make_wiki, f"# Colour\n\n> Raw: {field}\n") == targets
+
+
+def test_a_body_link_with_an_unclosed_bracket_in_its_file_name_is_a_raw_link(
+    make_wiki: MakeWiki,
+) -> None:
+    assert links_in(make_wiki, "# Colour\n\nSee [a](../raw/a(1.md) here.\n") == ["../raw/a(1.md"]
+
+
+def test_a_raw_field_path_in_angle_brackets_may_start_from_the_wiki_root(
+    make_wiki: MakeWiki,
+) -> None:
+    wiki = make_wiki({"wiki/colour.md": "# Colour\n\n> Raw: </notes/a.md>\n"})
+
+    [article] = load_wiki(wiki).articles
+
+    [link] = article.raw_links
+    assert (link.resolved, link.in_raw) == ((wiki / "notes/a.md").resolve(), False)
+
+
+def test_angle_brackets_in_frontmatter_are_not_links(make_wiki: MakeWiki) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/index.md": "---\nfirst: <colour.md>\n---\n# Index\n",
+            "wiki/colour.md": "---\nsource: <../raw/a.md>\n---\n# Colour\n",
+            "raw/a.md": RAW,
+        }
+    )
+
+    found = load_wiki(wiki)
+
+    assert found.articles[0].raw_links == ()
+    assert found.index is not None
+    assert found.index.entries == ()

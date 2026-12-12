@@ -21,7 +21,7 @@ from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
 from llm_wiki_eval.wiki.index import Index, load_index
 from llm_wiki_eval.wiki.links import (
     WIKILINK_RE,
-    balanced,
+    balanced_pattern,
     link_lines,
     markdown_file_of,
     path_links,
@@ -29,12 +29,14 @@ from llm_wiki_eval.wiki.links import (
 )
 
 _RAW_FIELD_RE = re.compile(r"^>\s*Raw:")
-_FIELD_TEXT = balanced(r"[^()]")
-_RAW_FIELD_LINK_RE = re.compile(rf"\((?!<)({_FIELD_TEXT}+\.md){_FIELD_TEXT}*\)")
+_RAW_FIELD_LINK_RE = re.compile(
+    rf"\((?!<)({balanced_pattern(r'[^()]')}+?\.md|[^)\]]+?\.md)(?=[\s#?)])(?=[^)]*\))"
+)
+"""As upstream reads the field: the path may hold spaces and is not unescaped."""
 _ARCHIVED_RE = re.compile(r"^>\s*Archived:")
 _DATE_FIELD_RE = re.compile(r"^>\s*(Updated|Archived):\s*(\d{4}-\d{2}-\d{2})")
 _FRONTMATTER_PATH_RE = re.compile(
-    rf"""(?:^|[\s"',\[])({balanced(r'''[^\s"',\[\]()<>]''')}+\.md)(?=$|[\s"',\]])"""
+    rf"""(?:^|[\s"',\[])({balanced_pattern(r'''[^\s"',\[\]()<>]''')}+\.md)(?=$|[\s"',\]])"""
 )
 _STATUS_RE = re.compile(r"^\s*>\s*(?:\*\*)?Status:\s*(Disputed|Outdated)\b", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
@@ -152,10 +154,13 @@ class _RawLinkFinder:
             self._resolved_raw_dir
         )
 
-    def path_link(self, bases: list[Path], target: str, line: int) -> RawLink | None:
+    def path_link(
+        self, bases: list[Path], target: str, line: int, *, declared: bool = False
+    ) -> RawLink | None:
         """A path link counts when it points to a `.md` file in the raw folder.
 
         `/` starts a path from the Wiki root; otherwise each base folder is tried in turn.
+        A declared source counts wherever it points.
         """
         path = markdown_file_of(target)
         if path is None:
@@ -166,6 +171,10 @@ class _RawLinkFinder:
             candidate = base / path
             if self.is_in_raw(candidate):
                 return RawLink(target=target, resolved=candidate.resolve(), line=line)
+        if declared:
+            return RawLink(
+                target=target, resolved=(bases[0] / path).resolve(), line=line, in_raw=False
+            )
         return None
 
     def _wikilinked(self, wikilink: str, name: str, line: int) -> list[RawLink]:
@@ -222,15 +231,10 @@ def _raw_field_links(article: Path, text: str, finder: _RawLinkFinder) -> list[R
                 )
             )
         for target in path_links(without_code(line)):
-            path = markdown_file_of(target) if target.startswith("<") else None
-            if path is None:
-                continue
-            links.append(
-                finder.path_link([folder], target, number)
-                or RawLink(
-                    target=target, resolved=(folder / path).resolve(), line=number, in_raw=False
-                )
-            )
+            if target.startswith("<"):
+                link = finder.path_link([folder], target, number, declared=True)
+                if link:
+                    links.append(link)
     return links
 
 

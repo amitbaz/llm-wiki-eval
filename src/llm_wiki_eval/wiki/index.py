@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from llm_wiki_eval.wiki.document import frontmatter_lines
 from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
 from llm_wiki_eval.wiki.links import (
     WIKILINK_RE,
@@ -97,7 +98,9 @@ def load_index(root: Path, wiki_dir: Path, articles: list[str]) -> Index | None:
     finder = _ArticleFinder(root, wiki_dir, articles)
     entries: list[IndexEntry] = []
     updated_column: int | None = None
-    for number, line in link_lines(read_markdown(path)):
+    text = read_markdown(path)
+    in_frontmatter = {number for number, _ in frontmatter_lines(text)}
+    for number, line in link_lines(text):
         cells = _cells(line)
         if cells is None:
             updated_column = None
@@ -111,7 +114,8 @@ def load_index(root: Path, wiki_dir: Path, articles: list[str]) -> Index | None:
             date = _DATE_RE.search(cells[updated_column])
             updated = date[0] if date else None
         prose = without_code(line)
-        found = [finder.by_path(path.absolute().parent, target) for target in path_links(prose)]
+        targets = path_links(prose, bare_angle_links=number not in in_frontmatter)
+        found = [finder.by_path(path.absolute().parent, target) for target in targets]
         found += [finder.by_name(match[0], match[1]) for match in WIKILINK_RE.finditer(prose)]
         entries.extend(
             IndexEntry(target=listing.target, line=number, article=listing.article, updated=updated)
