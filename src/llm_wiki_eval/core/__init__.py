@@ -32,6 +32,7 @@ __all__ = [
     "Providers",
     "RetrievalMode",
     "RunUsage",
+    "SentenceWithLostDetails",
     "SourceVerdict",
     "StructuralDefect",
     "UnsupportedClaim",
@@ -221,6 +222,12 @@ class ArticleSentence(FrozenModel):
     location: Location
 
 
+class SentenceWithLostDetails(ArticleSentence):
+    lost_details: tuple[str, ...]
+    """Its numbers, inline code and negations that none of its Claims has, as the Article has them.
+    Other lost details are not known."""
+
+
 class ArticleResult(FrozenModel):
     path: str
     faithfulness_score: float | None
@@ -232,6 +239,8 @@ class ArticleResult(FrozenModel):
     """The Unchecked Sentences: the LLM did not answer about them, also when asked again."""
     sentences_with_nothing_to_check: tuple[ArticleSentence, ...] = ()
     """Those the LLM said assert nothing. Table rows are in neither list."""
+    sentences_with_lost_details: tuple[SentenceWithLostDetails, ...] = ()
+    """After asking again. Their Claims are in `claims` like any other."""
 
     @computed_field
     @property

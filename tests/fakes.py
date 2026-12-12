@@ -54,6 +54,10 @@ class FakeLLM:
     """Texts of the sentences left out of the first answer about an Article."""
     ignored: tuple[str, ...] = ()
     """Texts of those left out of the follow-up's answer too."""
+    claims_again: dict[str, list[tuple[str, str]]] = field(
+        default_factory=dict[str, list[tuple[str, str]]]
+    )
+    """Like `claims`, for the follow-up. Unscripted: the same claims again."""
     queries: dict[str, str] = field(default_factory=dict[str, str])
     """Claim -> the search query given when asked to reformulate it. Unscripted: empty."""
     broken: dict[tuple[str, ...], NotJudgedReason] = field(
@@ -125,7 +129,9 @@ class FakeLLM:
         return {"sentences": answered, "table_claims": of_tables}
 
     def _claims(self, prompt: str) -> list[dict[str, Any]]:
-        for marker, pairs in self.claims.items():
+        again = self.claims_again if "<left_out>" in prompt else {}
+        scripted = {**self.claims, **again}
+        for marker, pairs in scripted.items():
             if marker in prompt:
                 return [
                     {

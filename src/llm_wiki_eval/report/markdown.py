@@ -189,12 +189,14 @@ def _sentence_line(sentence: ArticleSentence) -> str:
 def _coverage(document: FindingsDocument) -> str:
     unchecked = sum(len(each.unchecked_sentences) for each in document.articles)
     nothing = sum(len(each.sentences_with_nothing_to_check) for each in document.articles)
+    lost = sum(len(each.sentences_with_lost_details) for each in document.articles)
     lines = [
         f"- Articles judged: {len(document.articles)}",
         f"- Articles not judged: {len(document.articles_not_judged)}",
         f"- Claims not judged: {sum(each.unjudged_claims for each in document.articles)}",
         f"- Unchecked Sentences: {unchecked}",
         f"- Sentences with nothing to check: {nothing}",
+        f"- Sentences with Lost Details: {lost}",
     ]
     if document.articles_left_out:
         lines.append(f"- Left out by --articles or --max-articles: {document.articles_left_out}")
@@ -279,6 +281,21 @@ def render_markdown(document: FindingsDocument) -> str:
             "check. They count in no Faithfulness Score, and may be wrong."
         )
         blocks.append("\n".join(map(_sentence_line, unchecked)))
+    incomplete = [
+        each for article in document.articles for each in article.sentences_with_lost_details
+    ]
+    if incomplete:
+        blocks.append("## Lost Details")
+        blocks.append(
+            "These numbers, pieces of inline code and negations are in no Claim taken from their "
+            "sentence, so they were not judged and may be wrong."
+        )
+        blocks.append(
+            "\n".join(
+                f"{_sentence_line(each)}\n  - Lost: {', '.join(each.lost_details)}"
+                for each in incomplete
+            )
+        )
     if judging:
         blocks.append("## Not measured")
         blocks.append(
@@ -288,6 +305,11 @@ def render_markdown(document: FindingsDocument) -> str:
         blocks.append(
             "Table rows are sent to the LLM but not counted: a table row that was skipped is not "
             "listed as an Unchecked Sentence. Titles, headings and code blocks are not checked."
+        )
+        blocks.append(
+            "Only numbers in digits, inline code and negations are looked for in the Claims of "
+            "their sentence, by comparing words. A lost condition, name or other detail is not "
+            "listed, so a sentence that is not listed may still have lost one."
         )
     if count:
         blocks.append("## Findings")

@@ -137,6 +137,17 @@ def describe_unchecked(document: FindingsDocument) -> str | None:
     return f"{sentences}. The report lists {listed}." if count else None
 
 
+def describe_lost_details(document: FindingsDocument) -> str | None:
+    """None when none is known."""
+    count = sum(len(article.sentences_with_lost_details) for article in document.articles)
+    listed = "it" if count == 1 else "them"
+    return (
+        f"{_counted(count, 'sentence')} with Lost Details. The report lists {listed}."
+        if count
+        else None
+    )
+
+
 def describe_judge_estimate(estimate: Estimate, models: Models, given: dict[str, int]) -> str:
     """`given` is how many Claims there are of each kind."""
     values = {

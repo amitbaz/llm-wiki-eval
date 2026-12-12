@@ -11,7 +11,7 @@ MASK = "\N{REPLACEMENT CHARACTER}"
 _LINK_RE = re.compile(
     r"\]\([^)\n]*\)|\]\[[^\]\n]*\]|\[\^[^\]\n]*\]|\[\[[^\]\n]*\]\]|<[^>\n]*>|https?://\S+"
 )
-_CODE_RE = re.compile(r"(`+)[^\n]*?\1")
+CODE_RE = re.compile(r"(`+)[^\n]*?\1")
 _COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 _FENCE_RE = re.compile(r"\s*(`{3,}|~{3,})")
 _LIST_ITEM_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+")
@@ -52,7 +52,7 @@ def mask_links(text: str) -> str:
 
 def mask_code(text: str) -> str:
     """The text, as long as before, with inline code masked."""
-    return _CODE_RE.sub(lambda match: MASK * len(match[0]), text)
+    return CODE_RE.sub(lambda match: MASK * len(match[0]), text)
 
 
 def in_quotation(text: str, start: int, position: int) -> bool:

@@ -176,6 +176,7 @@ class FaithfulnessCheck:
                 ),
                 unchecked_sentences=extracted.unchecked,
                 sentences_with_nothing_to_check=extracted.nothing_to_check,
+                sentences_with_lost_details=extracted.with_lost_details,
             )
             progress.article_judged(result, len(found))
             articles.append(result)

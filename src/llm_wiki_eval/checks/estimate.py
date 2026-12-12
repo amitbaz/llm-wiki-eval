@@ -25,9 +25,11 @@ EXTRACTED_TOKENS_PER_CLAIM = 100
 """A Claim and its quote, as structured output."""
 SENTENCE_TOKENS = 15
 """What the answer about a sentence takes besides its Claims, as structured output."""
-LEFT_OUT_SHARE = 0.1
-"""The share of an Article's sentences taken to need the follow-up call. A guess that errs high: it
-is expected for every Article with a sentence, though it is made only when some are left out."""
+FOLLOW_UP_SHARE = 0.2
+"""The share of an Article's sentences taken to need the follow-up call, for being left out or for a
+lost detail. In the recorded Benchmark runs, up to 19% lost a detail, with a prompt that did not yet
+ask to keep them. The call is expected for every Article with a sentence, though it is made only
+when needed."""
 VERDICT_TOKENS = 130
 """One verdict with its reason, as structured output. With `EXTRACTED_TOKENS_PER_CLAIM`, it adds up
 to the output of that run."""
@@ -142,17 +144,17 @@ def expected_tokens(chars: int) -> int:
 
 
 def _extraction_calls(article: Article, claims: int) -> Iterator[LLMCall]:
-    """The call that extracts this many Claims, and the one about the sentences it left out."""
+    """The call that extracts this many Claims, and the one that asks again about some sentences."""
     sentences = all_sentences(article)
     tags = len("<s12>") * len(sentences)
     chars = EXTRACT_PROMPT_CHARS + len(article.text) + tags
     output = claims * EXTRACTED_TOKENS_PER_CLAIM + len(sentences) * SENTENCE_TOKENS
     yield LLMCall(input_tokens=expected_tokens(chars), output_tokens=output)
     if sentences:
-        asked_again = math.ceil(len(article.text) * LEFT_OUT_SHARE)
+        asked_again = math.ceil(len(article.text) * FOLLOW_UP_SHARE)
         yield LLMCall(
             input_tokens=expected_tokens(chars + FOLLOW_UP_CHARS + asked_again),
-            output_tokens=math.ceil(output * LEFT_OUT_SHARE),
+            output_tokens=math.ceil(output * FOLLOW_UP_SHARE),
         )
 
 

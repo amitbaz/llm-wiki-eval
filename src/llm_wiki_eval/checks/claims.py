@@ -7,7 +7,15 @@ from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLM, ArticleSentence, BrokenAnswerError, Claim, Location
+from llm_wiki_eval.checks.details import lost_details
+from llm_wiki_eval.core import (
+    LLM,
+    ArticleSentence,
+    BrokenAnswerError,
+    Claim,
+    Location,
+    SentenceWithLostDetails,
+)
 from llm_wiki_eval.wiki import Article
 from llm_wiki_eval.wiki.document import parse_document
 from llm_wiki_eval.wiki.sentences import all_sentences
@@ -52,13 +60,22 @@ Article:
 """
 
 _FOLLOW_UP = """
-You answered this before, but left out some sentences. Give entries in `sentences` for these
-numbers only, one for each:
+You answered this before, but left out some sentences, or details of them. Give entries in
+`sentences` for these numbers only, one for each:
 <left_out>
 {left_out}
 </left_out>
 """
 """Follows the extraction prompt. The answer is wanted without `table_claims`."""
+
+_LOST_DETAILS = """
+For these numbers you gave claims, but none of them has the details listed here. Give all claims of
+the sentence again, not only new ones, and keep each detail as the sentence has it:
+<lost_details>
+{lost_details}
+</lost_details>
+"""
+"""Follows `_FOLLOW_UP` when some of its sentences are there for a lost detail."""
 
 _REFORMULATE_PROMPT = """A keyword search of a wiki's raw sources (transcripts, posts, docs
 pages) found nothing that backs up the claim below. The raw sources may word it differently.
@@ -70,14 +87,14 @@ Claim: {claim}
 """
 
 EXTRACT_PROMPT_CHARS = len(_EXTRACT_PROMPT.format(article=""))
-FOLLOW_UP_CHARS = len(_FOLLOW_UP.format(left_out=""))
+FOLLOW_UP_CHARS = len(_FOLLOW_UP.format(left_out="") + _LOST_DETAILS.format(lost_details=""))
 """The extraction prompt without the Article, and what the follow-up adds to it without the
 sentences it asks about, for cost estimates."""
 
 
 def claim_prompts() -> tuple[str, ...]:
     """Every prompt of this module. A run does not resume from one that used others."""
-    return _EXTRACT_PROMPT, _FOLLOW_UP, _REFORMULATE_PROMPT
+    return _EXTRACT_PROMPT, _FOLLOW_UP, _LOST_DETAILS, _REFORMULATE_PROMPT
 
 
 class _ExtractedClaim(BaseModel):
@@ -171,19 +188,43 @@ class ClaimExtractor:
         """The numbers of the sentences the LLM has not answered about."""
         return [number for number in self._sentences if number not in extracted.by_sentence]
 
-    def follow_up(self, extracted: Extracted) -> Extracted:
-        """What was extracted, with the answer to one more call about the sentences left out.
+    def lost_details(self, extracted: Extracted) -> dict[int, tuple[str, ...]]:
+        """The details that reached no Claim, by the number of their sentence. One said to have
+        nothing to check has none."""
+        return {
+            number: lost
+            for number, claims in sorted(extracted.by_sentence.items())
+            if claims and (lost := self._lost(number, claims))
+        }
 
-        When that answer is broken, they stay left out: the Claims of the others are still good.
+    def needs_follow_up(self, extracted: Extracted) -> bool:
+        return bool(self.left_out(extracted) or self.lost_details(extracted))
+
+    def follow_up(self, extracted: Extracted) -> Extracted:
+        """What was extracted, with the answer to one more call about the sentences left out and
+        those that lost a detail.
+
+        When that answer is broken, nothing changes: the Claims of the first are still good. So are
+        those of a sentence for which the new ones lose more details.
         """
-        asked = self.left_out(extracted)
+        lost = self.lost_details(extracted)
+        asked = sorted([*self.left_out(extracted), *lost])
         listed = "\n".join(f"<s{number}>{self._text(number)}" for number in asked)
         prompt = self._prompt() + _FOLLOW_UP.format(left_out=listed)
+        if lost:
+            details = "\n".join(f"<s{number}>{', '.join(each)}" for number, each in lost.items())
+            prompt += _LOST_DETAILS.format(lost_details=details)
         try:
             answer = self._llm.generate(prompt, _FollowUpAnswer)
         except BrokenAnswerError:
             return extracted
-        found = self._by_sentence([each for each in answer.sentences if each.number in asked])
+        answered = self._by_sentence([each for each in answer.sentences if each.number in asked])
+        found = {
+            number: claims
+            for number, claims in answered.items()
+            if number not in lost
+            or (claims and len(self._lost(number, claims)) <= len(lost[number]))
+        }
         return replace(extracted, by_sentence={**extracted.by_sentence, **found})
 
     def sentences(self, numbers: Iterable[int]) -> tuple[ArticleSentence, ...]:
@@ -192,6 +233,19 @@ class ClaimExtractor:
             ArticleSentence(text=self._text(number), location=self._location(number))
             for number in sorted(numbers)
         )
+
+    def sentences_with_lost_details(
+        self, extracted: Extracted
+    ) -> tuple[SentenceWithLostDetails, ...]:
+        return tuple(
+            SentenceWithLostDetails(
+                text=self._text(number), location=self._location(number), lost_details=lost
+            )
+            for number, lost in self.lost_details(extracted).items()
+        )
+
+    def _lost(self, number: int, claims: Iterable[Claim]) -> tuple[str, ...]:
+        return lost_details(self._text(number), (claim.text for claim in claims))
 
     def _prompt(self) -> str:
         """The extraction prompt, with each sentence's number in front of it."""

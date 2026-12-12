@@ -1,6 +1,7 @@
 """The flow of a run, as LangGraph graphs whose finished steps are saved as checkpoints.
 
-Per Article: extract its Claims, then ask once more about the sentences left out.
+Per Article: extract its Claims, then ask once more about the sentences left out and
+those that lost a detail.
 Per Claim: retrieve passages, judge the Claim against each, route.
 
 A Comparative Claim of an Article with two or more linked Raw Sources goes to `compare` instead: it
@@ -44,6 +45,7 @@ from llm_wiki_eval.core import (
     MisattributedClaim,
     NotJudgedClaim,
     NotJudgedReason,
+    SentenceWithLostDetails,
     SourceVerdict,
     UnsupportedClaim,
     Verdict,
@@ -70,6 +72,7 @@ class Extraction:
     unchecked: tuple[ArticleSentence, ...]
     """The Unchecked Sentences; empty when `not_judged`."""
     nothing_to_check: tuple[ArticleSentence, ...]
+    with_lost_details: tuple[SentenceWithLostDetails, ...]
     calls: tuple[LLMCall, ...]
 
 
@@ -101,6 +104,7 @@ class ExtractionFlow:
             not_judged=not_judged,
             unchecked=() if not_judged else extractor.sentences(extractor.left_out(extracted)),
             nothing_to_check=extractor.sentences(n for n, claims in answered if not claims),
+            with_lost_details=extractor.sentences_with_lost_details(extracted),
             calls=_calls(state),
         )
 
@@ -111,12 +115,12 @@ class ExtractionFlow:
     def _route_extracted(self, state: ExtractionState) -> str:
         if "extracted" not in state:
             return END
-        left_out = self._extractors[state["path"]].left_out(state["extracted"])
-        return "follow_up" if left_out else END
+        extractor = self._extractors[state["path"]]
+        return "follow_up" if extractor.needs_follow_up(state["extracted"]) else END
 
     def _follow_up_node(self, state: ExtractionState) -> dict[str, object]:
         extractor, extracted = self._extractors[state["path"]], state.get("extracted")
-        assert extracted is not None, "routed here only with an answer that left out sentences"
+        assert extracted is not None, "routed here only with an answer that needs it"
         return measured(self._llm, lambda: {"extracted": extractor.follow_up(extracted)})
 
 
