@@ -25,3 +25,5 @@ jobs:
       - run: uv run pytest
       - name: Check the sample Wiki
         run: uv run llm-wiki-eval check sample --output "$RUNNER_TEMP/sample-report"
+      - name: Check the Held-out Wiki
+        run: uv run llm-wiki-eval check held-out --output "$RUNNER_TEMP/held-out-report"

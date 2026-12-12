@@ -13,8 +13,8 @@ Raw Sources, on five topics:
 
 17 Articles link to more than two Raw Sources.
 
-We tune the evaluator on this Wiki. A Held-out Wiki about different topics is planned, to check that
-improvements hold elsewhere: see
+We tune the evaluator on this Wiki. The [Held-out Wiki](../held-out/README.md), about different topics,
+checks that improvements hold elsewhere: see
 [ADR 0009](../docs/adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md).
 
 ## Raw Sources

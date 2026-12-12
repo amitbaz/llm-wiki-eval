@@ -86,7 +86,8 @@ Each guide covers one task or topic:
 | Understand how Claims are judged and scored | [How it works](docs/how-it-works.md) |
 
 Design decisions are in the [architecture decision records (ADRs)](docs/adr). The
-[sample wiki README](sample/README.md) describes the sample wiki.
+[sample wiki README](sample/README.md) describes the sample wiki, and the
+[Held-out Wiki README](held-out/README.md) the one used to check improvements.
 
 ## Credits
 
