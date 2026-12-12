@@ -116,8 +116,8 @@ writing to it a quarter more than the normal price.
 
 So only a text that at least two Claims of an Article are judged against is cached: a Raw Source given
 whole, or a passage that several Claims have in common. Those Claims are judged one after another,
-because the cache drops a text 5 minutes after its last use. Texts under 512 tokens are too short for
-the cache.
+because the cache drops a text 5 minutes after its last use. `labels judge` does the same for the
+Claims of a labels file. Texts under 512 tokens are too short for the cache.
 
 ## Why the estimate is rough
 

@@ -104,7 +104,7 @@ def describe_judge_estimate(estimate: Estimate, model: str) -> str:
         [
             f"Estimate for {model} (each Claim is judged against whole Raw Sources):",
             f"  Labeled Claims: {estimate.claims}",
-            f"  LLM calls:      {len(estimate.calls)} ({tokens(estimate.input_tokens)} input, "
+            f"  LLM calls:      {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:           {cost_text(estimate, model)}",
             f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",

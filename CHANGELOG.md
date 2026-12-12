@@ -33,9 +33,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
-- Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval` and
-  `bench` cost less. The prompt for Comparative Claims puts the Raw Sources before the Claim for this,
-  which can change Verdicts. `usage` in `findings.json` and `bench.json` has two new fields,
+- Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval`,
+  `bench` and `labels judge` cost less. For this, the prompt for Comparative Claims now puts the Raw
+  Sources before the Claim, which can change Verdicts. `usage` in the JSON output has two new fields,
   `cache_write_tokens` and `cache_read_tokens`
   ([#62](https://github.com/amitbaz/llm-wiki-eval/issues/62)).
 

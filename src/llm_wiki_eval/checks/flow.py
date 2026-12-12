@@ -28,6 +28,7 @@ from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMiss
 
 from llm_wiki_eval.checks.checkpoints import Checkpoints, Took, measured
 from llm_wiki_eval.checks.claims import ClaimExtractor, reformulate
+from llm_wiki_eval.checks.sharing import CallTexts, judging_order, shared_texts
 from llm_wiki_eval.core import (
     LLM,
     BlendedContradiction,
@@ -135,7 +136,7 @@ class ClaimFlow:
         self._retriever = retriever
         self._raw_texts = raw_texts
         self._checkpoints = checkpoints
-        self._shared: set[tuple[str, ...]] = set()
+        self._shared: set[CallTexts] = set()
         """What more than one Claim is judged against; see `judging_order`."""
         graph = StateGraph(ClaimState)
         graph.add_node("compare", self._compare_node)  # pyright: ignore[reportUnknownMemberType]
@@ -160,22 +161,13 @@ class ClaimFlow:
     def judging_order(self, claims: Sequence[Claim], linked: tuple[str, ...]) -> list[int]:
         """The positions of an Article's Claims in the order to run them in.
 
-        Claims judged against the same text follow the first of them, since a provider keeps a
-        cached prompt only for minutes. Such a text is from then on marked as shared when it is
-        judged against; others are not, because caching one nothing reads costs extra.
+        What several of them are judged against is from then on marked as shared, to be cached.
         """
-        texts = [self._judged_against(claim, linked) for claim in claims]
-        users: dict[tuple[str, ...], list[int]] = {}
-        for position, each in enumerate(texts):
-            for text in each:
-                users.setdefault(text, []).append(position)
-        self._shared.update(text for text, positions in users.items() if len(positions) > 1)
-        return sorted(
-            range(len(claims)),
-            key=lambda position: min((users[text][0] for text in texts[position]), default=0),
-        )
+        judged_against = [self._judged_against(claim, linked) for claim in claims]
+        self._shared |= shared_texts(judged_against)
+        return judging_order(judged_against)
 
-    def _judged_against(self, claim: Claim, linked: tuple[str, ...]) -> list[tuple[str, ...]]:
+    def _judged_against(self, claim: Claim, linked: tuple[str, ...]) -> list[CallTexts]:
         """The texts of the Claim's first judge calls, each with all the texts of that call."""
         if _compared(claim, linked):
             return [tuple(self._raw_texts[path] for path in linked)]
