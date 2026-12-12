@@ -20,7 +20,7 @@ from llm_wiki_eval.bench import (
     describe_judge_score,
 )
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
-from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
+from llm_wiki_eval.cli.providers import Models, duration_seconds
 from llm_wiki_eval.core import ArticleResult, FindingsDocument, LLMUsage, NotJudgedArticle, RunUsage
 from llm_wiki_eval.retrieval import TOP_SOURCES
 
@@ -40,10 +40,10 @@ def tokens(count: int) -> str:
     return str(count)
 
 
-def cost_text(estimate: Estimate, model: str) -> str:
-    cost = cost_usd(estimate.calls, model)
+def cost_text(estimate: Estimate, models: Models) -> str:
+    cost = models.cost_usd(extraction=estimate.extraction_calls, judging=estimate.judging_calls)
     if cost is None:
-        return f"unknown: no price on record for {model}"
+        return f"unknown: no price on record for {' or '.join(models.without_price)}"
     return "under $0.01" if cost < 0.01 else f"about ${cost:,.2f}"
 
 
@@ -68,7 +68,7 @@ def _estimated_input(estimate: Estimate) -> str:
     )
 
 
-def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: str) -> str:
+def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, models: Models) -> str:
     """The measured values, each beside its estimate."""
     return "\n".join(
         [
@@ -78,7 +78,7 @@ def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, model: s
             f"  LLM calls: {usage.llm_calls} (estimated about {len(estimate.calls)}); "
             f"{_input_text(usage)}, {usage.output_tokens:,} output tokens "
             f"(estimated {tokens(estimate.input_tokens)}, {tokens(estimate.output_tokens)})",
-            f"  Cost:      {dollars(usage.cost_usd)} (estimated {cost_text(estimate, model)})",
+            f"  Cost:      {dollars(usage.cost_usd)} (estimated {cost_text(estimate, models)})",
             f"  Duration:  {elapsed(usage.duration_seconds)} "
             f"(estimated {duration_text(duration_seconds(estimate.calls))})",
         ]
@@ -94,15 +94,15 @@ def duration_text(seconds: float) -> str:
     return f"about {seconds / 3600:.1f} hours"
 
 
-def describe_estimate(estimate: Estimate, model: str) -> str:
+def describe_estimate(estimate: Estimate, models: Models) -> str:
     return "\n".join(
         [
-            f"Estimate for {model} (Claims guessed from sentences, before extraction):",
+            f"Estimate for {models} (Claims guessed from sentences, before extraction):",
             f"  Articles:  {estimate.articles}",
             f"  Claims:    about {estimate.claims}",
             f"  LLM calls: about {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
-            f"  Cost:      {cost_text(estimate, model)}",
+            f"  Cost:      {cost_text(estimate, models)}",
             f"  Duration:  {duration_text(duration_seconds(estimate.calls))}",
             "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
             f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
@@ -125,14 +125,14 @@ def describe_not_judged(document: FindingsDocument) -> str | None:
     return f"Not judged: {missing}. The report says why." if missing else None
 
 
-def describe_judge_estimate(estimate: Estimate, model: str) -> str:
+def describe_judge_estimate(estimate: Estimate, models: Models) -> str:
     return "\n".join(
         [
-            f"Estimate for {model} (each Claim is judged against whole Raw Sources):",
+            f"Estimate for {models} (each Claim is judged against whole Raw Sources):",
             f"  Labeled Claims: {estimate.claims}",
             f"  LLM calls:      {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
-            f"  Cost:           {cost_text(estimate, model)}",
+            f"  Cost:           {cost_text(estimate, models)}",
             f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",
         ]
     )

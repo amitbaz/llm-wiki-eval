@@ -8,6 +8,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `eval` and `bench` accept `--extraction-model`, to extract Claims with another model than the one
+  that judges them. `--model` still sets both when it is the only one given. The estimate and the
+  recorded cost price each model's calls, and `findings.json` and `bench.json` record both models
+  ([#63](https://github.com/amitbaz/llm-wiki-eval/issues/63)).
 - `compare` shows whether a change to the evaluator helped. It takes two `bench.json` files with the
   same Planted Faults and shows the faults gained and lost, recall and false alarms, the net change per
   Article, and whether the difference is larger than chance. It calls no LLM

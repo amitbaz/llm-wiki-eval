@@ -86,7 +86,7 @@ plants 152 faults.
 ## Compare with Ragas
 
 [Ragas](https://docs.ragas.io) Faithfulness is an off-the-shelf metric you can score on the same
-copies, with the same model.
+copies, with the same model that judges the Claims.
 
 1. Install it. This adds about 300 MB:
 

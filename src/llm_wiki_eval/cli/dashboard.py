@@ -30,7 +30,7 @@ from llm_wiki_eval.bench import (
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import logo
 from llm_wiki_eval.cli.logo import GREEN, ORANGE
-from llm_wiki_eval.cli.providers import duration_seconds
+from llm_wiki_eval.cli.providers import Models, duration_seconds
 from llm_wiki_eval.cli.wording import (
     FAULT_NAMES,
     INTERRUPTED_RUN,
@@ -392,7 +392,7 @@ def show_evaluation(
     document: FindingsDocument,
     usage: RunUsage,
     estimate: Estimate,
-    model: str,
+    models: Models,
     report: Path,
 ) -> None:
     """The Articles, lowest score first, then what the run took beside its estimate."""
@@ -426,7 +426,7 @@ def show_evaluation(
         ("Input tokens", f"{usage.input_tokens:,}", tokens(estimate.input_tokens)),
         ("From the cache", f"{usage.cache_read_tokens:,}", tokens(estimate.cache_read_tokens)),
         ("Output tokens", f"{usage.output_tokens:,}", tokens(estimate.output_tokens)),
-        ("Cost", dollars(usage.cost_usd), cost_text(estimate, model)),
+        ("Cost", dollars(usage.cost_usd), cost_text(estimate, models)),
         (
             "Duration",
             elapsed(usage.duration_seconds),

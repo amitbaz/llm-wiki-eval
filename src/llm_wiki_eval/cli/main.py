@@ -1,6 +1,7 @@
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -43,6 +44,7 @@ from llm_wiki_eval.cli.dashboard import (
 from llm_wiki_eval.cli.help import Parser
 from llm_wiki_eval.cli.providers import (
     DEFAULT_MODEL,
+    Models,
     ProviderError,
     default_providers,
 )
@@ -150,16 +152,16 @@ def _print_judge_results(title: str, results: JudgeResults, report: Path) -> Non
 
 
 def _print_findings(
-    title: str, document: FindingsDocument, estimate: Estimate | None, model: str, report: Path
+    title: str, document: FindingsDocument, estimate: Estimate | None, models: Models, report: Path
 ) -> None:
     """`estimate` is None for a run that judged nothing with an LLM."""
     usage = document.usage
     console = terminal(sys.stdout)
     if usage is not None and estimate is not None:
         if console:
-            show_evaluation(console, title, document, usage, estimate, model, report)
+            show_evaluation(console, title, document, usage, estimate, models, report)
             return
-        print(describe_actual(usage, document.articles_checked, estimate, model))
+        print(describe_actual(usage, document.articles_checked, estimate, models))
         if not_judged := describe_not_judged(document):
             print(not_judged)
     elif console:
@@ -203,7 +205,7 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help="Anthropic model ID that extracts and judges Claims (default: %(default)s)",
+        help="Anthropic model ID that judges Claims (default: %(default)s)",
     )
     command.add_argument(
         "--dry-run",
@@ -212,6 +214,14 @@ def _add_judging_arguments(command: argparse.ArgumentParser) -> None:
     )
     command.add_argument(
         "-y", "--yes", action="store_true", help="judge without asking to confirm the estimate"
+    )
+
+
+def _add_extraction_argument(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--extraction-model",
+        metavar="MODEL",
+        help="Anthropic model ID that extracts Claims from Articles (default: the --model)",
     )
 
 
@@ -246,6 +256,8 @@ def _parser() -> Parser:
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {version('llm-wiki-eval')}"
     )
+    # For the commands that do not take them.
+    parser.set_defaults(model=DEFAULT_MODEL, extraction_model=None)
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     _add_wiki_arguments(commands.add_parser("check", help="run the free, deterministic checks"))
     eval_command = commands.add_parser(
@@ -253,6 +265,7 @@ def _parser() -> Parser:
     )
     _add_wiki_arguments(eval_command)
     _add_judging_arguments(eval_command)
+    _add_extraction_argument(eval_command)
     eval_command.add_argument(
         "--full-context",
         action="store_true",
@@ -279,6 +292,7 @@ def _parser() -> Parser:
     )
     _add_wiki_arguments(bench_command, DEFAULT_BENCH_DIR, "bench.json and answer-key.json")
     _add_judging_arguments(bench_command)
+    _add_extraction_argument(bench_command)
     bench_command.add_argument(
         "--retrieval",
         choices=list(_BENCH_MODES),
@@ -338,6 +352,13 @@ def _parser() -> Parser:
     return parser
 
 
+def _providers(make_providers: MakeProviders, models: Models) -> Providers:
+    providers = make_providers(models.judge)
+    if models.extraction == models.judge:
+        return providers
+    return replace(providers, extraction_llm=make_providers(models.extraction).llm)
+
+
 def _clear_cache() -> int:
     cache_dir = default_cache_dir()
     try:
@@ -356,8 +377,12 @@ def _compare(before_file: Path, after_file: Path) -> int:
     except (ComparisonError, OSError) as error:
         _print_error(str(error))
         return 2
-    print(f"Before: {before_file} ({before.model})")
-    print(f"After:  {after_file} ({after.model})")
+
+    def models(results: BenchResults) -> Models:
+        return Models(results.model, results.extraction_model or results.model)
+
+    print(f"Before: {before_file} ({models(before)})")
+    print(f"After:  {after_file} ({models(after)})")
     for comparison in comparisons:
         print(f"\n{describe_comparison(comparison)}")
     return 0
@@ -416,6 +441,7 @@ def main(
 
     name = "labels judge" if args.command == "labels" else args.command
     title = f"{name} {args.wiki_root}"
+    models = Models(judge=args.model, extraction=args.extraction_model or args.model)
     estimates: list[Estimate] = []
     baseline: Baseline | None = None
 
@@ -425,7 +451,7 @@ def main(
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
         describe = describe_judge_estimate if args.command == "labels" else describe_estimate
-        _print_estimate(describe(estimate, args.model))
+        _print_estimate(describe(estimate, models))
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "bench" and args.labels:
@@ -443,7 +469,7 @@ def main(
 
     try:
         if args.command == "bench":
-            providers = make_providers(args.model)
+            providers = _providers(make_providers, models)
             baseline = make_baseline(providers.llm)
             if baseline is None:
                 print(
@@ -475,7 +501,7 @@ def main(
                 judged = judge_labels(
                     args.wiki_root,
                     args.labels_file,
-                    providers=make_providers(args.model),
+                    providers=_providers(make_providers, models),
                     output_dir=args.output,
                     layout=layout,
                     progress=progress,
@@ -491,7 +517,7 @@ def main(
             with _follow(title) as progress:
                 document = evaluate(
                     args.wiki_root,
-                    providers=make_providers(args.model),
+                    providers=_providers(make_providers, models),
                     output_dir=args.output,
                     layout=layout,
                     progress=progress,
@@ -517,7 +543,7 @@ def main(
         title,
         document,
         estimates[0] if estimates else None,
-        args.model if estimates else "",
+        models,
         args.output / "report.md",
     )
     return 0

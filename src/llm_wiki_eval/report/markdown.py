@@ -195,6 +195,8 @@ def render_markdown(document: FindingsDocument) -> str:
     header = [f"Wiki: `{document.wiki}`"]
     if document.model:
         header.append(f"Model: `{document.model}`")
+    if document.extraction_model != document.model:
+        header.append(f"Extraction model: `{document.extraction_model}`")
     if document.retrieval:
         header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
