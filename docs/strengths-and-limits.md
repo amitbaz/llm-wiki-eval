@@ -1,31 +1,32 @@
 # Strengths and limits
 
-This page helps you decide how far to rely on `llm-wiki-eval` for your wiki. It says what has been
-measured, what hasn't, and what to check by hand. The numbers come from the
-[recorded results](results/README.md), which have the details. They are for the version that
-[accounts for every sentence](how-it-works.md#every-sentence-is-accounted-for), which is newer than
-release 0.1.0.
+This page shows what `llm-wiki-eval` does well, where its limits are, and what to check by hand. The
+numbers come from the [recorded results](results/README.md), which have the details. They are for the
+version that [accounts for every sentence](how-it-works.md#every-sentence-is-accounted-for), which is
+newer than release 0.1.0.
 
-## The short answer
+## In short
 
-**Rely on it to find likely problems, then check each one yourself. A clean report doesn't prove that the
-Wiki has no mistakes.**
+**It finds 96–97% of the mistakes we plant in two test Wikis, and shows the source text behind each
+Finding about a Claim.** Use it to find what needs a second look: read the evidence before you change an
+Article, and don't take a clean report as proof that there are no mistakes.
 
 The tool reads each Article, a page that an LLM wrote, and compares it with the Raw Sources that the
 Article links to: the original documents. It splits the Article into Claims, single factual statements.
 An LLM, called the judge here, decides whether the sources support each one. What looks wrong is
 reported as a Finding.
 
-- **Rely on it** to point you to statements that the sources contradict or don't back up.
-- **Don't rely on it** to decide alone that a statement is wrong, to certify that a Wiki is correct, or to
-  notice what an Article leaves out.
+- **What it does**: it points you to statements that the sources contradict or don't back up.
+- **What stays with you**: deciding whether a statement is wrong, concluding that a Wiki is correct, and
+  noticing what an Article leaves out.
 
-It also can't tell whether a source is right. Supported means "the source says so", not "this is true".
+It compares Articles with their sources, not with the world. Supported means "the source says so", not
+"this is true".
 
 ## Two words: recall and precision
 
 Think of a spell checker. Your letter has 10 misspelled words. The spell checker underlines 12 words, and
-9 of them really are misspelled.
+9 of them are misspelled.
 
 - **Recall** asks how many of the mistakes it found: 9 of 10, or 90%. Low recall means missed mistakes.
 - **Precision** asks how many of its marks were right: 9 of 12, or 75%. Low precision means false alarms,
@@ -35,7 +36,7 @@ You need both. A spell checker that underlines every word has perfect recall and
 
 For this tool, recall has been measured on mistakes we planted. Its true precision is unknown.
 
-## What it's good at
+## What it does well
 
 ### Finding planted mistakes
 
@@ -50,7 +51,7 @@ We put known mistakes, called Planted Faults, in copies of two Wikis and counted
 | A statement on which the sources disagree was added | 7 of 9 | 9 of 11 |
 | All Planted Faults, in the version before | 133 and 136 of 159 (84% and 86%) | 141 of 161 (88%) |
 
-The gain over the version before is larger than chance on both Wikis. But **don't expect 96% on your
+The gain over the version before is larger than chance on both Wikis. **Expect less than 96% on your
 Wiki**: planted mistakes are probably easier to find than the ones an LLM makes while writing. Ours
 include no swapped names, no reversed relations such as "A sued B" for "B sued A", and no dropped
 conditions.
@@ -84,13 +85,13 @@ so a date written another way is reported too. On the two unmodified Wikis it re
 and quotes, and
 [none](../sample/README.md#what-check-reports) was a [factual mistake](../held-out/README.md#what-check-reports).
 
-## What it isn't good at yet, or nobody knows
+## Known limits
 
-### How many Findings are right
+### The share of Findings that are right is unknown
 
 Without any planted mistakes, the tool flagged 131 of 1279 Claims on the sample (10%) and 171 of 1511 on
-the Held-out Wiki (11%). **Nobody has checked how many of those are real mistakes**, so the true precision
-is unknown.
+the Held-out Wiki (11%). **Nobody has checked how many of those are real mistakes**, so their true
+precision is unknown.
 
 The Benchmark, which is the test with Planted Faults, does print a precision. On these runs it was 28% to
 36% for the first three types of fault, and 20% for disagreeing sources. Read it as pessimistic, for two
@@ -101,12 +102,11 @@ reasons:
 - A false alarm about an unsupported Claim counts against all three of the first types, because the Finding
   doesn't say which type it might have been.
 
-That doesn't mean that false alarms are rare. Of 37 Claims that a human had verified as supported, the
-judge rejected 3.
+False alarms do happen: of 37 Claims that a human had verified as supported, the judge rejected 3.
 
-**What you can do:** plan time to read the Findings, about 4 or 5 per Article at these rates. Don't change an
-Article before you have read the reason and the source text. Don't use the Faithfulness Score, the share of
-an Article's Claims that the sources support, as a pass mark.
+**What you can do:** plan time to read the Findings, about 4 or 5 per Article at these rates. Read the
+reason and the source text before you change an Article. Don't use the Faithfulness Score, the share of an
+Article's Claims that the sources support, as a pass mark.
 
 ### Sources that disagree
 
@@ -120,8 +120,8 @@ less often than other faults, but with so few examples the real rate could be qu
 
 Watch for false alarms on statements such as "The V2 docs give only your own database as a storage
 option". That one is true, but was reported in every run on the sample whose Findings we kept, because the
-docs never say "only". "The V1 guide lists a SurveyJS + React Quickstart Template" is also true, and was reported in some
-runs because the V2 guide has no such template.
+docs never say "only". "The V1 guide lists a SurveyJS + React Quickstart Template" is also true, and was
+reported in some runs because the V2 guide has no such template.
 
 **This is weak evidence**: two confirmed examples, both from the same set of software docs. In the last run
 on that topic, 6 of the 66 Claims that name a version were flagged, and 12 of the 252 others. Those
@@ -139,9 +139,9 @@ source.
 | **Some details lost from a sentence.** A lost number, piece of code or "not" is listed. A lost condition ("only on weekdays"), name or number written as a word is not | Reread sentences with conditions and exceptions |
 | **Titles, metadata, headings and code blocks** | Check those that state facts |
 
-### Wikis unlike ours
+### Wikis unlike the two we tested
 
-Nothing is recorded about:
+These have no recorded results:
 
 - **Other languages.** Both Wikis are in English. So are the model that searches the sources by meaning
   and the check for a lost "not".
@@ -154,7 +154,7 @@ Nothing is recorded about:
 [`--max-articles`](how-to/control-eval-cost.md#judge-fewer-articles), and compare the report with what you
 know. You can also [run the Benchmark](how-to/benchmark.md) on your own Wiki.
 
-### The same answer twice
+### Results vary between runs
 
 An LLM can answer differently each time. Two runs of the version before, with nothing changed, caught 133
 and 136 faults, but 25 of the 159 faults had a different result. A Finding can appear in one run and not
@@ -170,14 +170,13 @@ Your cost depends on the length of your Articles and the number of sources they 
 shown before a run is too low today**: for the sample it says $0.73, and the run cost $0.98
 ([#80](https://github.com/amitbaz/llm-wiki-eval/issues/80)).
 
-Judging the sample took just under 7 minutes, about 12 seconds per Article, with 16 LLM calls at once. The
+Judging the sample took 6 minutes 45 seconds, about 12 seconds per Article, with 16 LLM calls at once. The
 default is 4 at once, which takes longer, and has no recorded run.
 
 **What you can do:** expect to pay about a third more than the estimate, or more, and
 [start with a few Articles](how-to/control-eval-cost.md).
 
-## How we know
-
+## The evidence, and what each test can't show
 | Evidence | What it tests | What it can't show |
 | --- | --- | --- |
 | **The [sample](../sample/README.md)**: 33 Articles on five topics | The whole tool, on planted mistakes | Whether it works elsewhere: we improve the tool by looking at this Wiki |
@@ -197,7 +196,7 @@ the low estimate and two weak spots in extracting Claims: a follow-up question c
 
 These are known gaps, with no promise or date:
 
-- Nobody has checked the Findings on the unmodified Wikis, which would show the true precision.
+- The Findings on the unmodified Wikis are unchecked. Checking them would show the true precision.
 - There are too few human-verified Claims that are wrong. The
   [RAGTruth test](results/README.md#what-it-means-for-wiki-labels) led to the advice to label about 30.
 - Other languages, other judges, private documents and large Wikis are untested.
