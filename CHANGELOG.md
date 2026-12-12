@@ -5,3 +5,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 [Semantic Versioning](https://semver.org).
 
 ## Unreleased
+
+### Added
+
+- `--version` prints the installed version.
