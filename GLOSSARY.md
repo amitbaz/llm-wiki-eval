@@ -26,6 +26,10 @@ _Avoid_: Citation, reference
 One self-contained factual assertion extracted from an article — the unit that gets judged.
 _Avoid_: Statement, fact, sentence
 
+**Unchecked Sentence**:
+A sentence of an article that no claim was taken from, although it was not found to hold nothing to check. The faithfulness score says nothing about it.
+_Avoid_: Skipped text, uncovered sentence
+
 **Comparative Claim**:
 A claim about how two or more raw sources relate (the same, different, added, removed, present in both), so only the raw sources together can support it.
 _Avoid_: Cross-source claim, multi-source claim
@@ -53,7 +57,7 @@ A claim its linked raw sources don't support, but some other raw source in the w
 _Avoid_: Wrong citation, wrong raw link
 
 **Blended Contradiction**:
-Raw sources disagree on a point and the article states one merged or one-sided version without a `Status: Disputed` block.
+An article states something as settled, without saying which raw source it comes from, while one of its linked raw sources supports it and another contradicts it, and no `Status: Disputed` block covers it. A true statement that names its source ("The V1 guide imports X") is not one, even if the article never says that another source differs.
 _Avoid_: Conflict, inconsistency
 
 **Omission**:
@@ -66,8 +70,12 @@ _Avoid_: Missing detail, coverage gap
 A run of the evaluator over a copy of a wiki, normally the public sample, with planted faults, scored against the answer key. Measures the evaluator, not the wiki.
 _Avoid_: Test run, eval run
 
+**Held-out Wiki**:
+A wiki the evaluator is benchmarked on but never tuned on, to show whether an improvement holds beyond the public sample.
+_Avoid_: Test set, second sample
+
 **Planted Fault**:
-A deliberate, known corruption injected into a copy of the wiki: swapped literal, invented claim, negated claim, or removed `Disputed` block.
+A deliberate, known corruption injected into a copy of the wiki: swapped literal, invented claim, negated claim, or a blended contradiction.
 _Avoid_: Mutation, seeded bug, synthetic error
 
 **Answer Key**:
