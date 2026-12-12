@@ -170,7 +170,8 @@ def _score(article: ArticleResult) -> str:
     return "n/a (no Claims judged)" if article.claims_not_judged else "n/a (no Claims)"
 
 
-def _not_judged_line(unjudged: NotJudgedClaim) -> str:
+def not_judged_line(unjudged: NotJudgedClaim) -> str:
+    """A bullet with the Claim, where it is and why it has no Verdict."""
     claim = unjudged.claim
     line = claim.location.line
     where = f" (line {line})" if line else " (line not found)"
@@ -255,7 +256,7 @@ def render_markdown(document: FindingsDocument) -> str:
     if unjudged:
         blocks.append("## Claims not judged")
         blocks.append("These Claims count in no Faithfulness Score, and may be wrong.")
-        blocks.append("\n".join(map(_not_judged_line, unjudged)))
+        blocks.append("\n".join(map(not_judged_line, unjudged)))
     if judging:
         blocks.append("## Not measured")
         blocks.append(

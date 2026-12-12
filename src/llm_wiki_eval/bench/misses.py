@@ -17,6 +17,8 @@ class LostAt(StrEnum):
     """Claims were taken from the sentence, but none holds what was planted."""
     JUDGE_ACCEPTED = "judge_accepted"
     """A Claim holds what was planted, and the judge found a Raw Source that supports it."""
+    NOT_JUDGED = "not_judged"
+    """A broken LLM answer left the Article, or a Claim from the sentence, without a Verdict."""
     UNCLEAR = "unclear"
     """None of these can be shown without an LLM."""
 
@@ -123,7 +125,7 @@ def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostA
     """
     result = next((each for each in document.articles if each.path == fault.location.path), None)
     if result is None:
-        return LostAt.UNCLEAR
+        return LostAt.NOT_JUDGED
     supported_elsewhere = {
         (finding.location, finding.claim)
         for finding in document.findings
@@ -144,7 +146,13 @@ def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostA
     held = [(_holds_fault(fault, claim, text, sentence), claim.accepted) for claim in taken]
     if (True, True) in held:
         return LostAt.JUDGE_ACCEPTED
+    unjudged = [
+        quoted_span(text, each.claim.location.line, each.claim.article_quote)
+        for each in result.claims_not_judged
+    ]
+    if any(quote and _overlap(quote, sentence) for quote in unjudged):
+        return LostAt.NOT_JUDGED
     # A Claim that was not located may be from this sentence.
-    if not all_located or any(holds is not False for holds, _ in held):
+    if not all_located or None in unjudged or any(holds is not False for holds, _ in held):
         return LostAt.UNCLEAR
     return LostAt.DETAIL_LEFT_OUT if taken else LostAt.NO_CLAIM

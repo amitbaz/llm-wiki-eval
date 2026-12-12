@@ -191,6 +191,7 @@ _LOST_AT_NAMES = {
     LostAt.NO_CLAIM: "no Claim taken from the sentence",
     LostAt.DETAIL_LEFT_OUT: "planted detail left out of the Claim",
     LostAt.JUDGE_ACCEPTED: "Claim accepted by the judge",
+    LostAt.NOT_JUDGED: "not judged, because of a broken LLM answer",
     LostAt.UNCLEAR: "unclear",
 }
 
