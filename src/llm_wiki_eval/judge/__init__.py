@@ -22,7 +22,7 @@ from deepeval.metrics import FaithfulnessMetric  # pyright: ignore[reportMissing
 from deepeval.models import DeepEvalBaseLLM  # pyright: ignore[reportMissingTypeStubs]
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLM, Verdict
+from llm_wiki_eval.core import LLM, BrokenAnswerError, NotJudgedReason, Verdict
 from llm_wiki_eval.judge.comparison import COMPARE_PROMPT_CHARS, ComparisonJudge
 from llm_wiki_eval.judge.judgment import Judgment
 
@@ -50,7 +50,7 @@ _SUPPORTED_REASON = "The passage supports the Claim."
 
 
 class JudgeError(Exception):
-    """The judge's answer could not be read as one Verdict."""
+    """DeepEval did not drive the judge as expected."""
 
 
 class _DeepEvalModel(DeepEvalBaseLLM):  # pyright: ignore[reportUntypedBaseClass]
@@ -99,9 +99,9 @@ class Judge:
         metric.truths = [passage]
         verdicts: list[Any] = metric._generate_verdicts(False)  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
         if len(verdicts) != 1:
-            raise JudgeError(f"expected one verdict for the Claim, got {len(verdicts)}")
+            raise BrokenAnswerError(NotJudgedReason.UNREADABLE_ANSWER)
         answer = str(verdicts[0].verdict)
         if answer not in _VERDICTS:
-            raise JudgeError(f"unknown verdict {answer!r}")
+            raise BrokenAnswerError(NotJudgedReason.UNREADABLE_ANSWER)
         reason: str | None = verdicts[0].reason
         return Judgment(verdict=_VERDICTS[answer], reason=reason or _SUPPORTED_REASON)

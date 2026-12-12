@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+import anthropic
 import pytest
 from conftest import MakeWiki, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.core import NotJudgedReason
 
 ONE, TWO = "raw/one.md", "raw/two.md"
 ARTICLE = """# Press
@@ -199,6 +201,46 @@ def test_a_labeled_comparative_claim_is_judged_against_all_its_sources_together(
         "reason": "Nothing compares them.",
     }
     assert "Nothing compares them." in judge.report
+
+
+def test_a_label_whose_judging_got_a_broken_answer_is_neither_caught_nor_passed(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM(
+        verdicts={(STEAM, "motor"): (CONTRADICTED, "It is electric.")},
+        broken={
+            (SAME, "<source path"): NotJudgedReason.UNREADABLE_ANSWER,
+            (WEIGHT, "# Two"): NotJudgedReason.REFUSED_ANSWER,
+            (LID, "# One"): NotJudgedReason.CUT_OFF_ANSWER,
+        },
+    )
+
+    status = judge(SUPPORTED_LABEL, CONTRADICTED_LABEL, NOT_FOUND_LABEL, COMPARATIVE_LABEL, llm=llm)
+
+    assert status == 0
+    labels = judge.results["labels"]
+    assert (labels["claims"], labels["unjudged_claims"]) == (4, 3)
+    assert (labels["unsupported_caught"], labels["unsupported"]) == (1, 1)
+    assert (labels["supported_passed"], labels["supported"]) == (0, 0)
+    assert labels["passed_share"] is None
+    assert labels["disagreements"] == []
+    assert [(each["claim"]["text"], each["reason"]) for each in labels["claims_not_judged"]] == [
+        (WEIGHT, "refused_answer"),
+        (LID, "cut_off_answer"),
+        (SAME, "unreadable_answer"),
+    ]
+    assert f"- `wiki/press.md` (line 5): {LID}\n  - The LLM's answer was cut off." in judge.report
+    assert "Not judged, and left out of these counts: 3" in capsys.readouterr().out
+
+
+def test_an_error_that_every_call_would_get_still_stops_it(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM(fail_after=1, error=anthropic.AnthropicError("connection lost"))
+
+    assert judge(SUPPORTED_LABEL, NOT_FOUND_LABEL, llm=llm) == 2
+    assert "connection lost" in capsys.readouterr().err
+    assert not judge.out.exists()
 
 
 def test_only_the_judge_is_asked_and_the_wiki_is_left_unchanged(judge: Run) -> None:

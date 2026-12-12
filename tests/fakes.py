@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLM, LLMCall, Providers
+from llm_wiki_eval.core import LLM, BrokenAnswerError, LLMCall, NotJudgedReason, Providers
 
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
@@ -40,6 +40,10 @@ class FakeLLM:
     """Claim -> the quotes given, in turn, when asked again for a verbatim quote."""
     queries: dict[str, str] = field(default_factory=dict[str, str])
     """Claim -> the search query given when asked to reformulate it. Unscripted: empty."""
+    broken: dict[tuple[str, ...], NotJudgedReason] = field(
+        default_factory=dict[tuple[str, ...], NotJudgedReason]
+    )
+    """Texts found together in one prompt only -> what is wrong with the answer to it."""
     name: str = "fake-llm"
     calls: int = 0
     prompts: list[str] = field(default_factory=list[str])
@@ -70,6 +74,9 @@ class FakeLLM:
         self.calls += 1
         self.prompts.append(prompt)
         self.shared.append(shared)
+        for texts, reason in self.broken.items():
+            if all(text in prompt for text in texts):
+                raise BrokenAnswerError(reason)
         fields = schema.model_fields
         if "verdicts" in fields:
             return schema.model_validate({"verdicts": [self._verdict(prompt)]})

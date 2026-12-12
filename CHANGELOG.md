@@ -12,6 +12,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   that judges them. `--model` still sets both when it is the only one given. The estimate and the
   recorded cost price each model's calls, and `findings.json` and `bench.json` record both models
   ([#63](https://github.com/amitbaz/llm-wiki-eval/issues/63)).
+- `compare` shows whether a change to the evaluator helped. It takes two `bench.json` files with the
+  same Planted Faults and shows the faults gained and lost, recall and false alarms, the net change per
+  Article, and whether the difference is larger than chance. It calls no LLM
+  ([#65](https://github.com/amitbaz/llm-wiki-eval/issues/65)).
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
@@ -51,6 +55,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - The estimate also counts tokens, Claims and time the way recorded runs measured them, and allows for
   the prompt cache. For the sample wiki it says about $0.15; without the cache it would say $0.24, and
   a run measured $0.21 ([#62](https://github.com/amitbaz/llm-wiki-eval/issues/62)).
+- A cut-off, refused or unreadable LLM answer no longer stops `eval`, `bench` or `labels judge`. The
+  Article or Claim is shown as not judged, with the reason, and is left out of the scores. Resuming
+  does not ask the same question again ([#61](https://github.com/amitbaz/llm-wiki-eval/issues/61)).
 
 ## 0.1.0 - 2026-12-12
 

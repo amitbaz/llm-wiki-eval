@@ -185,6 +185,22 @@ def test_the_estimate_names_both_models_and_one_without_a_price(
     assert "unknown: no price on record for claude-other\n" in out
 
 
+def test_compare_names_both_models(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wiki = a_wiki(make_wiki)
+    run(Models(), "bench", wiki, tmp_path / "before")
+    run(Models(), "bench", wiki, tmp_path / "after", "--extraction-model", SONNET)
+    before, after = tmp_path / "before/bench.json", tmp_path / "after/bench.json"
+    capsys.readouterr()
+
+    assert main(["compare", str(before), str(after)]) == 0
+
+    out = capsys.readouterr().out
+    assert f"Before: {before} ({HAIKU})\n" in out
+    assert f"After:  {after} ({HAIKU}, extracting with {SONNET})\n" in out
+
+
 def test_does_not_resume_from_a_run_with_another_extraction_model(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:

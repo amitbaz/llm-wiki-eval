@@ -32,7 +32,9 @@ class LLM(Protocol):
     def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
         """`shared` is the start of the prompt, up to where it differs from that of other calls.
 
-        The provider may cache it, which costs a little more the first time and much less after."""
+        The provider may cache it, which costs a little more the first time and much less after.
+        Raises `BrokenAnswerError` for an answer that is cut off, refused or not in the schema; any
+        other error means that no question can be answered now."""
         ...
 
 

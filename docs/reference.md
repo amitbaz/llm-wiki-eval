@@ -76,6 +76,27 @@ It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--wiki-dir`, `-
 | `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
 | `--labels` | none | Labels file to [compare the judge with](#labels-judge) |
 
+### `compare`
+
+Shows whether a change helped: compares the `bench.json` files of two Benchmarks with the same Planted
+Faults. Calls no LLM and needs no API key.
+
+```sh
+uv run llm-wiki-eval compare before/bench.json after/bench.json
+```
+
+It prints the models of each, then for each retrieval mode both files have:
+
+- overall recall before and after, and whether the difference is
+  [larger than chance](how-it-works.md#comparing-two-benchmarks)
+- the faults gained and lost, with their Articles
+- the false alarms on the unmodified copy
+- the net change per Article and per fault type
+
+If each file has one mode, those two are compared even when the modes differ. Files are refused when
+their Planted Faults differ, or when their `schema_version` is not `2`: run `bench` again for an older
+one. The Ragas baseline is not compared.
+
 ### `labels validate`
 
 Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
@@ -109,7 +130,7 @@ uv run llm-wiki-eval cache clear
 ### Terminal output
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
-live. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
+live. `compare` and `labels validate` always print plain text. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
 with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
 run the command again. `--help` has no panels.
 
@@ -122,7 +143,7 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
 | 1 | The estimate was not confirmed, or `labels validate` found a file not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file refused by `bench` or `labels judge`, or a provider error |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
 
 ## Findings
 
@@ -164,8 +185,9 @@ Code, metadata fields and `Status:` blocks are not checked for literals.
 an earlier run. To keep both reports, pass a different `--output` to one of them.
 
 - `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
-  how many Articles were judged, gives the Faithfulness Score and the supported and judged Claims of
-  each (worst first), lists the Articles that were not judged and says what is not measured
+  how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
+  Claims of each (worst first), lists the Articles and Claims that were not judged and says what is
+  not measured
 - `findings.json`, for programs
 
 Fields of `findings.json`:
@@ -180,7 +202,7 @@ Fields of `findings.json`:
 | `articles_checked` | Number of Articles checked or judged |
 | `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
-| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims` and `judged_claims`, and every Claim with its Verdicts, or its `joint_verdict` |
+| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims`, `judged_claims` and `unjudged_claims`, every judged Claim with its Verdicts or its `joint_verdict` in `claims`, and in `claims_not_judged` every other Claim with a `reason`. The score leaves those out |
 | `articles_not_judged` | Each Article that could not be judged: its `path` and a `reason`, listed below. Empty for `check` |
 | `articles_left_out` | Number of Articles not judged because of `--articles` or `--max-articles` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |
@@ -189,6 +211,12 @@ Fields of `findings.json`:
 | --- | --- |
 | `no_raw_link` | The Article has no Raw Link |
 | `no_existing_raw_source` | None of its Raw Links leads to a Raw Source that exists |
+| `cut_off_answer` | The LLM's answer was cut off, for example because it was too long |
+| `refused_answer` | The LLM refused to answer |
+| `unreadable_answer` | The LLM's answer was not in the format asked for |
+
+The last three also apply to Claims. The run goes on after such an answer. A problem that every call
+would have, such as a wrong API key, no credit or a lost connection, stops the run instead.
 
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
 it. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
@@ -230,6 +258,7 @@ In `bench.json`, the `faults` of each run list every Planted Fault of every seed
 | `no_claim` | No Claim was taken from the sentence |
 | `detail_left_out` | Claims were taken from the sentence, but none holds what was planted |
 | `judge_accepted` | A Claim holds what was planted, and the judge found a Raw Source that supports it |
+| `not_judged` | A broken LLM answer left the Article, or a Claim from the sentence, not judged |
 | `unclear` | The code can't tell which, for example because the Claim uses other words |
 
 ## Judge output
@@ -249,11 +278,12 @@ Fields of `labels`:
 | `unsupported`, `unsupported_caught`, `caught_share` | Claims labeled Contradicted or Not Found, and how many the judge did not call Supported |
 | `supported`, `supported_passed`, `passed_share` | Claims labeled Supported, and how many the judge called Supported |
 | `contradicted_as_not_found`, `not_found_as_contradicted` | Claims that were caught, but as the wrong kind |
+| `unjudged_claims`, `claims_not_judged` | Claims a broken LLM answer left without a Verdict, each with its `reason`. They are in `claims` and `verdicts`, but in no other count |
 | `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, and the judge's `verdicts` or `joint_verdict` |
 | `raw_sources` | The text of each Raw Source a disagreement was judged against, by path |
 | `usage` | Measured LLM calls, tokens, cost and duration |
 
-A share is null when there is no such label.
+A share is null when no such label was judged.
 
 ## Labels file
 

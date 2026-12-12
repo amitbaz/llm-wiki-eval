@@ -11,6 +11,7 @@ __all__ = [
     "LLM",
     "ArticleResult",
     "BlendedContradiction",
+    "BrokenAnswerError",
     "Claim",
     "DefectKind",
     "Embedder",
@@ -25,6 +26,7 @@ __all__ = [
     "Location",
     "MisattributedClaim",
     "NotJudgedArticle",
+    "NotJudgedClaim",
     "NotJudgedReason",
     "Providers",
     "RetrievalMode",
@@ -196,11 +198,29 @@ Finding = Annotated[
 ]
 
 
+class NotJudgedReason(StrEnum):
+    NO_RAW_LINK = "no_raw_link"
+    NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
+    """It has Raw Links, but none leads to a Raw Source that exists."""
+    CUT_OFF_ANSWER = "cut_off_answer"
+    REFUSED_ANSWER = "refused_answer"
+    UNREADABLE_ANSWER = "unreadable_answer"
+
+
+class NotJudgedClaim(FrozenModel):
+    """A Claim that a broken LLM answer left without a Verdict."""
+
+    claim: Claim
+    reason: NotJudgedReason
+
+
 class ArticleResult(FrozenModel):
     path: str
     faithfulness_score: float | None
-    """The share of the Article's Claims its linked Raw Sources support; None with no Claims."""
+    """The share of the Article's judged Claims its linked Raw Sources support; None with none."""
     claims: tuple[JudgedClaim, ...]
+    claims_not_judged: tuple[NotJudgedClaim, ...] = ()
+    """Extracted, but left out of `claims` and the score."""
 
     @computed_field
     @property
@@ -212,11 +232,19 @@ class ArticleResult(FrozenModel):
     def judged_claims(self) -> int:
         return len(self.claims)
 
+    @computed_field
+    @property
+    def unjudged_claims(self) -> int:
+        return len(self.claims_not_judged)
 
-class NotJudgedReason(StrEnum):
-    NO_RAW_LINK = "no_raw_link"
-    NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
-    """It has Raw Links, but none leads to a Raw Source that exists."""
+
+class BrokenAnswerError(Exception):
+    """The LLM answered one question with nothing usable. Other questions can still be answered, so
+    unlike a lost connection this need not stop a run."""
+
+    def __init__(self, reason: NotJudgedReason) -> None:
+        super().__init__(reason.value)
+        self.reason = reason
 
 
 class NotJudgedArticle(FrozenModel):

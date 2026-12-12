@@ -32,8 +32,15 @@ promise that could be tested, so `check` reports the missing link, and `eval` li
 | All Not Found | A second chance, described below |
 
 An Article's Faithfulness Score is the share of its Claims that at least one linked Raw Source
-supports. It says nothing about Omissions: material in a Raw Source that no Article carries is not
-measured.
+supports. Claims that could not be judged are left out of it and counted beside it. It says nothing
+about Omissions: material in a Raw Source that no Article carries is not measured.
+
+### When the LLM gives no usable answer
+
+An answer can be cut off, refused or unreadable. The same question would probably get the same answer,
+so it is not asked again, also not when an interrupted run is resumed. If it happens while Claims are
+extracted, the Article is not judged; if it happens at any step of judging a Claim, that Claim is not
+judged. The report lists both with the reason, and the rest of the Wiki is judged as usual.
 
 ### Claims that compare sources
 
@@ -174,13 +181,37 @@ there.
 For each missed fault, code compares the changed sentence with the Claims quoted from it: there was no
 Claim, the Claims left out what was planted, or the judge accepted a Claim that holds it. No LLM is
 asked, so some misses are marked as unclear: the Claim may say the same in other words, or its quote
-was not found in the Article. A missed removed block is also unclear if any Claim was taken from its
+was not found in the Article. A miss is marked as not judged when a broken LLM answer left the Article
+or a Claim from the sentence without a Verdict. A missed removed block is also unclear if any Claim was taken from its
 statement, since nothing shows which part of it was disputed.
 
 ### Several seeds
 
 Each seed plants its faults in a copy of its own, and the scores count the faults and Findings of all
 copies together. The unmodified copy is the same for every seed, so it is judged once.
+
+### Comparing two Benchmarks
+
+`compare` asks one question: did overall recall change by more than luck would explain? Faults in one
+Article resemble each other, so it counts each Article once, with its net change in faults caught over
+all seeds.
+
+If both versions were equally good, each Article's change could as well have gone the other way. The
+**p-value** is the share of all combinations of directions that give a total at least as large as the
+real one, up or down. This is called a sign-flip test. All combinations are counted, none are sampled,
+so the same files always give the same value. At 0.05 or less, the difference is called larger than
+chance.
+
+- With fewer than 6 changed Articles, no difference can pass. More seeds don't help with that; more
+  Articles do.
+- "Not larger than chance" doesn't mean that the versions are equally good, only that these results
+  don't show a difference.
+- Results per fault type are shown but not tested. Testing each one separately would invite lucky
+  results.
+- False alarms are shown but not tested either. Check that a gain in recall wasn't paid for with more
+  of them.
+
+[Evaluating the evaluator](research/evaluating-the-evaluator.md) explains the choice of method.
 
 ### How Ragas is compared
 

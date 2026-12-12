@@ -4,6 +4,7 @@ import re
 
 from llm_wiki_eval.bench.judge_score import Disagreement, JudgeResults, JudgeScore
 from llm_wiki_eval.core import Verdict
+from llm_wiki_eval.report import not_judged_line
 
 JUDGE_REPORT = "judge-results.md"
 """The file name of the report."""
@@ -11,7 +12,7 @@ JUDGE_REPORT = "judge-results.md"
 
 def describe_judge_score(score: JudgeScore) -> list[str]:
     """How often the judge was right, by what the right Verdict was."""
-    return [
+    lines = [
         f"Unsupported Claims caught: {score.unsupported_caught} of {score.unsupported} "
         f"({_percent(score.caught_share)})",
         f"Supported Claims passed: {score.supported_passed} of {score.supported} "
@@ -20,6 +21,9 @@ def describe_judge_score(score: JudgeScore) -> list[str]:
         f"Found, {score.not_found_as_contradicted} Not Found judged Contradicted",
         f"Disagreements: {len(score.disagreements)}",
     ]
+    if score.unjudged_claims:
+        lines.append(f"Not judged, and left out of these counts: {score.unjudged_claims}")
+    return lines
 
 
 def render_judge_results(results: JudgeResults) -> str:
@@ -33,6 +37,9 @@ def render_judge_results(results: JudgeResults) -> str:
         "## Summary",
         "\n".join(f"- {line}" for line in describe_judge_score(score)),
     ]
+    if score.claims_not_judged:
+        blocks.append("## Claims not judged")
+        blocks.append("\n".join(map(not_judged_line, score.claims_not_judged)))
     if score.disagreements:
         blocks.append("## Disagreements")
         for number, each in enumerate(score.disagreements, start=1):

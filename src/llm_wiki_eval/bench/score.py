@@ -145,8 +145,9 @@ class BenchResults(FrozenModel):
     wiki: str
     model: str
     """The LLM that judged the Claims."""
-    extraction_model: str
-    """The LLM that extracted the Claims, often the same."""
+    extraction_model: str | None = None
+    """The LLM that extracted the Claims, often the same; None in a file from before this was
+    recorded, when it always was."""
     seeds: tuple[int, ...]
     faults_per_type: int
     """As asked for, for each seed."""

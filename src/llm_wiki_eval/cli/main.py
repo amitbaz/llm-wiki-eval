@@ -11,9 +11,12 @@ from llm_wiki_eval.bench import (
     JUDGE_REPORT,
     Baseline,
     BenchResults,
+    ComparisonError,
     InvalidLabelsError,
     JudgeResults,
+    compare_results,
     ragas_baseline,
+    read_results,
     unverified_labels,
 )
 from llm_wiki_eval.checks import ArticleSelection, Estimate
@@ -50,11 +53,13 @@ from llm_wiki_eval.cli.wording import (
     PrintedProgress,
     describe_actual,
     describe_bench_run,
+    describe_comparison,
     describe_estimate,
     describe_findings,
     describe_judge_estimate,
     describe_labels,
     describe_llm_calls,
+    describe_not_judged,
     describe_usage,
 )
 from llm_wiki_eval.core import (
@@ -157,6 +162,8 @@ def _print_findings(
             show_evaluation(console, title, document, usage, estimate, models, report)
             return
         print(describe_actual(usage, document.articles_checked, estimate, models))
+        if not_judged := describe_not_judged(document):
+            print(not_judged)
     elif console:
         show_check(console, title, document, report)
         return
@@ -315,6 +322,13 @@ def _parser() -> Parser:
         help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
         "is valid and verified by a human",
     )
+    compare_command = commands.add_parser(
+        "compare",
+        help="show whether a change helped: compare two bench.json files with the same Planted "
+        "Faults, without an LLM",
+    )
+    compare_command.add_argument("before", type=Path, help="bench.json from before the change")
+    compare_command.add_argument("after", type=Path, help="bench.json from after the change")
     labels_command = commands.add_parser("labels", help="work with Labeled Claims")
     labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
     validate_command = labels_actions.add_parser(
@@ -353,6 +367,24 @@ def _clear_cache() -> int:
         _print_error(str(error))
         return 2
     print(f"Cleared the cache at {cache_dir}" if cleared else f"No cache at {cache_dir}")
+    return 0
+
+
+def _compare(before_file: Path, after_file: Path) -> int:
+    try:
+        before, after = read_results(before_file), read_results(after_file)
+        comparisons = compare_results(before, after)
+    except (ComparisonError, OSError) as error:
+        _print_error(str(error))
+        return 2
+
+    def models(results: BenchResults) -> Models:
+        return Models(results.model, results.extraction_model or results.model)
+
+    print(f"Before: {before_file} ({models(before)})")
+    print(f"After:  {after_file} ({models(after)})")
+    for comparison in comparisons:
+        print(f"\n{describe_comparison(comparison)}")
     return 0
 
 
@@ -400,6 +432,8 @@ def main(
     args = _parser().parse_args(argv)
     if args.command == "cache":
         return _clear_cache()
+    if args.command == "compare":
+        return _compare(args.before, args.after)
 
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
     if args.command == "labels" and args.action == "validate":
