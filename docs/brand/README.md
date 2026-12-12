@@ -1,6 +1,6 @@
 # Logo usage
 
-One page with a face. The solid left half is the Raw Source and the light right half is the Article.
+The logo is one page with a face. The solid left half is the Raw Source and the light right half is the Article.
 The mouth is the verdict: a ✓ when the Claims are supported, and a line that goes wobbly on the
 Article half when one is not.
 

@@ -1,7 +1,7 @@
 # Sample Wiki
 
-The public sample Wiki anyone, and CI, can run `llm-wiki-eval` on. It has 33 Articles compiled from 58
-Raw Sources, on five topics:
+This is the public sample Wiki, which anyone can run `llm-wiki-eval` on, and which continuous integration
+(CI) checks. It has 33 Articles compiled from 58 Raw Sources, on five topics:
 
 | Topic | Articles | Raw Sources | Kind of source |
 | --- | --- | --- | --- |
@@ -26,8 +26,8 @@ wording; menus, page headers and similar clutter were removed.
 ### SurveyJS
 
 `raw/surveyjs/` holds eight docs from
-[`surveyjs/survey-library`](https://github.com/surveyjs/survey-library) `docs/`: the same four
-topics on the `V1` and `V2` branches, so the two versions genuinely disagree on some points.
+[`surveyjs/survey-library`](https://github.com/surveyjs/survey-library) `docs/`: the same four docs, on
+three topics, from the `V1` and `V2` branches. So the two versions disagree on some points.
 
 | Topic | Doc |
 | --- | --- |

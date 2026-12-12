@@ -1,7 +1,7 @@
 # RAGTruth selection
 
-200 sentences that LLMs wrote from a source text, in which people marked the mistakes. They test the
-judge on real mistakes, beside those we plant.
+This folder selects 200 sentences that LLMs wrote from a source text, in which people marked the mistakes.
+They test the judge on real mistakes, beside those we plant.
 
 The source texts are not ours to publish, so they are not in this repository. Download them once, which
 builds `ragtruth/selection.json`, then run the test:
@@ -13,8 +13,8 @@ uv run llm-wiki-eval labels judge --ragtruth ragtruth/selection.json
 
 Git ignores `selection.json`. Don't commit or share it.
 
-They come from the test split of [RAGTruth](https://github.com/ParticleMedia/RAGTruth), pinned to one
-commit.
+The sentences come from the test split of [RAGTruth](https://github.com/ParticleMedia/RAGTruth), pinned to
+one commit.
 
 | Marked as | Counts as | Sentences |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Labeled Claims.
 [`scripts/select_ragtruth.py`](../scripts/select_ragtruth.py) chooses them without an LLM.
 [`sentences.json`](sentences.json) records the choice: the ID of each response and source text, where
 the sentence and its marks start and end, and the label types. The script checks the SHA-256 of what it
-downloads, makes the choice again, and stops if either differs from what is recorded.
+downloads, makes the choice again, and stops if either differs from what is recorded. Its rules are:
 
 - Only summaries and answers to questions are used. RAGTruth's third task starts from structured data.
 - A sentence is left out if it is about the task or the source text, has fewer than 6 or more than 60

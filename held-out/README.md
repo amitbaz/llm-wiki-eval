@@ -17,8 +17,8 @@ It has 36 Articles compiled from 82 Raw Sources, on five topics that the sample 
 | `rust-language` | 6 | 12 | Rust RFCs (design proposals) |
 | `supreme-court` | 5 | 17 | U.S. Supreme Court opinions, with concurrences and dissents |
 
-23 Articles link to more than two Raw Sources. Many sources really disagree, such as two revisions of
-a standard, or a majority and its dissent: the Articles have 42 `Status: Disputed` blocks.
+23 Articles link to more than two Raw Sources. The Articles have 42 `Status: Disputed` blocks, where
+sources disagree, such as two revisions of a standard, or a majority and its dissent.
 
 ## Raw Sources
 
