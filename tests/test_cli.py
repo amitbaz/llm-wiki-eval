@@ -1,5 +1,6 @@
 """The command line around the entry points."""
 
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -133,3 +134,11 @@ def test_eval_reports_progress_per_article_on_stderr(
         "[2/2] wiki/b.md",
         "      2 Claims, 1 Finding, Faithfulness Score 50%",
     ]
+
+
+def test_version_is_printed_without_a_command(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["--version"])
+
+    assert stopped.value.code == 0
+    assert capsys.readouterr().out == f"llm-wiki-eval {version('llm-wiki-eval')}\n"

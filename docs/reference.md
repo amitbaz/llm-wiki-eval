@@ -21,6 +21,8 @@ reasons.
 
 ## Commands
 
+`uv run llm-wiki-eval --version` prints the installed version. Every command takes `--help`.
+
 ### `check`
 
 Reports Structural Defects. Calls no LLM.

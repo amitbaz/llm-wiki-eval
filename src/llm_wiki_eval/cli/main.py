@@ -1,6 +1,7 @@
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from importlib.metadata import version
 from pathlib import Path
 
 import anthropic
@@ -209,6 +210,9 @@ def _parser() -> Parser:
     parser = Parser(
         prog="llm-wiki-eval",
         description="Read-only faithfulness evaluator for LLM wikis (Karpathy's pattern).",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {version('llm-wiki-eval')}"
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     _add_wiki_arguments(commands.add_parser("check", help="run the free, deterministic checks"))
