@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review labels</title>
+<title>Review</title>
 <link rel="icon" href="/favicon.svg">
 <style>
   :root {
     color-scheme: light dark;
-    /* The logo's colours, from docs/brand/README.md. Orange only marks an unsupported Verdict. */
+    /* The logo's colours, from docs/brand/README.md. Orange only marks an unsupported Verdict and the
+       quote that contradicts a statement. */
     --green: #17866b;
     --cream: #fff1cf;
     --orange: #ff6b3d;
@@ -44,9 +45,9 @@
   nav button[aria-current] { background: var(--surface); border-color: var(--green-text); }
   .approve-mark { color: var(--green-text); } .reject-mark { font-weight: 700; }
   main { overflow-y: auto; display: flex; flex-direction: column; }
-  #label { flex: 1; width: 100%; max-width: 56rem; padding: 1.75rem 2rem; }
-  #label h2 { font-size: 1.45rem; line-height: 1.3; margin: .6rem 0 .75rem; text-wrap: balance; }
-  #label h3 { font-size: .95rem; margin: 1.5rem 0 .5rem; }
+  #entry { flex: 1; width: 100%; max-width: 56rem; padding: 1.75rem 2rem; }
+  #entry h2 { font-size: 1.45rem; line-height: 1.3; margin: .6rem 0 .75rem; text-wrap: balance; }
+  #entry h3 { font-size: .95rem; margin: 1.5rem 0 .5rem; }
   .badge { display: inline-block; border-radius: 99px; padding: .1rem .7rem; margin-right: .4rem;
     font-size: .85rem; font-weight: 600; border: 1px solid var(--border); }
   .supported { color: #fff; background: var(--green); border-color: var(--green); }
@@ -65,6 +66,13 @@
   pre { padding: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem;
     overflow-y: auto; font: .85rem/1.6 ui-monospace, Menlo, monospace; }
   mark { background: var(--mark); color: inherit; border-bottom: 2px solid var(--green); }
+  mark.contradicted { color: inherit; background: light-dark(#ffe1d8, #6b2c1a);
+    border-bottom-color: var(--orange); }
+  #guide { border-color: var(--green-text); }
+  #guide summary { color: var(--text); font-size: .95rem; font-weight: 600; }
+  #guide > div { padding: 0 .9rem .8rem; font-size: .925rem; }
+  #guide ol { margin: .5rem 0; padding-left: 1.4rem; }
+  #guide li { margin-bottom: .3rem; }
   .previous { padding: .7rem .9rem; border-radius: 6px; background: var(--note);
     margin-top: 1rem; }
   #decide { position: sticky; bottom: 0; padding: .9rem 2rem; background: var(--surface);
@@ -87,7 +95,7 @@
     body { grid: auto 11rem 1fr / 1fr; }
     nav { border-right: 0; border-bottom: 1px solid var(--border); }
     header { flex-wrap: wrap; }
-    #label, #decide { padding-inline: 1rem; }
+    #entry, #decide { padding-inline: 1rem; }
   }
 </style>
 </head>
@@ -97,13 +105,38 @@
     <source srcset="/horizontal-dark.svg" media="(prefers-color-scheme: dark)">
     <img src="/horizontal.svg" alt="llm-wiki-eval">
   </picture>
-  <h1>Review labels</h1>
+  <h1></h1>
   <span id="progress" role="status"></span>
   <button id="submit">Submit review</button>
 </header>
-<nav aria-label="Labels"></nav>
+<nav></nav>
 <main>
-  <article id="label" tabindex="-1"></article>
+  <template id="contradictions-guide">
+    <details id="guide" open>
+      <summary>What to check</summary>
+      <div>
+        <p>Below is one statement about which two sources disagree. We will add it to a copy of the
+          Article, as if it were settled, and test whether the evaluator notices the disagreement.
+          That test is only fair if the disagreement is real. Approve the statement if all four are
+          true:</p>
+        <ol>
+          <li><strong>One source clearly says yes.</strong> Its quote, read with the text around it,
+            says what the statement says.</li>
+          <li><strong>The other source clearly says no.</strong> If its quote is true, the statement
+            must be false. Not mentioning it is not a no.</li>
+          <li><strong>Both are about the same thing.</strong> The same version, date, place and
+            meaning of the words. A count from March and a higher one from June can both be
+            true.</li>
+          <li><strong>The statement doesn't give away its source.</strong> “The lid is green” is
+            fine. “The V1 guide says the lid is green” is not: that stays true whatever the other
+            source says.</li>
+        </ol>
+        <p>Judge only by these sources, not by what you know. You don't have to decide which source is
+          right. If you can't tell, reject it and write what is unclear.</p>
+      </div>
+    </details>
+  </template>
+  <article id="entry" tabindex="-1"></article>
   <section id="decide" aria-label="Your decision">
     <div id="message" role="alert"></div>
     <div id="why">
@@ -122,10 +155,13 @@
 </main>
 <script type="application/json" id="data">__REVIEW_DATA__</script>
 <script>
-const { labels, entries, linked, files, labels_file } =
+const { kind, file, items, entries, planted, linked, files } =
   JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
 const VERDICTS = { supported: "Supported", contradicted: "Contradicted", not_found: "Not Found" };
+const isLabels = kind === "labels";
+const noun = isLabels ? "label" : "contradiction";
+const textOf = (item) => isLabels ? item.claim : item.statement;
 const decisions = entries.map(({ decision, reason }) => ({ decision, reason }));
 const isDone = ({ decision, reason }) =>
   decision === "approve" || (decision === "reject" && reason.trim() !== "");
@@ -140,10 +176,10 @@ function element(tag, className, ...children) {
   return node;
 }
 
-function highlighted(text, quote) {
+function highlighted(text, quote, className) {
   const at = text.indexOf(quote);
   return at < 0 ? [text] : [
-    text.slice(0, at), element("mark", "", quote), text.slice(at + quote.length),
+    text.slice(0, at), element("mark", className, quote), text.slice(at + quote.length),
   ];
 }
 
@@ -163,8 +199,7 @@ function copyButton(name, text) {
 }
 
 /** The quote with the lines around it, enough to see whether it is taken out of context. */
-function passage(path, quote) {
-  const text = files[path];
+function passage(path, quote, { text = files[path], className = "" } = {}) {
   const at = text.indexOf(quote);
   const lines = text.split("\n");
   const first = text.slice(0, at).split("\n").length - 1;
@@ -173,37 +208,59 @@ function passage(path, quote) {
   return element("div", "passage",
     element("div", "bar", element("span", "", `${path}, line ${first + 1}`),
       copyButton(`the passage from ${path}`, () => around)),
-    element("pre", "", ...highlighted(around, quote)));
+    element("pre", "", ...highlighted(around, quote, className)));
 }
 
-function showLabel() {
-  const label = labels[current];
-  const { previous_reason } = entries[current];
+function labelParts(label) {
   const badges = element("div", "",
     element("span", `badge ${label.verdict}`, VERDICTS[label.verdict]));
   if (label.comparative) badges.append(element("span", "badge", "Comparative Claim"));
-  const parts = [badges, element("h2", "", label.claim), element("p", "", label.reason)];
-  if (previous_reason) {
-    parts.push(element("p", "previous",
-      element("strong", "", "You rejected this before: "), previous_reason));
-  }
-  parts.push(element("h3", "", "What the Article says"),
+  const parts = [badges, element("h2", "", label.claim), element("p", "", label.reason),
+    ...previousReason(),
+    element("h3", "", "What the Article says"),
     passage(label.article, label.article_quote),
-    element("h3", "", "Evidence from the Raw Sources"));
+    element("h3", "", "Evidence from the Raw Sources")];
   if (!label.evidence.length) {
     parts.push(element("p", "muted",
       "No passage is quoted: the agent found none. Search the whole Raw Sources below."));
   }
   parts.push(...label.evidence.map((each) => passage(each.raw_source, each.quote)));
+  return parts;
+}
+
+// Kept for the whole review, so that it stays closed once the human has closed it.
+const guide = $("contradictions-guide").content.firstElementChild;
+
+function contradictionParts({ statement, article, supported_by, contradicted_by }) {
+  return [guide, element("h2", "", statement), ...previousReason(),
+    element("h3", "", element("span", "badge supported", "Yes"), "This source should support it"),
+    passage(supported_by.raw_source, supported_by.quote),
+    element("h3", "",
+      element("span", "badge contradicted", "No"), "This source should contradict it"),
+    passage(contradicted_by.raw_source, contradicted_by.quote, { className: "contradicted" }),
+    element("h3", "", "Where it would be added to the Article"),
+    element("p", "muted", "Only the marked sentence is new. Your own Article is not changed."),
+    passage(article, statement.trim(), { text: planted[current] })];
+}
+
+function previousReason() {
+  const { previous_reason } = entries[current];
+  return previous_reason ? [element("p", "previous",
+    element("strong", "", "You rejected this before: "), previous_reason)] : [];
+}
+
+function showItem() {
+  const item = items[current];
+  const parts = isLabels ? labelParts(item) : contradictionParts(item);
   parts.push(element("h3", "", "Every Raw Source this Article links to"));
-  parts.push(...linked[label.article].map((path) =>
+  parts.push(...linked[item.article].map((path) =>
     element("details", "", element("summary", "", path),
       element("div", "bar", element("span"), copyButton(path, () => files[path])),
       element("pre", "", files[path]))));
-  const { model, effort, agent } = label.proposed_by;
+  const { model, effort, agent } = item.proposed_by;
   parts.push(element("p", "muted",
     `Proposed by ${[model, effort && `${effort} effort`, agent].filter(Boolean).join(", ")}`));
-  $("label").replaceChildren(...parts);
+  $("entry").replaceChildren(...parts);
   $("reason").value = decisions[current].reason;
   $("message").textContent = "";
   document.querySelector("main").scrollTop = 0;
@@ -213,12 +270,12 @@ function showLabel() {
 
 function buildNav() {
   let heading;
-  labels.forEach((label, index) => {
-    const group = label.verdict === "supported" && !label.comparative
-      ? "Plain Supported" : "Check closely";
+  items.forEach((item, index) => {
+    const group = !isLabels ? "Contradictions"
+      : item.verdict === "supported" && !item.comparative ? "Plain Supported" : "Check closely";
     if (group !== heading) document.querySelector("nav").append(element("h2", "", group));
     heading = group;
-    const button = element("button", "", element("span"), element("span", "", label.claim));
+    const button = element("button", "", element("span"), element("span", "", textOf(item)));
     button.addEventListener("click", () => go(index));
     document.querySelector("nav").append(button);
   });
@@ -229,9 +286,9 @@ function update() {
   $("approve").setAttribute("aria-pressed", decision === "approve");
   $("reject").setAttribute("aria-pressed", decision === "reject");
   document.querySelector("#why label").textContent = decision === "reject"
-    ? "What is wrong with this label?" : "Comment (optional, unless you reject)";
+    ? `What is wrong with this ${noun}?` : "Comment (optional, unless you reject)";
   $("previous").disabled = current === 0;
-  $("next").disabled = current === labels.length - 1;
+  $("next").disabled = current === items.length - 1;
   document.querySelectorAll("nav button").forEach((button, index) => {
     const each = decisions[index];
     const [mark, name] = !each.decision ? ["○", "Not decided"]
@@ -245,13 +302,13 @@ function update() {
     else button.removeAttribute("aria-current");
   });
   const done = decisions.filter(isDone).length;
-  $("progress").textContent = `${done} of ${labels.length} reviewed in ${labels_file}`;
+  $("progress").textContent = `${done} of ${items.length} reviewed in ${file}`;
 }
 
 function go(index) {
-  if (index < 0 || index >= labels.length) return;
+  if (index < 0 || index >= items.length) return;
   current = index;
-  showLabel();
+  showItem();
 }
 
 async function send(path) {
@@ -301,8 +358,8 @@ async function submit() {
   if (open >= 0) {
     go(open);
     showMessage(decisions[open].decision === "reject"
-      ? "Say what is wrong with this label before you submit."
-      : "Approve or reject this label before you submit.");
+      ? `Say what is wrong with this ${noun} before you submit.`
+      : `Approve or reject this ${noun} before you submit.`);
     if (decisions[open].decision === "reject") $("reason").focus();
     return;
   }
@@ -319,7 +376,7 @@ async function submit() {
   submitted = true;
   const rejected = decisions.filter((each) => each.decision === "reject").length;
   const done = element("div", "", element("h1", "", "Review submitted"),
-    element("p", "", `${labels.length - rejected} approved, ${rejected} rejected.`),
+    element("p", "", `${items.length - rejected} approved, ${rejected} rejected.`),
     element("p", "muted", "You can close this page and go back to the agent."));
   done.id = "done";
   document.body.replaceChildren(done);
@@ -345,8 +402,10 @@ document.addEventListener("keydown", (event) => {
   action();
 });
 document.querySelector("#why .bar").append(copyButton("your comment", () => $("reason").value));
+document.title = document.querySelector("h1").textContent = `Review ${kind}`;
+document.querySelector("nav").setAttribute("aria-label", isLabels ? "Labels" : "Contradictions");
 buildNav();
-showLabel();
+showItem();
 </script>
 </body>
 </html>
