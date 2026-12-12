@@ -12,6 +12,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   that judges them. `--model` still sets both when it is the only one given. The estimate and the
   recorded cost price each model's calls, and `findings.json` and `bench.json` record both models
   ([#63](https://github.com/amitbaz/llm-wiki-eval/issues/63)).
+- `bench --contradictions FILE` plants statements that one linked Raw Source supports and another
+  contradicts. An agent can propose them, but a human must verify each one. `contradictions validate`
+  checks the file without running `bench`
+  ([#66](https://github.com/amitbaz/llm-wiki-eval/issues/66)).
 - `compare` shows whether a change to the evaluator helped. It takes two `bench.json` files with the
   same Planted Faults and shows the faults gained and lost, recall and false alarms, the net change per
   Article, and whether the difference is larger than chance. It calls no LLM
@@ -35,6 +39,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.68. The
   published results are from the 6-Article version
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
+- **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often
+  left only true statements. In the output files the fault type `removed_disputed_block` is replaced
+  by `blended_contradiction`, shown as `n/a` unless you pass `--contradictions`. The same seed now
+  plants different faults than in 0.1.0 ([#66](https://github.com/amitbaz/llm-wiki-eval/issues/66)).
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
   them, replace `seed` with `seeds`, a list
   ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).

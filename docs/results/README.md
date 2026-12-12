@@ -137,6 +137,8 @@ each type and one run, part of it may be chance.
 a disagreement between its sources. One likely reason is that many of the statements left behind are
 still true, such as "The V1 docs register a custom function with
 `FunctionFactory.Instance.register`", so no Raw Source contradicts them. That has not been proven.
+`bench` no longer plants this fault: it left mostly true statements behind
+([ADR 0010](../adr/0010-planted-contradictions-from-a-verified-file.md)).
 
 **Most missed swapped literals are in inline code**, such as `age({birthdate}) >= 57`: 3 of the 4 in
 `hybrid` mode, and all 3 in `full-context` mode. The literal check skips code, so only the LLM could

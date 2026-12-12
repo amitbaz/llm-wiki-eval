@@ -42,16 +42,14 @@ _DETECTED_BY = {
     FaultType.SWAPPED_LITERAL: {Detection.LITERAL_NOT_IN_RAW, Detection.UNSUPPORTED_CLAIM},
     FaultType.INVENTED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
     FaultType.NEGATED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
-    FaultType.REMOVED_DISPUTED_BLOCK: {Detection.BLENDED_CONTRADICTION},
+    FaultType.BLENDED_CONTRADICTION: {Detection.BLENDED_CONTRADICTION},
 }
 _DETECTED_BY_BASELINE = {
     FaultType.SWAPPED_LITERAL: {Detection.LOW_FAITHFULNESS},
     FaultType.INVENTED_CLAIM: {Detection.LOW_FAITHFULNESS},
     FaultType.NEGATED_CLAIM: {Detection.LOW_FAITHFULNESS},
 }
-"""A low score says only that something is unsupported, not that Raw Sources disagree. The statement
-a removed Disputed block covered can be many sentences long, so a low score on one of them would
-often be chance."""
+"""A low score says only that something is unsupported, not that Raw Sources disagree."""
 
 
 class FaultScore(FrozenModel):
@@ -71,7 +69,8 @@ class FaultScore(FrozenModel):
     Unsupported Claim does not say which fault it took itself for, so it counts against swapped
     literals, invented claims and negated claims alike."""
     precision: float | None
-    """matching_findings / (matching_findings + false_alarms); None when there is neither."""
+    """matching_findings / (matching_findings + false_alarms); None when there is neither, or when
+    none was planted: nothing could match."""
     caught_by: dict[Detection, int]
     """Faults caught by each type of Finding; one fault can be caught by several."""
     missed: tuple[int, ...]
@@ -117,7 +116,7 @@ class BaselineRun(FrozenModel):
 
     name: str
     scores: dict[FaultType, FaultScore]
-    """Without removed Disputed blocks, which a baseline cannot report."""
+    """Without blended contradictions, which a baseline cannot report."""
     clean: BaselineCleanScore
     usage: LLMUsage
     """What scoring all copies took."""
@@ -150,7 +149,7 @@ class BenchResults(FrozenModel):
     recorded, when it always was."""
     seeds: tuple[int, ...]
     faults_per_type: int
-    """As asked for, for each seed."""
+    """As asked for, for each seed; blended contradictions do not follow it."""
     runs: tuple[BenchRun, ...]
     labels: JudgeScore | None = None
     """How the judge did on the human-verified Labeled Claims of the Wiki; None when the run
@@ -250,15 +249,10 @@ def _score(
             and fault.span[0] < span[1]
         ]
         hits = [fault for fault in touched if detection in detected_by.get(fault.type, ())]
-        # Removing a block changes no text, so other Findings there are about the Wiki as it was.
-        changed = any(
-            fault.type is not FaultType.REMOVED_DISPUTED_BLOCK or fault.type not in detected_by
-            for fault in touched
-        )
         for fault in hits:
             caught_by[fault.id].add(detection)
         matching.update({fault.type for fault in hits})
-        if not hits and not changed:
+        if not touched:
             false_alarms[detection] += 1
 
     def of_type(fault_type: FaultType) -> FaultScore:
@@ -272,7 +266,9 @@ def _score(
             recall=_ratio(len(caught), len(faults)),
             matching_findings=matching[fault_type],
             false_alarms=alarms,
-            precision=_ratio(matching[fault_type], matching[fault_type] + alarms),
+            precision=_ratio(matching[fault_type], matching[fault_type] + alarms)
+            if faults
+            else None,
             caught_by=dict(sorted(detections.items())),
             missed=tuple(fault.id for fault in faults if not caught_by[fault.id]),
         )

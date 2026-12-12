@@ -10,6 +10,7 @@ import pytest
 from conftest import MakeWiki
 from fakes import providers_with
 from test_bench import FILES, SentenceLLM
+from test_contradictions import HANDLE, LID, entry, handle, write
 
 from llm_wiki_eval.cli import bench, main
 
@@ -97,29 +98,31 @@ def test_shows_what_a_change_gained_between_two_benchmarks(
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     wiki = make_wiki(FILES)
     # Only the second version notices that the Raw Sources disagree.
-    for name, llm in (("before", SentenceLLM(disputed=())), ("after", SentenceLLM())):
+    file = write(tmp_path / "contradictions.json", entry(), handle())
+    for name, disputed in (("before", ()), ("after", (LID, HANDLE))):
         bench(
             wiki,
-            providers=providers_with(llm),
+            providers=providers_with(SentenceLLM(disputed=disputed)),
             output_dir=tmp_path / name,
+            contradictions_file=file,
             seeds=(7,),
             faults_per_type=2,
         )
     document: dict[str, Any] = json.loads((tmp_path / "after/bench.json").read_text("utf-8"))
-    removed = [
+    contradictions = [
         each["fault"]
         for each in document["runs"][0]["faults"]
-        if each["fault"]["type"] == "removed_disputed_block"
+        if each["fault"]["type"] == "blended_contradiction"
     ]
 
     shown = compare(capsys, tmp_path / "before/bench.json", tmp_path / "after/bench.json")
 
     assert "Faults gained: 2" in shown
     assert "Faults lost: none" in shown
-    for fault in removed:
+    for fault in contradictions:
         place = f"{fault['location']['path']}:{fault['location']['line']}"
-        assert f"{place} removed Disputed block, seed 7: {fault['sentence']}" in shown
-    assert "removed Disputed block 2 0 2 +2" in shown
+        assert f"{place} blended contradiction, seed 7: {fault['sentence']}" in shown
+    assert "blended contradiction 2 0 2 +2" in shown
 
 
 def test_a_gain_in_enough_articles_is_larger_than_chance(
@@ -242,7 +245,7 @@ def test_refuses_results_with_different_planted_faults(
     other_wiki = results(tmp_path / "wiki.json", {"wiki/b.md": "x."})
     message = refusal(capsys, before, other_wiki)
     assert "different Planted Faults" in message
-    assert "the Wiki or the way faults are planted has changed" in message
+    assert "the Wiki, the contradictions file or the way faults are planted has changed" in message
     assert "(2 faults only before, 2 only after)" in message
 
 
