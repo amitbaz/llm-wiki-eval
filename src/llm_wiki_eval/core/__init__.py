@@ -257,7 +257,9 @@ class FindingsDocument(FrozenModel):
     schema_version: Literal[8] = 8
     wiki: str
     model: str | None = None
-    """The LLM that extracted and judged the Claims; None when no LLM ran."""
+    """The LLM that judged the Claims; None when no LLM ran."""
+    extraction_model: str | None = None
+    """The LLM that extracted the Claims, often the same; None when no LLM ran."""
     retrieval: RetrievalMode | None = None
     """How the passages Claims were judged against were chosen; None when no LLM ran."""
     articles_checked: int

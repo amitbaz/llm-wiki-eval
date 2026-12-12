@@ -35,7 +35,8 @@ class FaithfulnessResult:
     findings: tuple[Finding, ...]
     raw_sources: dict[str, str]
     """The text of each Raw Source judged against as a whole, by path."""
-    calls: tuple[LLMCall, ...]
+    extraction_calls: tuple[LLMCall, ...]
+    judging_calls: tuple[LLMCall, ...]
     """The LLM calls behind these results, including those made before an interruption."""
     earlier_seconds: float
     """How long the steps finished before an interruption took; 0 for a run not resumed."""
@@ -104,6 +105,7 @@ class FaithfulnessCheck:
     def __init__(self, providers: Providers, retriever: Callable[[Wiki], Retriever]) -> None:
         """`retriever` gives the Retriever that finds passages in a given Wiki's Raw Sources."""
         self._llm = providers.llm
+        self._extractor = providers.extractor
         self._retriever = retriever
 
     def run(self, wiki: Wiki) -> list[Finding]:
@@ -132,10 +134,13 @@ class FaithfulnessCheck:
         checkpoints: Checkpoints,
     ) -> FaithfulnessResult:
         to_judge = articles_to_judge(wiki, selection)
-        extraction = ExtractionFlow(self._llm, [article for article, _ in to_judge], checkpoints)
+        extraction = ExtractionFlow(
+            self._extractor, [article for article, _ in to_judge], checkpoints
+        )
         raw_texts = {raw.path: raw.text for raw in wiki.raw_sources}
         flow = ClaimFlow(self._llm, self._retriever(wiki), raw_texts, checkpoints)
-        calls: list[LLMCall] = []
+        extraction_calls: list[LLMCall] = []
+        judging_calls: list[LLMCall] = []
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
         for number, (article, linked) in enumerate(to_judge, start=1):
@@ -152,8 +157,8 @@ class FaithfulnessCheck:
                 for position in flow.judging_order(extracted.claims, linked)
             }
             outcomes = [by_position[position] for position in sorted(by_position)]
-            calls.extend(extracted.calls)
-            calls.extend(call for outcome in outcomes for call in outcome.calls)
+            extraction_calls.extend(extracted.calls)
+            judging_calls.extend(call for outcome in outcomes for call in outcome.calls)
             judged = [outcome.judged for outcome in outcomes]
             found = [outcome.finding for outcome in outcomes if outcome.finding]
             result = ArticleResult(
@@ -176,6 +181,7 @@ class FaithfulnessCheck:
             not_judged=tuple(articles_without_raw_source(wiki, selection)),
             findings=tuple(findings),
             raw_sources={path: raw_texts[path] for path in raw_texts if path in judged_whole},
-            calls=tuple(calls),
+            extraction_calls=tuple(extraction_calls),
+            judging_calls=tuple(judging_calls),
             earlier_seconds=checkpoints.earlier_seconds,
         )

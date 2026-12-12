@@ -144,6 +144,9 @@ class BenchResults(FrozenModel):
     schema_version: Literal[2] = 2
     wiki: str
     model: str
+    """The LLM that judged the Claims."""
+    extraction_model: str
+    """The LLM that extracted the Claims, often the same."""
     seeds: tuple[int, ...]
     faults_per_type: int
     """As asked for, for each seed."""

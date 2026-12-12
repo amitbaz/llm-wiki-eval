@@ -44,7 +44,7 @@ from llm_wiki_eval.checks import (
     estimate,
     run_key,
 )
-from llm_wiki_eval.cli.providers import cost_usd
+from llm_wiki_eval.cli.providers import Models, cost_usd
 from llm_wiki_eval.core import (
     LLM,
     FindingsDocument,
@@ -191,7 +191,7 @@ def judge_labels(
     expected = Estimate(
         articles=len({case.claim.location.path for case in cases}),
         claims=len(cases),
-        calls=expected_judge_calls(cases),
+        judging_calls=expected_judge_calls(cases),
     )
     if confirm is not None and not confirm(expected):
         return None
@@ -210,7 +210,8 @@ def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> Ju
     calls_before = len(llm.calls_made)
     started = time.monotonic()
     judged = judge_cases(llm, cases, progress)
-    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    calls = llm.calls_made[calls_before:]
+    usage = _usage(calls, cost_usd(calls, llm.name), time.monotonic() - started)
     return score_judge(cases, judged, usage)
 
 
@@ -324,19 +325,22 @@ def _judge(
             selection=selection,
         )
 
-    llm = providers.llm
+    models = Models(judge=providers.llm.name, extraction=providers.extractor.name)
     started = time.monotonic()
     result = FaithfulnessCheck(providers, retriever).evaluate(
         wiki, progress, selection, checkpoints
     )
     duration = result.earlier_seconds + time.monotonic() - started
+    calls = result.extraction_calls + result.judging_calls
+    cost = models.cost_usd(extraction=result.extraction_calls, judging=result.judging_calls)
     usage = RunUsage(
         claims=sum(len(article.claims) for article in result.articles),
-        **_usage(result.calls, llm.name, duration).model_dump(),
+        **_usage(calls, cost, duration).model_dump(),
     )
     return FindingsDocument(
         wiki=name,
-        model=llm.name,
+        model=models.judge,
+        extraction_model=models.extraction,
         retrieval=retrieval,
         articles_checked=len(result.articles),
         usage=usage,
@@ -348,14 +352,14 @@ def _judge(
     )
 
 
-def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
+def _usage(calls: tuple[LLMCall, ...], cost: float | None, seconds: float) -> LLMUsage:
     return LLMUsage(
         llm_calls=len(calls),
         input_tokens=sum(call.input_tokens for call in calls),
         output_tokens=sum(call.output_tokens for call in calls),
         cache_write_tokens=sum(call.cache_write_tokens for call in calls),
         cache_read_tokens=sum(call.cache_read_tokens for call in calls),
-        cost_usd=cost_usd(calls, model),
+        cost_usd=cost,
         duration_seconds=round(seconds, 3),
     )
 
@@ -402,7 +406,8 @@ def _run_baseline(
         seed: result(_copy_name(seed, key.seeds), copied) for seed, copied in corrupted.items()
     }
     on_clean = result(_CLEAN_COPY, clean)
-    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
+    calls = llm.calls_made[calls_before:]
+    usage = _usage(calls, cost_usd(calls, llm.name), time.monotonic() - started)
     return score_baseline(baseline.name, key, on_corrupted, on_clean, usage)
 
 
@@ -486,7 +491,10 @@ def bench(
             expected = Estimate(
                 articles=sum(each.articles for each in estimates),
                 claims=sum(each.claims for each in estimates),
-                calls=tuple(call for each in estimates for call in each.calls)
+                extraction_calls=tuple(
+                    call for each in estimates for call in each.extraction_calls
+                ),
+                judging_calls=tuple(call for each in estimates for call in each.judging_calls)
                 + tuple(
                     call
                     for mode in retrieval
@@ -552,6 +560,7 @@ def bench(
         results = BenchResults(
             wiki=str(wiki_root),
             model=providers.llm.name,
+            extraction_model=providers.extractor.name,
             seeds=tuple(seeds),
             faults_per_type=faults_per_type,
             runs=tuple(runs),

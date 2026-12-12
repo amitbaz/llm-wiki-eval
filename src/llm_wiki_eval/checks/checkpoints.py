@@ -81,6 +81,7 @@ def run_key(
         version("llm-wiki-eval"),
         str(wiki.root.resolve()),
         providers.llm.name,
+        providers.extractor.name,
         providers.embedder.name,
         retrieval.value,
         [(article.path, article.text) for article, _ in articles_to_judge(wiki, selection)],

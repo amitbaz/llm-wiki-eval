@@ -50,7 +50,13 @@ class Estimate:
 
     articles: int
     claims: int
-    calls: tuple[LLMCall, ...]
+    judging_calls: tuple[LLMCall, ...]
+    """All calls but those that extract Claims, which another model may make."""
+    extraction_calls: tuple[LLMCall, ...] = ()
+
+    @property
+    def calls(self) -> tuple[LLMCall, ...]:
+        return self.extraction_calls + self.judging_calls
 
     @property
     def input_tokens(self) -> int:
@@ -173,12 +179,13 @@ def estimate(
     whole_chars = {raw.path: len(raw.text) for raw in wiki.raw_sources}
     judged_chars = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
     to_judge = articles_to_judge(wiki, selection)
-    calls: list[LLMCall] = []
+    extraction_calls: list[LLMCall] = []
+    judging_calls: list[LLMCall] = []
     claims = 0
     for article, linked in to_judge:
         expected = expected_claims(article)
         claims += expected
-        calls.append(
+        extraction_calls.append(
             LLMCall(
                 input_tokens=expected_tokens(EXTRACT_PROMPT_CHARS + len(article.text)),
                 output_tokens=expected * EXTRACTED_TOKENS_PER_CLAIM,
@@ -187,11 +194,11 @@ def estimate(
         claim_chars = len(article.text) // max(expected, 1)
         comparative = math.ceil(expected * COMPARATIVE_SHARE) if len(linked) > 1 else 0
         all_chars = sum(whole_chars[path] for path in linked)
-        calls.extend(
+        judging_calls.extend(
             _judge_calls(comparative, COMPARE_PROMPT_CHARS + all_chars, claim_chars, cached=True)
         )
         for path in linked:
-            calls.extend(
+            judging_calls.extend(
                 _judge_calls(
                     expected - comparative,
                     JUDGE_PROMPT_CHARS + judged_chars[path],
@@ -199,4 +206,9 @@ def estimate(
                     cached=judged_chars[path] == whole_chars[path],
                 )
             )
-    return Estimate(articles=len(to_judge), claims=claims, calls=tuple(calls))
+    return Estimate(
+        articles=len(to_judge),
+        claims=claims,
+        judging_calls=tuple(judging_calls),
+        extraction_calls=tuple(extraction_calls),
+    )

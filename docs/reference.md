@@ -50,7 +50,8 @@ It takes the options of `check`, and:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--model` | `claude-haiku-5-5` | Anthropic model ID that extracts and judges Claims |
+| `--model` | `claude-haiku-5-5` | Anthropic model ID that judges Claims |
+| `--extraction-model` | the `--model` | Anthropic model ID that extracts Claims from Articles |
 | `--dry-run` | off | Print the estimate and make no LLM call |
 | `-y`, `--yes` | off | Judge without asking to confirm the estimate |
 | `--full-context` | off | Judge each Claim against the whole text of each Raw Source |
@@ -65,8 +66,8 @@ Scores the evaluator on Planted Faults in a copy of the Wiki. Calls an LLM.
 uv run llm-wiki-eval bench [options] wiki_root
 ```
 
-It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
-except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
+It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and
+`--output` like `eval`, except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -174,6 +175,7 @@ Fields of `findings.json`:
 | `schema_version` | `8`; changes when the format breaks |
 | `wiki` | The `wiki_root` you passed |
 | `model` | The LLM that judged; null for `check` |
+| `extraction_model` | The LLM that extracted the Claims, the same unless you passed `--extraction-model`; null for `check` |
 | `retrieval` | `hybrid` or `full_context`; null for `check` |
 | `articles_checked` | Number of Articles checked or judged |
 | `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
@@ -202,7 +204,7 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | The scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `bench.json` | The `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | Each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |

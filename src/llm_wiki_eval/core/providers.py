@@ -54,4 +54,11 @@ class Providers:
     """The models a run uses, injected at the entry point."""
 
     llm: LLM
+    """Judges Claims, and extracts them too unless there is an `extraction_llm`."""
     embedder: Embedder
+    extraction_llm: LLM | None = None
+
+    @property
+    def extractor(self) -> LLM:
+        """The LLM that extracts Claims."""
+        return self.extraction_llm or self.llm

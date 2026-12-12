@@ -8,6 +8,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `eval` and `bench` accept `--extraction-model`, to extract Claims with another model than the one
+  that judges them. `--model` still sets both when it is the only one given. The estimate and the
+  recorded cost price each model's calls, and `findings.json` and `bench.json` record both models
+  ([#63](https://github.com/amitbaz/llm-wiki-eval/issues/63)).
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).

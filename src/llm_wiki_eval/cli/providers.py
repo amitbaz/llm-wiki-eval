@@ -73,6 +73,32 @@ def cost_usd(calls: tuple[LLMCall, ...], model: str) -> float | None:
     return None if price is None else sum(price.cost(call) for call in calls)
 
 
+@dataclass(frozen=True)
+class Models:
+    """The model IDs of a run."""
+
+    judge: str
+    extraction: str
+
+    def __str__(self) -> str:
+        if self.extraction == self.judge:
+            return self.judge
+        return f"{self.judge}, extracting with {self.extraction}"
+
+    @property
+    def without_price(self) -> tuple[str, ...]:
+        return tuple(
+            model for model in dict.fromkeys((self.judge, self.extraction)) if model not in PRICES
+        )
+
+    def cost_usd(
+        self, *, extraction: tuple[LLMCall, ...], judging: tuple[LLMCall, ...]
+    ) -> float | None:
+        """Each model's calls at its own price; None when either has no price on record."""
+        extracted, judged = cost_usd(extraction, self.extraction), cost_usd(judging, self.judge)
+        return None if extracted is None or judged is None else extracted + judged
+
+
 def duration_seconds(calls: tuple[LLMCall, ...]) -> float:
     """Calls are made one after another."""
     return sum(SECONDS_PER_CALL + call.output_tokens / OUTPUT_TOKENS_PER_SECOND for call in calls)

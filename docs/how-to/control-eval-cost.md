@@ -65,6 +65,17 @@ uv run llm-wiki-eval eval path/to/wiki-project --model claude-sonnet-5-5 --dry-r
 For a model with no price on record, the cost is shown as unknown. The
 [reference](../reference.md#models-with-a-known-price) lists the models with one.
 
+`--model` sets the model for the whole run. To change only the model that extracts the Claims from
+each Article, pass `--extraction-model`:
+
+```sh
+uv run llm-wiki-eval eval path/to/wiki-project --extraction-model claude-sonnet-5-5 --dry-run
+```
+
+Extraction takes about one LLM call per Article, and judging at least one per Claim, so a stronger
+model costs much less for extraction than for both. The estimate and the recorded cost count each
+model's calls at its own price.
+
 ## Run without the question
 
 `eval` asks `Judge these Articles? [y/N]` after the estimate. In a script or CI there is nobody to
@@ -84,7 +95,7 @@ so less is left than it says.
 
 - the text of a selected Article or of any Raw Source
 - the Articles selected
-- the model, or whether `--full-context` is passed
+- the model that judges or the one that extracts, or whether `--full-context` is passed
 - the path of the wiki project
 - the version of `llm-wiki-eval`
 
