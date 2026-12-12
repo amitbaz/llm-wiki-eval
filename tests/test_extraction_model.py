@@ -17,7 +17,6 @@ HAIKU, SONNET = "claude-haiku-5-5", "claude-sonnet-5-5"
 BLUE = "Widgets are blue."
 ARTICLE = f"# Alpha\n\n> Raw: [one](../raw/one.md)\n\n{BLUE}\n\nWidgets were made in 2024.\n"
 EXTRACTION = "You split a wiki article into claims."
-REQUOTE = "The quote below was given for a claim"
 
 
 def a_wiki(make_wiki: MakeWiki, raw: str = RAW) -> Path:
@@ -35,8 +34,8 @@ class Models:
     def __call__(self, model: str) -> Providers:
         llm = FakeLLM(
             name=model,
-            # The second quote is not in the Article, so a verbatim one is asked for.
-            claims={"# Alpha": [(BLUE, BLUE), ("Widgets are from 2024.", "from 2024")]},
+            claims={"# Alpha": [(BLUE, BLUE), ("Widgets are from 2024.", "in 2024")]},
+            skipped=("in 2024",),
             fail_after=self.fail_after,
         )
         return providers_with(self.asked.setdefault(model, llm))
@@ -67,13 +66,11 @@ def test_only_extraction_uses_the_extraction_model(
     run(models, command, a_wiki(make_wiki), tmp_path / "out", "--extraction-model", SONNET)
 
     extracting, judging = models.asked[SONNET].prompts, models.asked[HAIKU].prompts
-    articles = 1 if command == "eval" else 2
-    assert sum(prompt.startswith(EXTRACTION) for prompt in extracting) == articles
-    others = [prompt for prompt in extracting if not prompt.startswith(EXTRACTION)]
-    assert others, "a quote that is not in the Article is asked for again"
-    assert all(prompt.startswith(REQUOTE) for prompt in others)
+    copies = 1 if command == "eval" else 2
+    assert all(prompt.startswith(EXTRACTION) for prompt in extracting)
+    assert len(extracting) == 2 * copies, "the skipped sentence is asked about again"
     assert judging
-    assert not any(prompt.startswith((EXTRACTION, REQUOTE)) for prompt in judging)
+    assert not any(prompt.startswith(EXTRACTION) for prompt in judging)
 
 
 @pytest.mark.parametrize("command", ["eval", "bench"])

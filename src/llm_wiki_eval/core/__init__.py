@@ -10,6 +10,7 @@ from llm_wiki_eval.core.providers import LLM, CallLog, Embedder, LLMCall, Provid
 __all__ = [
     "LLM",
     "ArticleResult",
+    "ArticleSentence",
     "BlendedContradiction",
     "BrokenAnswerError",
     "CallLog",
@@ -32,6 +33,7 @@ __all__ = [
     "Providers",
     "RetrievalMode",
     "RunUsage",
+    "SentenceWithLostDetails",
     "SourceVerdict",
     "StructuralDefect",
     "UnsupportedClaim",
@@ -215,6 +217,18 @@ class NotJudgedClaim(FrozenModel):
     reason: NotJudgedReason
 
 
+class ArticleSentence(FrozenModel):
+    text: str
+    """As the Article has it, Markdown included."""
+    location: Location
+
+
+class SentenceWithLostDetails(ArticleSentence):
+    lost_details: tuple[str, ...]
+    """Its numbers, inline code and negations that none of its Claims has, as the Article has them.
+    Other lost details are not known."""
+
+
 class ArticleResult(FrozenModel):
     path: str
     faithfulness_score: float | None
@@ -222,6 +236,12 @@ class ArticleResult(FrozenModel):
     claims: tuple[JudgedClaim, ...]
     claims_not_judged: tuple[NotJudgedClaim, ...] = ()
     """Extracted, but left out of `claims` and the score."""
+    unchecked_sentences: tuple[ArticleSentence, ...] = ()
+    """The Unchecked Sentences: the LLM did not answer about them, also when asked again."""
+    sentences_with_nothing_to_check: tuple[ArticleSentence, ...] = ()
+    """Those the LLM said assert nothing. Table rows are in neither list."""
+    sentences_with_lost_details: tuple[SentenceWithLostDetails, ...] = ()
+    """After asking again. Their Claims are in `claims` like any other."""
 
     @computed_field
     @property

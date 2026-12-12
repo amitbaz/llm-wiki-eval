@@ -126,9 +126,9 @@ SILENT: Progress = _Silent()
 class _JudgedArticle:
     """Collects what judging the Claims of an Article gives, in whatever order they are judged."""
 
-    def __init__(self, path: str, claims: int, progress: Progress) -> None:
+    def __init__(self, path: str, extracted: Extraction, progress: Progress) -> None:
         self._path = path
-        self._claims = claims
+        self._extracted = extracted
         self._progress = progress
         self._outcomes: dict[int, ClaimOutcome] = {}
         self._adding = Lock()
@@ -137,7 +137,7 @@ class _JudgedArticle:
         """Tells `progress` of the Article once it has the outcome of every Claim."""
         with self._adding:
             self._outcomes[position] = outcome
-            complete = len(self._outcomes) == self._claims
+            complete = len(self._outcomes) == len(self._extracted.claims)
         if complete:
             self.tell()
 
@@ -158,6 +158,9 @@ class _JudgedArticle:
             faithfulness_score=_score(judged),
             claims=tuple(judged),
             claims_not_judged=tuple(each for each in results if isinstance(each, NotJudgedClaim)),
+            unchecked_sentences=self._extracted.unchecked,
+            sentences_with_nothing_to_check=self._extracted.nothing_to_check,
+            sentences_with_lost_details=self._extracted.with_lost_details,
         )
 
     @property
@@ -244,7 +247,7 @@ class FaithfulnessCheck:
                     not_judged.append(skipped)
                     continue
                 claims = extracted.claims
-                judging.append(judged := _JudgedArticle(article.path, len(claims), progress))
+                judging.append(judged := _JudgedArticle(article.path, extracted, progress))
                 if not claims:
                     judged.tell()
                 started.extend(

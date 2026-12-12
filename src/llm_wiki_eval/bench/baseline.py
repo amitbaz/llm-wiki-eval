@@ -7,11 +7,11 @@ from functools import partial
 from threading import Lock
 from typing import Protocol
 
-from llm_wiki_eval.bench.sentences import Sentence, sentences
 from llm_wiki_eval.checks import Checkpoints, Progress, Step, Workers, articles_to_judge
 from llm_wiki_eval.core import LLM, LLMCall
 from llm_wiki_eval.retrieval import Retriever
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
+from llm_wiki_eval.wiki.sentences import Sentence, sentences
 
 
 class Baseline(Protocol):

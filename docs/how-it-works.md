@@ -17,9 +17,9 @@ promise that could be tested, so `check` reports the missing link, and `eval` li
 
 ## How a Claim is judged
 
-1. The LLM splits the Article's prose into Claims, each tied to a quote from the Article. The quote
-   gives the line number. If the quote can't be found, the LLM is asked once more, and then the Claim
-   is kept without a line.
+1. Code numbers the Article's sentences. For each number, the LLM gives the Claims the sentence makes
+   or says that there is nothing to check. Each Claim is tied to a quote from the sentence, which gives
+   the line number. [Every sentence is accounted for](#every-sentence-is-accounted-for).
 2. Each Claim is judged against each linked Raw Source separately, as Supported, Contradicted or Not
    Found. Claims that compare sources are the exception, described below.
 3. The Verdicts together decide what is reported:
@@ -35,12 +35,48 @@ An Article's Faithfulness Score is the share of its Claims that at least one lin
 supports. Claims that could not be judged are left out of it and counted beside it. It says nothing
 about Omissions: material in a Raw Source that no Article carries is not measured.
 
+### Every sentence is accounted for
+
+The judge sees only Claims, so a mistake in a sentence that gave no Claim would go unnoticed. If the LLM
+leaves out sentences, it is asked about all of them once more, in one call. What is still missing is
+listed in the report as an Unchecked Sentence, with its line
+([ADR 0006](adr/0006-extraction-accounts-for-every-sentence.md)). Sentences with nothing to check, such
+as a question, are only counted there; `findings.json` lists them too.
+
+Quoted text, `Status` blocks, lists and footnotes are numbered like other text. Table rows are not: the
+LLM is asked for their Claims, but a row it skips is not listed. Titles, metadata, headings and code
+blocks are not checked.
+
+If a Claim's quote is not in the Article, the whole sentence is taken as its quote. A Claim from a table
+is then kept without a line.
+
+### Lost details
+
+A Claim can also leave out the one detail that is wrong. So code compares the words of each sentence
+with its Claims, without an LLM. It looks for three things:
+
+- **Numbers** in digits, also in dates and in names such as `V2`
+- **Inline code**, however it is quoted or spaced. For a function such as `age(birthdate)`, the name is
+  enough: the names of its parameters are not compared
+- **Negations**, such as "not", "never" and "without"
+
+Sentences that lost one join the same second call as those left out. If the new Claims lose more than
+the first ones, the first ones are kept. What is still lost is listed in the report as a Lost Detail, with
+the line of its sentence.
+
+**A sentence that is not listed may still have lost something.** A condition, a name or a number written
+as a word is not looked for. Neither is a sentence that the LLM said has nothing to check. The
+comparison allows for rewording, such as "isn't" for "is not" or "lacks" for "does not have", so it can
+also miss a negation that was lost.
+
 ### When the LLM gives no usable answer
 
 An answer can be cut off, refused or unreadable. The same question would probably get the same answer,
-so it is not asked again, also not when an interrupted run is resumed. If it happens while Claims are
-extracted, the Article is not judged; if it happens at any step of judging a Claim, that Claim is not
-judged. The report lists both with the reason, and the rest of the Wiki is judged as usual.
+so it is not asked again, also not when an interrupted run is resumed. If it happens in the
+first call that extracts Claims, the Article is not judged. In the second call, the
+sentences left out stay unchecked, and the others keep their first Claims. If it happens at any step of
+judging a Claim, that Claim is not judged. The report lists both with the reason, and the rest of the
+Wiki is judged as usual.
 
 ### Claims that compare sources
 
@@ -133,10 +169,11 @@ its answer. No saving is lost, only a second or so per text, which calls about o
 ## Why the estimate is rough
 
 The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
-sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It assumes
-2.3 characters per token, as in that run, as many calls at once as `--concurrency` allows, and the 3 largest chunks of each Raw
-Source. It expects whole Raw Sources to be read from the cache, but not passages, although some Claims
-do share one.
+sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It also
+allows for the numbers, and for a second call per Article about a fifth of its sentences, though that is
+only made when some were left out or lost a detail. It assumes 2.3 characters per token, as in that run,
+as many calls at once as `--concurrency` allows, and the 3 largest chunks of each Raw Source. It expects
+whole Raw Sources to be read from the cache, but not passages, although some Claims do share one.
 
 When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
 Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of

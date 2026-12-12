@@ -6,11 +6,12 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
-from llm_wiki_eval.checks.claims import EXTRACT_PROMPT_CHARS
+from llm_wiki_eval.checks.claims import EXTRACT_PROMPT_CHARS, FOLLOW_UP_CHARS
 from llm_wiki_eval.core import LLMCall, NotJudgedArticle, NotJudgedReason
 from llm_wiki_eval.judge import COMPARE_PROMPT_CHARS, JUDGE_PROMPT_CHARS
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
-from llm_wiki_eval.wiki.document import blocks, parse_document
+from llm_wiki_eval.wiki.document import parse_document
+from llm_wiki_eval.wiki.sentences import all_sentences
 
 CLAIMS_PER_SENTENCE = 1.1
 """A sentence often holds more than one Claim. In the recorded `eval` of the sample Wiki it was
@@ -22,12 +23,17 @@ CHARS_PER_TOKEN = 2.3
 """Of the prompts in that run: Markdown and code take more tokens than plain English."""
 EXTRACTED_TOKENS_PER_CLAIM = 100
 """A Claim and its quote, as structured output."""
+SENTENCE_TOKENS = 15
+"""What the answer about a sentence takes besides its Claims, as structured output."""
+FOLLOW_UP_SHARE = 0.2
+"""The share of an Article's sentences taken to need the follow-up call, for being left out or for a
+lost detail. In the recorded Benchmark runs, up to 19% lost a detail, with a prompt that did not yet
+ask to keep them. The call is expected for every Article with a sentence, though it is made only
+when needed."""
 VERDICT_TOKENS = 130
-"""One verdict with its reason, as structured output. With the line above, it adds up to the output
-of that run."""
+"""One verdict with its reason, as structured output. With `EXTRACTED_TOKENS_PER_CLAIM`, it adds up
+to the output of that run."""
 
-_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
-_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _TABLE_RULE_RE = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
 
 
@@ -122,28 +128,36 @@ def articles_without_raw_source(
     ]
 
 
-def _claim_units(block: str) -> int:
-    """Sentences, list items and table rows in one block of prose."""
-    if block.startswith("#"):
-        return 0
-    lines = block.splitlines()
-    if all(_ITEM_RE.match(line) or line.startswith((" ", "\t")) for line in lines):
-        return sum(1 for line in lines if _ITEM_RE.match(line))
-    if all(line.lstrip().startswith("|") for line in lines):
-        return sum(1 for line in lines[1:] if not _TABLE_RULE_RE.match(line))
-    return max(1, len(_SENTENCE_END_RE.findall(block)))
+def _table_rows(article: Article) -> int:
+    """Without the header of each table and the rule under it."""
+    lines = [line for _, line in parse_document(article.text).body if line.lstrip().startswith("|")]
+    return len(lines) - 2 * sum(1 for line in lines if _TABLE_RULE_RE.match(line))
 
 
 def expected_claims(article: Article) -> int:
-    """About how many Claims the Article's prose holds: its sentences, list items and table rows."""
-    body = "\n".join(line for _, line in parse_document(article.text).body)
-    sentences = sum(_claim_units(block) for block in blocks(body))
-    return math.ceil(sentences * CLAIMS_PER_SENTENCE)
+    """About how many Claims the Article holds, from its sentences, list items and table rows."""
+    units = len(all_sentences(article)) + max(0, _table_rows(article))
+    return math.ceil(units * CLAIMS_PER_SENTENCE)
 
 
 def expected_tokens(chars: int) -> int:
     """About how many tokens a text of this many characters is."""
     return math.ceil(chars / CHARS_PER_TOKEN)
+
+
+def _extraction_calls(article: Article, claims: int) -> Iterator[LLMCall]:
+    """The call that extracts this many Claims, and the one that asks again about some sentences."""
+    sentences = all_sentences(article)
+    tags = len("<s12>") * len(sentences)
+    chars = EXTRACT_PROMPT_CHARS + len(article.text) + tags
+    output = claims * EXTRACTED_TOKENS_PER_CLAIM + len(sentences) * SENTENCE_TOKENS
+    yield LLMCall(input_tokens=expected_tokens(chars), output_tokens=output)
+    if sentences:
+        asked_again = math.ceil(len(article.text) * FOLLOW_UP_SHARE)
+        yield LLMCall(
+            input_tokens=expected_tokens(chars + FOLLOW_UP_CHARS + asked_again),
+            output_tokens=math.ceil(output * FOLLOW_UP_SHARE),
+        )
 
 
 def _judge_calls(
@@ -168,7 +182,8 @@ def estimate(
     selection: ArticleSelection,
     passage_chars: Callable[[RawSource], int],
 ) -> Estimate:
-    """One extraction call per Article, then one judge call per Claim per linked Raw Source.
+    """One extraction call per Article and its follow-up, then one judge call per Claim per linked
+    Raw Source.
 
     With two or more linked Raw Sources, `COMPARATIVE_SHARE` of the Claims take one call each
     instead, with the whole text of all of them.
@@ -187,12 +202,7 @@ def estimate(
     for article, linked in to_judge:
         expected = expected_claims(article)
         claims += expected
-        extraction_calls.append(
-            LLMCall(
-                input_tokens=expected_tokens(EXTRACT_PROMPT_CHARS + len(article.text)),
-                output_tokens=expected * EXTRACTED_TOKENS_PER_CLAIM,
-            )
-        )
+        extraction_calls.extend(_extraction_calls(article, expected))
         claim_chars = len(article.text) // max(expected, 1)
         comparative = math.ceil(expected * COMPARATIVE_SHARE) if len(linked) > 1 else 0
         all_chars = sum(whole_chars[path] for path in linked)

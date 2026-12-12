@@ -17,8 +17,8 @@ from llm_wiki_eval.bench.entries import (
     evidence_problems,
     schema_problems,
 )
-from llm_wiki_eval.bench.sentences import Sentence, in_quotation, sentences
 from llm_wiki_eval.wiki import Article, Wiki
+from llm_wiki_eval.wiki.sentences import Sentence, in_quotation, sentences
 
 
 class InvalidContradictionsError(InvalidEntriesError):

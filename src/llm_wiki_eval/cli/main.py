@@ -65,7 +65,9 @@ from llm_wiki_eval.cli.wording import (
     describe_judge_results,
     describe_labels,
     describe_llm_calls,
+    describe_lost_details,
     describe_not_judged,
+    describe_unchecked,
     describe_usage,
 )
 from llm_wiki_eval.core import (
@@ -172,6 +174,10 @@ def _print_findings(
         print(describe_actual(usage, document.articles_checked, estimate, models))
         if not_judged := describe_not_judged(document):
             print(not_judged)
+        if unchecked := describe_unchecked(document):
+            print(unchecked)
+        if lost := describe_lost_details(document):
+            print(lost)
     elif console:
         show_check(console, title, document, report)
         return

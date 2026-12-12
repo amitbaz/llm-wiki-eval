@@ -15,7 +15,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 
-from llm_wiki_eval.checks.claims import claim_prompts
+from llm_wiki_eval.checks.claims import Extracted, claim_prompts
 from llm_wiki_eval.checks.estimate import ArticleSelection, articles_to_judge
 from llm_wiki_eval.core import (
     LLM,
@@ -36,7 +36,7 @@ from llm_wiki_eval.core import (
 from llm_wiki_eval.judge import judge_prompts
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 5
+CHECKPOINT_VERSION = 6
 """Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
 
 
@@ -56,6 +56,7 @@ class Took:
 _SAVED_TYPES = (
     BlendedContradiction,
     Claim,
+    Extracted,
     JointVerdict,
     JudgedClaim,
     LLMCall,

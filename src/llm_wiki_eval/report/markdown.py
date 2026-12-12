@@ -3,6 +3,7 @@ from itertools import groupby
 
 from llm_wiki_eval.core import (
     ArticleResult,
+    ArticleSentence,
     BlendedContradiction,
     DefectKind,
     Finding,
@@ -179,11 +180,23 @@ def not_judged_line(unjudged: NotJudgedClaim) -> str:
     return f"- `{claim.location.path}`{where}: {claim.text}\n  - {reason}"
 
 
+def _sentence_line(sentence: ArticleSentence) -> str:
+    """A bullet with where the sentence is, and its text on one line."""
+    location = sentence.location
+    return f"- `{location.path}` (line {location.line}): {' '.join(sentence.text.split())}"
+
+
 def _coverage(document: FindingsDocument) -> str:
+    unchecked = sum(len(each.unchecked_sentences) for each in document.articles)
+    nothing = sum(len(each.sentences_with_nothing_to_check) for each in document.articles)
+    lost = sum(len(each.sentences_with_lost_details) for each in document.articles)
     lines = [
         f"- Articles judged: {len(document.articles)}",
         f"- Articles not judged: {len(document.articles_not_judged)}",
         f"- Claims not judged: {sum(each.unjudged_claims for each in document.articles)}",
+        f"- Unchecked Sentences: {unchecked}",
+        f"- Sentences with nothing to check: {nothing}",
+        f"- Sentences with Lost Details: {lost}",
     ]
     if document.articles_left_out:
         lines.append(f"- Left out by --articles or --max-articles: {document.articles_left_out}")
@@ -229,7 +242,7 @@ def render_markdown(document: FindingsDocument) -> str:
         rows = [
             f"| {article.path} | {_score(article)} "
             f"| {article.supported_claims} | {article.judged_claims} "
-            f"| {article.unjudged_claims} |"
+            f"| {article.unjudged_claims} | {len(article.unchecked_sentences)} |"
             for article in worst_first
         ]
         blocks.append("## Faithfulness Score per Article")
@@ -241,8 +254,8 @@ def render_markdown(document: FindingsDocument) -> str:
             "\n".join(
                 [
                     "| Article | Faithfulness Score | Supported Claims | Judged Claims "
-                    "| Claims not judged |",
-                    "| --- | --- | --- | --- | --- |",
+                    "| Claims not judged | Unchecked Sentences |",
+                    "| --- | --- | --- | --- | --- | --- |",
                     *rows,
                 ]
             )
@@ -260,11 +273,43 @@ def render_markdown(document: FindingsDocument) -> str:
         blocks.append("## Claims not judged")
         blocks.append("These Claims count in no Faithfulness Score, and may be wrong.")
         blocks.append("\n".join(map(not_judged_line, unjudged)))
+    unchecked = [each for article in document.articles for each in article.unchecked_sentences]
+    if unchecked:
+        blocks.append("## Unchecked Sentences")
+        blocks.append(
+            "The LLM took no Claim from these sentences and did not say that they hold nothing to "
+            "check. They count in no Faithfulness Score, and may be wrong."
+        )
+        blocks.append("\n".join(map(_sentence_line, unchecked)))
+    incomplete = [
+        each for article in document.articles for each in article.sentences_with_lost_details
+    ]
+    if incomplete:
+        blocks.append("## Lost Details")
+        blocks.append(
+            "These numbers, pieces of inline code and negations are in no Claim taken from their "
+            "sentence, so they were not judged and may be wrong."
+        )
+        blocks.append(
+            "\n".join(
+                f"{_sentence_line(each)}\n  - Lost: {', '.join(each.lost_details)}"
+                for each in incomplete
+            )
+        )
     if judging:
         blocks.append("## Not measured")
         blocks.append(
             "Omissions are not measured: this report does not say what a Raw Source holds that no "
             "Article carries."
+        )
+        blocks.append(
+            "Table rows are sent to the LLM but not counted: a table row that was skipped is not "
+            "listed as an Unchecked Sentence. Titles, headings and code blocks are not checked."
+        )
+        blocks.append(
+            "Only numbers in digits, inline code and negations are looked for in the Claims of "
+            "their sentence, by comparing words. A lost condition, name or other detail is not "
+            "listed, so a sentence that is not listed may still have lost one."
         )
     if count:
         blocks.append("## Findings")

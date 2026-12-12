@@ -1,5 +1,5 @@
 ---
-status: accepted, not built yet
+status: accepted
 ---
 
 # Extraction accounts for every sentence

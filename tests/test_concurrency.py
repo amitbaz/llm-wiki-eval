@@ -202,11 +202,7 @@ def test_a_run_stopped_with_many_calls_at_once_resumes_without_asking_much_again
         evaluate(wiki, providers=providers(first), output_dir=tmp_path / "out", concurrency=8)
     evaluate(wiki, providers=providers(resumed), output_dir=tmp_path / "out", concurrency=3)
 
-    expected, given = document(tmp_path / "whole"), document(tmp_path / "out")
-    for usage in (expected["usage"], given["usage"]):
-        for depends_on_the_cache in ("cost_usd", "cache_write_tokens", "cache_read_tokens"):
-            del usage[depends_on_the_cache]
-    assert given == expected
+    assert without_cache(document(tmp_path / "out")) == without_cache(document(tmp_path / "whole"))
     # Only the first call of a Claim that was between its two Raw Sources is made again.
     assert whole.calls <= first.calls + resumed.calls <= whole.calls + THREADS
 
@@ -260,6 +256,101 @@ def test_ctrl_c_saves_the_answers_of_the_calls_in_progress(
     whole = FakeLLM(claims=template.claims, name=template.name)
     evaluate(wiki, providers=providers(whole), output_dir=tmp_path / "whole")
     assert whole.calls <= asked + resumed.calls <= whole.calls + THREADS
+
+
+FOLLOW_UP = "<left_out>"
+"""Found only in the prompt that asks again about sentences."""
+LEFT_OUT: dict[str, Any] = {
+    "skipped": ("Widgets are round.",),
+    "ignored": ("Widgets are heavy.",),
+}
+"""Every Article needs the follow-up, which recovers one sentence and leaves one unchecked."""
+
+
+def extraction_prompts(*llms: FakeLLM) -> list[str]:
+    return sorted(prompt for llm in llms for prompt in llm.prompts if "<article>\n" in prompt)
+
+
+def without_cache(written: Any) -> Any:
+    """What a resumed run reads from the cache depends on where the first one stopped."""
+    for depends_on_the_cache in ("cost_usd", "cache_write_tokens", "cache_read_tokens"):
+        del written["usage"][depends_on_the_cache]
+    return written
+
+
+def test_follow_ups_give_the_same_results_however_many_calls_at_once(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = a_wiki(make_wiki)
+    one, many = an_llm(**LEFT_OUT), an_llm(**LEFT_OUT, pause=PAUSE)
+
+    evaluate(wiki, providers=providers(one), output_dir=tmp_path / "one")
+    evaluate(wiki, providers=providers(many), output_dir=tmp_path / "many", concurrency=16)
+
+    given = document(tmp_path / "many")
+    assert given == document(tmp_path / "one")
+    assert sorted(many.prompts) == sorted(one.prompts)
+    assert sum(FOLLOW_UP in prompt for prompt in many.prompts) == ARTICLES
+    assert many.most_at_once > 4
+    for number, article in enumerate(given["articles"]):
+        assert article["path"] == f"wiki/w{number}.md"
+        assert [each["claim"]["text"] for each in article["claims"]] == [
+            f"Widgets are {color}." for color in COLORS if color != "heavy"
+        ]
+        assert [each["text"] for each in article["unchecked_sentences"]] == ["Widgets are heavy."]
+
+
+@pytest.mark.parametrize("fail_after", [2, 5, 7, 9, 10])
+def test_a_run_stopped_in_the_follow_ups_resumes_without_extracting_again(
+    make_wiki: MakeWiki, tmp_path: Path, fail_after: int
+) -> None:
+    wiki = a_wiki(make_wiki)
+    whole, resumed = an_llm(**LEFT_OUT), an_llm(**LEFT_OUT)
+    first = an_llm(**LEFT_OUT, pause=PAUSE, fail_after=fail_after)
+    evaluate(wiki, providers=providers(whole), output_dir=tmp_path / "whole")
+
+    with pytest.raises(InterruptedRunError):
+        evaluate(wiki, providers=providers(first), output_dir=tmp_path / "out", concurrency=3)
+    evaluate(wiki, providers=providers(resumed), output_dir=tmp_path / "out", concurrency=8)
+
+    assert without_cache(document(tmp_path / "out")) == without_cache(document(tmp_path / "whole"))
+    assert extraction_prompts(first, resumed) == extraction_prompts(whole)
+
+
+class _CtrlCInFollowUpLLM(FakeLLM):
+    """Ctrl-C is pressed while it answers the first follow-up."""
+
+    pressed = False
+
+    def generate(self, prompt: str, schema: Any, *, shared: str = "") -> Any:
+        if FOLLOW_UP in prompt and not self.pressed:
+            self.pressed = True
+            os.kill(os.getpid(), signal.SIGINT)
+        return super().generate(prompt, schema, shared=shared)
+
+
+def test_ctrl_c_in_a_follow_up_saves_the_answers_in_progress(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = a_wiki(make_wiki)
+    command = ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes", "--concurrency", "3"]
+    whole, resumed = an_llm(**LEFT_OUT), an_llm(**LEFT_OUT)
+    first = _CtrlCInFollowUpLLM(
+        claims=whole.claims,
+        comparative=whole.comparative,
+        verdicts=whole.verdicts,
+        name=whole.name,
+        pause=0.1,
+        **LEFT_OUT,
+    )
+    evaluate(wiki, providers=providers(whole), output_dir=tmp_path / "whole")
+
+    assert main(command, make_providers=lambda _: providers(first)) == 130
+    assert 0 < first.calls < whole.calls
+    assert main(command, make_providers=lambda _: providers(resumed)) == 0
+
+    assert without_cache(document(tmp_path / "out")) == without_cache(document(tmp_path / "whole"))
+    assert extraction_prompts(first, resumed) == extraction_prompts(whole)
 
 
 class _HangingLLM(FakeLLM):
@@ -338,11 +429,12 @@ def test_the_estimated_duration_allows_for_calls_made_at_once(
         )
         return capsys.readouterr().out.split("Duration:")[1].splitlines()[0].strip()
 
-    # 4 extractions of 44,000 tokens and 1,760 Verdicts of 130 tokens, at 200 a second.
-    assert duration(1) == "about 54 minutes"
-    assert duration(4) == "about 14 minutes, making up to 4 LLM calls at once"
-    # The longest extraction takes 221 s, and the Verdicts a sixteenth of 2,376 s.
-    assert duration(16) == "about 6 minutes, making up to 16 LLM calls at once"
+    # 4 extractions of 50,000 tokens, their follow-ups of 10,000 and 1,760 Verdicts of 130 tokens,
+    # at 200 a second.
+    assert duration(1) == "about 1.0 hours"
+    assert duration(4) == "about 15 minutes, making up to 4 LLM calls at once"
+    # The longest extraction takes 251 s, and the Verdicts a sixteenth of 2,376 s.
+    assert duration(16) == "about 7 minutes, making up to 16 LLM calls at once"
 
 
 def test_embeddings_are_shared_by_claims_judged_at_once(
