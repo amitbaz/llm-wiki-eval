@@ -618,9 +618,10 @@ def command(
     *options: str,
     ask: Callable[[str], bool] | None = None,
     baseline: Baseline | None = None,
+    llm: SentenceLLM | None = None,
 ) -> tuple[int, list[str], SentenceLLM]:
     models: list[str] = []
-    llm = SentenceLLM()
+    llm = llm or SentenceLLM()
 
     def make_providers(model: str) -> Providers:
         models.append(model)
@@ -656,6 +657,29 @@ def test_command_prints_a_row_per_fault_type_and_judges_with_the_given_model(
     assert len(read(out / "bench.json")["runs"]) == 2
     assert len(re.findall(r"^\s*removed Disputed block +2 +2 +100% +100%", printed, re.M)) == 2
     assert str(out / "bench.json") in printed
+
+
+def test_command_counts_the_misses_by_where_they_were_lost(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Over both seeds: one invention is skipped, and the judge accepts the other three and all
+    four negations."""
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry", seeds=(7, 8))
+    skipped = planted(tmp_path / "dry", "invented_claim")[0]["sentence"]
+
+    llm = SentenceLLM(extracted={skipped: []})
+    command(wiki, tmp_path / "out", "--yes", "--seed", "7,8", llm=llm)
+
+    printed = capsys.readouterr().out
+    assert re.search(r"^ *invented claim +4 +0 +0%", printed, re.M)
+    assert re.findall(r"^  Missed faults: .*|^    \d+ .*", printed, re.M) == [
+        "  Missed faults: 8",
+        "    1 no Claim taken from the sentence",
+        "    0 planted detail left out of the Claim",
+        "    7 Claim accepted by the judge",
+        "    0 unclear",
+    ]
 
 
 def test_command_dry_run_makes_no_llm_call_and_writes_nothing(
@@ -791,6 +815,19 @@ def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Pat
         "flagged_sentences": 1,
         "false_alarm_rate": 0.125,
     }
+
+
+def test_a_baseline_is_scored_on_every_seed(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry", seeds=(7, 8))
+    target = planted(tmp_path / "dry", "invented_claim")[-1]
+
+    baseline = FakeBaseline(low=(target["planted"],))
+    [scored] = run(wiki, tmp_path / "out", seeds=(7, 8), baseline=baseline)["runs"]
+
+    score = scored["baseline"]["scores"]["invented_claim"]
+    assert (target["seed"], score["planted"], score["caught"]) == (8, 4, 1)
+    assert len(baseline.contexts) == 12 + 12 + 8  # sentences of both corrupted copies, then clean
 
 
 def test_a_baseline_gets_the_passages_of_the_retrieval_mode(

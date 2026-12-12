@@ -6,8 +6,19 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Added
+
+- `bench --seed` accepts several seeds, such as `--seed 1,2,3`. Each plants its own faults, and the
+  unmodified copy is judged only once ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
+  out the planted detail, or the judge accepted the Claim. `bench.json` lists the outcome of every
+  Planted Fault ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+
 ### Changed
 
+- **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
+  them, replace `seed` with `seeds`, a list
+  ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
 

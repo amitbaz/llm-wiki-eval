@@ -1,11 +1,12 @@
 """The words and numbers of the command line's output, and its plain-text form."""
 
 import sys
+from collections import Counter
 from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary
+from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary, LostAt
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
@@ -156,12 +157,20 @@ FAULT_NAMES = {
 }
 
 
+_LOST_AT_NAMES = {
+    LostAt.NO_CLAIM: "no Claim taken from the sentence",
+    LostAt.DETAIL_LEFT_OUT: "planted detail left out of the Claim",
+    LostAt.JUDGE_ACCEPTED: "Claim accepted by the judge",
+    LostAt.UNCLEAR: "unclear",
+}
+
+
 def percent(ratio: float | None) -> str:
     return "n/a" if ratio is None else f"{ratio:.0%}"
 
 
 def describe_bench_run(run: BenchRun) -> str:
-    """A table of the scores, then the false alarms on the clean copy."""
+    """A table of the scores, then where misses were lost and the false alarms on the clean copy."""
     baseline = run.baseline
     rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
     rows += [
@@ -180,9 +189,20 @@ def describe_bench_run(run: BenchRun) -> str:
         [
             f"Retrieval: {run.retrieval.value.replace('_', ' ')}",
             *rows,
-            *(f"  {line}" for line in describe_clean_copy(run)),
+            *(f"  {line}" for line in (*describe_misses(run), *describe_clean_copy(run))),
         ]
     )
+
+
+def describe_misses(run: BenchRun) -> list[str]:
+    """How many faults the evaluator missed, then how many were lost at each step."""
+    lost = Counter(outcome.lost_at for outcome in run.faults if outcome.lost_at)
+    if not lost:
+        return ["Missed faults: none"]
+    return [
+        f"Missed faults: {lost.total()}",
+        *(f"  {lost[place]} {name}" for place, name in _LOST_AT_NAMES.items()),
+    ]
 
 
 def describe_clean_copy(run: BenchRun) -> list[str]:

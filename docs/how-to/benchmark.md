@@ -5,7 +5,7 @@ caught. Use it to decide how far to trust the evaluator, or to compare models an
 Your Wiki is not changed.
 
 It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`, and it cannot
-be resumed.
+be resumed. Each extra [seed](#plant-other-faults) adds a copy.
 
 ## Run it
 
@@ -28,7 +28,8 @@ be resumed.
    ```
 
 It shows a table per retrieval mode, with the recall and precision of each Planted Fault type, then
-how many Claims were flagged on the unmodified copy.
+[where the missed faults were lost](../how-it-works.md#where-a-miss-was-lost) and how many Claims
+were flagged on the unmodified copy.
 
 - **Recall** is the share of the planted faults that were caught.
 - **Precision** is the share of the reported Findings that were about a planted fault.
@@ -54,6 +55,13 @@ per type:
 
 ```sh
 uv run llm-wiki-eval bench sample --seed 1 --faults-per-type 20
+```
+
+To depend less on one lucky choice, give several seeds. Each plants its own faults in its own copy, and
+the unmodified copy is judged only once:
+
+```sh
+uv run llm-wiki-eval bench sample --seed 1,2,3
 ```
 
 If the Wiki has room for fewer, `bench` plants what fits and prints a note.

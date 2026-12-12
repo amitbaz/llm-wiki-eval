@@ -72,7 +72,7 @@ except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 | --- | --- | --- |
 | `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
 | `--faults-per-type` | `10` | Planted Faults of each type, fewer if the Wiki has no room |
-| `--seed` | `0` | Chooses the Planted Faults |
+| `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
 | `--labels` | none | Labels file to count in the results |
 
 ### `labels validate`
@@ -180,13 +180,32 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | The scores of each retrieval mode, usage, the Ragas `baseline` if installed, and `labels` if given |
-| `answer-key.json` | Each Planted Fault: its type, Article, line, and the text before and after |
-| `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults |
+| `bench.json` | The scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `answer-key.json` | Each Planted Fault: its seed, type, Article, line, and the text before and after |
+| `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
 | `<mode>/clean/` | The same for the unmodified copy |
 
 `<mode>` is `hybrid` or `full_context`. Unlike those of `eval`, these reports include Structural
 Defects.
+
+### Outcome of a Planted Fault
+
+In `bench.json`, the `faults` of each run list every Planted Fault of every seed:
+
+| Field | Meaning |
+| --- | --- |
+| `fault` | The fault as in `answer-key.json`, with its `seed` and, in `location`, its Article |
+| `caught_by` | The types of Finding that caught it; empty for a missed fault |
+| `lost_at` | Where a missed fault was lost; null for a caught one |
+
+`lost_at` is one of:
+
+| Value | Meaning |
+| --- | --- |
+| `no_claim` | No Claim was taken from the sentence |
+| `detail_left_out` | Claims were taken from the sentence, but none holds what was planted |
+| `judge_accepted` | A Claim holds what was planted, and the judge found a Raw Source that supports it |
+| `unclear` | The code can't tell which, for example because the Claim uses other words |
 
 ## Labels file
 
