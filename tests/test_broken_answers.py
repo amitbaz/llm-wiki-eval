@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import anthropic
+import httpx2
 import pytest
 from conftest import RAW, MakeWiki
-from fakes import NOT_FOUND, FakeLLM, providers_with
+from fakes import NOT_FOUND, FakeLLM, InterruptedRunError, providers_with
 
 from llm_wiki_eval.cli import evaluate, main
 from llm_wiki_eval.core import NotJudgedReason
@@ -144,3 +146,61 @@ def test_the_command_says_what_was_not_judged(
     assert "      Not judged: broken LLM answer\n" in printed.err
     assert "      0 Claims, 1 not judged, 0 Findings, Faithfulness Score n/a\n" in printed.err
     assert "Not judged: 1 Article, 1 Claim. The report says why.\n" in printed.out
+
+
+def test_a_resumed_run_does_not_repeat_a_question_that_got_a_broken_answer(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = a_wiki(make_wiki)
+    broken: Broken = {("# Beta",): CUT_OFF, (ROUND, SOURCE): REFUSED}
+    whole = run(wiki, tmp_path / "whole", an_llm(broken))
+    for fail_after in range(1, whole["usage"]["llm_calls"]):
+        first, second = an_llm(broken, fail_after=fail_after), an_llm(broken)
+        with pytest.raises(InterruptedRunError):
+            run(wiki, tmp_path / "resumed", first)
+
+        resumed = run(wiki, tmp_path / "resumed", second)
+
+        assert not set(first.prompts) & set(second.prompts)
+        del resumed["usage"]["duration_seconds"]
+        assert resumed == {
+            **whole,
+            "usage": {k: v for k, v in whole["usage"].items() if k != "duration_seconds"},
+        }
+
+
+def api_error(kind: type[anthropic.APIStatusError], status: int, text: str) -> Exception:
+    request = httpx2.Request("POST", "https://api.example.com/v1/messages")
+    return kind(text, response=httpx2.Response(status, request=request), body=None)
+
+
+@pytest.mark.parametrize("fail_after", [0, 2], ids=["extraction", "judging"])
+@pytest.mark.parametrize(
+    "error",
+    [
+        api_error(anthropic.AuthenticationError, 401, "invalid x-api-key"),
+        api_error(anthropic.BadRequestError, 400, "Your credit balance is too low"),
+        anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.example.com")),
+    ],
+    ids=["authentication", "credit", "connection"],
+)
+def test_an_error_that_every_call_would_get_stops_the_run_and_leaves_it_resumable(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+    fail_after: int,
+) -> None:
+    out = tmp_path / "out"
+    command = ["eval", str(a_wiki(make_wiki)), "-o", str(out), "--yes"]
+    stopped = an_llm({}, fail_after=fail_after, error=error)
+
+    status = main(command, make_providers=lambda _: providers_with(stopped))
+
+    assert status == 2
+    assert "Run the same command again to resume" in capsys.readouterr().err
+    assert not out.exists()
+
+    resumed = an_llm({})
+    assert main(command, make_providers=lambda _: providers_with(resumed)) == 0
+    assert stopped.calls + resumed.calls == 6
