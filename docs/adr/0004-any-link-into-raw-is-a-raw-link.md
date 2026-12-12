@@ -16,3 +16,4 @@ The Wiki follows Karpathy's LLM Wiki idea, which fixes no page format, so we can
 - A link in a `Raw:` field declares a source, so one that resolves outside the raw folder is still reported.
 - The skill's conventions (`Status: Disputed`, "no material" log entries, index dates) apply only where a wiki uses them.
 - On skill wikis, a link into raw outside the `Raw:` line now counts, which differs from upstream's checker (see ADR 0001).
+- `<../raw/a.md>` counts as a Raw Link although CommonMark reads it as plain text, because its autolinks need a scheme such as `https:`. The author clearly meant to cite the source, and bare paths in frontmatter already count. Frontmatter is not Markdown, so there only the bare path, without `<` and `>`, is read.
