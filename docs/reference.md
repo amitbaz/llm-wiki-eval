@@ -203,8 +203,8 @@ an earlier run. To keep both reports, pass a different `--output` to one of them
 
 - `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
   how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
-  Claims of each (worst first), lists the Articles and Claims that were not judged and says what is
-  not measured
+  Claims of each (worst first), lists the Articles and Claims that were not judged and the Unchecked
+  Sentences, and says what is not measured
 - `findings.json`, for programs
 
 Fields of `findings.json`:
@@ -219,7 +219,7 @@ Fields of `findings.json`:
 | `articles_checked` | Number of Articles checked or judged |
 | `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
-| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims`, `judged_claims` and `unjudged_claims`, every judged Claim with its Verdicts or its `joint_verdict` in `claims`, and in `claims_not_judged` every other Claim with a `reason`. The score leaves those out |
+| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims`, `judged_claims` and `unjudged_claims`, every judged Claim with its Verdicts or its `joint_verdict` in `claims`, and in `claims_not_judged` every other Claim with a `reason`. The score leaves those out. `unchecked_sentences` and `sentences_with_nothing_to_check` each list sentences with their `text` and `location`; table rows are in neither |
 | `articles_not_judged` | Each Article that could not be judged: its `path` and a `reason`, listed below. Empty for `check` |
 | `articles_left_out` | Number of Articles not judged because of `--articles` or `--max-articles` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |

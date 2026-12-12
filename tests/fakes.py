@@ -113,7 +113,7 @@ class FakeLLM:
         under: dict[int, list[dict[str, Any]]] = {number: [] for number in sentences}
         of_tables: list[dict[str, Any]] = []
         for claim in self._claims(prompt):
-            quote = self.misquoted.get(claim["claim"], claim["article_quote"])
+            quote = self.misquoted.get(claim["claim"], str(claim["article_quote"]))
             numbers = (each for each in sentences if quote in sentences[each])
             under.get(next(numbers, 0), of_tables).append(claim)
         left_out = (*self.ignored, *(self.skipped if first else ()))

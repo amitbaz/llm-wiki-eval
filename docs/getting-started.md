@@ -114,8 +114,8 @@ Before any LLM call, it prints an estimate and asks:
 ```text
 ╭─ Estimate for claude-haiku-5-5 ──────────────────────────────────────────────╮
 │ Articles:  1                                                                 │
-│ Claims:    about 21                                                          │
-│ LLM calls: about 39 (93K input, 17K of it cached, 7K output tokens)          │
+│ Claims:    about 24                                                          │
+│ LLM calls: about 46 (107K input, 17K of it cached, 9K output tokens)         │
 │ Cost:      about $0.01                                                       │
 │ Duration:  about 1 minute                                                    │
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │

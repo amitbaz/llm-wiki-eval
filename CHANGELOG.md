@@ -38,6 +38,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - An interrupted `bench` or `labels judge` resumes where it stopped when you run the same command again,
   including the Ragas baseline. A finished run is never reused. Stopping a run with Ctrl-C now says how to
   resume it, and exits with status 130 ([#78](https://github.com/amitbaz/llm-wiki-eval/issues/78)).
+- `eval` now accounts for every sentence of an Article. The LLM is asked once more about any it
+  skipped, and the report and `findings.json` list what is still left as Unchecked Sentences. In the
+  Benchmark this changes results, but not which faults are planted
+  ([#73](https://github.com/amitbaz/llm-wiki-eval/issues/73)).
 - `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
   not judged, with the reason, and show how many Claims were judged and supported beside each
   Faithfulness Score. The report also says that Omissions are not measured
@@ -46,7 +50,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 ### Changed
 
 - The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
-  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.68. The
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.72. The
   published results are from the 6-Article version
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often
@@ -75,7 +79,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   against the whole text of all linked Raw Sources
   ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
 - The estimate also counts tokens, Claims and time the way recorded runs measured them, and allows for
-  the prompt cache. For the 6-Article sample wiki it says about $0.15; without the cache it
+  the prompt cache. For the 6-Article sample wiki it says about $0.16; without the cache it
   would say $0.24, and a run measured $0.21 ([#62](https://github.com/amitbaz/llm-wiki-eval/issues/62)).
 - A cut-off, refused or unreadable LLM answer no longer stops `eval`, `bench` or `labels judge`. The
   Article or Claim is shown as not judged, with the reason, and is left out of the scores. Resuming

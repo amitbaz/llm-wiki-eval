@@ -16,10 +16,10 @@ this, in a panel if you run it in a terminal:
 ```text
 Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
   Articles:  33
-  Claims:    about 930
-  LLM calls: about 2366 (8.3M input, 4.1M of it cached, 396K output tokens)
-  Cost:      about $0.68
-  Duration:  about 1.0 hours
+  Claims:    about 957
+  LLM calls: about 2468 (8.6M input, 4.2M of it cached, 430K output tokens)
+  Cost:      about $0.72
+  Duration:  about 1.1 hours
   Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
   Assumed: 15% of the Claims in an Article with two or more linked Raw Sources are Comparative Claims, each taking one LLM call with the whole text of all of them.
 Dry run: no LLM call made.
@@ -31,7 +31,7 @@ that are Not Found are not counted, and the share of
 also a guess. So a run can still cost more than the estimate. One run on the sample wiki,
 when it had 6 Articles, found 214 Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes.
 That was before [prompts were cached](../how-it-works.md#what-is-cached). The estimate for those 6
-Articles is now $0.15, and would be $0.24 without the cache.
+Articles is now $0.16, and would be $0.24 without the cache.
 [How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
 
 ## Judge fewer Articles
@@ -72,7 +72,7 @@ each Article, pass `--extraction-model`:
 uv run llm-wiki-eval eval path/to/wiki-project --extraction-model claude-sonnet-5-5 --dry-run
 ```
 
-Extraction takes about one LLM call per Article, and judging at least one per Claim, so a stronger
+Extraction takes one or two LLM calls per Article, and judging at least one per Claim, so a stronger
 model costs much less for extraction than for both. The estimate and the recorded cost count each
 model's calls at its own price.
 
