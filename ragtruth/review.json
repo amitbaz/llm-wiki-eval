@@ -1,0 +1,444 @@
+{
+  "skipped": {
+    "4574:432": "Says what should be done, not what is so.",
+    "14890:358": "Is about what the passages cover, not about the subject."
+  },
+  "reworded": {
+    "5482:398": {
+      "claim": "If Matt Klotz does not win the next HOH competition, Jag will be safe and Blue Kim will be evicted during Thursday's double eviction.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "1157:509": {
+      "claim": "The EPA has also launched a criminal investigation into the exposure of a family to methyl bromide at a resort villa in the US Virgin Islands.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "2606:191": {
+      "claim": "The victim, Ron Lane, was a longtime employee and former student at Wayne Community College.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "3147:205": {
+      "claim": "Authorities took Ebony Dickens's Facebook post threatening to shoot white cops seriously and arrested Dickens after finding a firearm and three computers at her home.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "645:132": {
+      "claim": "Despite his arrogant demeanor in court, the jury found Aaron Hernandez guilty of witnessing the killing of Odin Lloyd, a friend, committed by someone he knew.",
+      "why": "Names what a pronoun stands for."
+    },
+    "613:952": {
+      "claim": "The members of the jury that convicted Hernandez expressed their sadness for Lloyd's family, especially his young daughter who will never see her father again.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12917:158": {
+      "claim": "The drawer on the bottom of an oven stove is intended to be used for warming food, rather than for storage.",
+      "why": "Names what a pronoun stands for."
+    },
+    "545:594": {
+      "claim": "Heather Abbott, a victim of the Boston Marathon bombing, described how she was injured and how she had to make the difficult decision to amputate her foot.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12471:346": {
+      "claim": "To sync an audiobook from an iPhone to iTunes, connect your iPhone to the computer and wait for iTunes to sync.",
+      "why": "Says what the instruction is for."
+    },
+    "447:135": {
+      "claim": "Hosts Blake Shelton and Luke Bryan kicked off the 50th Annual Academy of Country Music Awards with an energetic opening performance, followed by standout performances from Eric Church, Keith Urban, and Taylor Swift.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "3639:553": {
+      "claim": "The mayor of New York City, Bill de Blasio, has also issued an apology to the Uber driver and passengers involved in the incident with detective Patrick Cherry.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12692:496": {
+      "claim": "There does not seem to be any significant cultural or economic links mentioned between Vietnam and India.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "2656:164": {
+      "claim": "The beer that New Belgium Brewery and Ben & Jerry's are making together will hit shelves in the fall, with proceeds supporting social and environmental causes.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "3980:161": {
+      "claim": "Jag Bains won't play in the upcoming OTEV challenge, but fans can expect some fireworks during the Veto Meeting on Monday.",
+      "why": "Names what a pronoun stands for."
+    },
+    "2669:549": {
+      "claim": "In Duke's win over Michigan State, freshman Justise Winslow led Duke with 19 points, while national freshman of the year Jahlil Okafor had 18 points and 10 rebounds.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "584:232": {
+      "claim": "Nick Loeb is seeking to prevent Sofia Vergara from destroying their two frozen embryos, while Vergara wants to use them to have children.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "146:172": {
+      "claim": "The cause of B.B. King's dehydration was attributed to his busy schedule and not drinking enough water.",
+      "why": "Names what a pronoun stands for."
+    },
+    "3950:84": {
+      "claim": "The Big Brother 25 house was divided against Camron Hardin, partly due to his victory in previous competitions and difficulties connecting with certain houseguests.",
+      "why": "Names what a pronoun stands for."
+    },
+    "121:250": {
+      "claim": "In an upcoming interview with Barbara Walters, Letourneau Fualaau discusses her marriage to Vili Fualaau, her plans to teach again, and her desire to have her status as a registered sex offender lifted.",
+      "why": "Names what a pronoun stands for."
+    },
+    "656:72": {
+      "claim": "The name of the sailor who was rescued after more than 60 days lost at sea is Louis Jordan and he was aboard a boat when he noticed a signal for help.",
+      "why": "Names what a pronoun stands for."
+    },
+    "434:268": {
+      "claim": "One mother described her daughter, who was killed in the first blast of the Boston Marathon bombing, as a \"jolly soul.\"",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "1967:277": {
+      "claim": "The cat with an arrow through its head that Dr. Kristen Lindsey was photographed holding was likely a pet belonging to an elderly couple, who have since identified the cat as their missing pet, Tiger.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "2247:169": {
+      "claim": "Four alleged attackers were killed when Israeli jets struck targets in the occupied Golan Heights, but their affiliation remains unclear.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "4526:239": {
+      "claim": "David Paitsel, a former FBI agent from North Carolina, and Brian Bailey, a D.C. real estate developer from Upper Marlboro, Maryland, were both sentenced to 24 months in prison for their roles in a bribery scheme involving confidential data.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "2739:727": {
+      "claim": "The US military has carried out airstrikes in the Ramadi area, but the fall of Ramadi appears imminent.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "5528:169": {
+      "claim": "The news that Deacon Sharpe is in love with Sheila Carter comes as a shock to Brooke, who rushes to tell her daughter, Hope Logan, about it.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "16895:81": {
+      "claim": "Generally, a pale yellow color of urine is considered normal, while a darker yellow or amber color can indicate dehydration.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15971:112": {
+      "claim": "When baking bratwurst in the oven, it's important to note that the bratwurst should be placed in a single layer in the casserole dish and topped with sliced onions, and that the dish should be covered with foil or a lid for the first 30 minutes to prevent excessive browning.",
+      "why": "Says what the instruction is for."
+    },
+    "4532:246": {
+      "claim": "In return for a settlement of $295,000, the woman who accused Mike Vereb of sexual harassment agreed to not sue the governor's office or appear in any further court proceedings.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "13919:374": {
+      "claim": "Not all women experience the early symptoms of pregnancy, and their severity can vary from one person to another.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "16060:186": {
+      "claim": "In FIFA 16 on Xbox One, pressing and holding the LT button and then tapping the RB button while standing will allow your player to perform various skill moves such as flip fouls, step-overs, and heel-to-heel turns.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "14859:139": {
+      "claim": "In My Singing Monsters, the Shugabush Monster can be obtained by visiting the Shugabush Island and collecting the required items to trade with the other island's resident.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15728:230": {
+      "claim": "For example, if the highest number in a reverse raffle is 55 and your ticket number is 47, then you would win the game.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "1478:541": {
+      "claim": "Walmart's influence on public opinion on social issues is particularly significant given the strong support for LGBTQ+ rights among younger voters, who are more likely to shop at Walmart.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12458:135": {
+      "claim": "The temperature in Indianapolis, Indiana ranges from 22°F to 85°F throughout the year, with an average annual temperature of 61°F.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15929:191": {
+      "claim": "Oracle's decision to have Mark Hurd and Safra Catz as co-CEOs was made to provide a smooth transition and ensure the company's continued growth and success.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "58:583": {
+      "claim": "The fact that the Rolling Stone article's statement about the fraternity members was about a sensitive topic like sexual assault may impact the legal approach to a defamation suit.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "881:235": {
+      "claim": "The gastrointestinal illness outbreak is the third on the cruise ship Celebrity Infinity, which has a history of sanitation issues.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "16121:164": {
+      "claim": "To quickly get rid of mice, eliminate sources of food and shelter, and consider using humane mouse traps or natural deterrents like peppermint oil to encourage mice to leave.",
+      "why": "Says what the instruction is for."
+    },
+    "15556:892": {
+      "claim": "Some popular destinations in Germany include Berlin, Munich, Cologne, and the Bavarian Alps.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "3861:196": {
+      "claim": "The 3.2% cost-of-living adjustment (COLA) that Social Security beneficiaries will receive in 2024 is the highest COLA since 2000 and helps retirees keep up with rising living costs.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "4120:309": {
+      "claim": "The remaining houseguests on Big Brother 25 are vying for the $750,000 grand prize after 86 days in the house.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "3866:301": {
+      "claim": "On February 27, a man riding his bike found Tonee Turner's purse near a bridge, containing her phone, wallet, and keys.",
+      "why": "Names what a pronoun stands for."
+    },
+    "3938:461": {
+      "claim": "The nominations will remain the same if any of this week's Power of Veto players, who include Bowie, Felica, Cirie, Jag, Matt, and America, win the POV, but Bowie must name a replacement nominee if any of them except for Felica or Cirie win.",
+      "why": "Names what a pronoun stands for."
+    },
+    "4298:361": {
+      "claim": "In recent years, the US Air Force has been active in supporting allies and coalition forces in the Middle East.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "4779:334": {
+      "claim": "Gov. Gavin Newsom's trip to China aims to build on California's existing partnership with China, which is the state's largest trading partner.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "14098:523": {
+      "claim": "When fertilizing your grass, apply the fertilizer in a perpendicular pattern to ensure even coverage.",
+      "why": "Says what the instruction is for."
+    },
+    "14511:320": {
+      "claim": "An ad hominem attack can happen at any point during a debate or discussion.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "2121:172": {
+      "claim": "Hawkeye from Marvel Comics showed off his vocal skills alongside \"The Tonight Show\" host Jimmy Fallon, who also made a cameo appearance in their performance.",
+      "why": "Names what a pronoun stands for."
+    },
+    "13376:129": {
+      "claim": "To peel potatoes quickly, boil the potatoes for about 15 minutes or until they are soft enough to peel.",
+      "why": "Says what the instruction is for."
+    },
+    "695:669": {
+      "claim": "Recovery efforts after the plane crash are ongoing and personal belongings of the victims, including cell phones, are being returned to their families.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "729:99": {
+      "claim": "Insulation caught fire while welding work was being done on a nuclear submarine at a Russian shipyard, and the fire has been extinguished without any injuries.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "13042:576": {
+      "claim": "To factory reset an HTC One VX, select \"Wipe Data/Factory Reset\" from the recovery menu and press the Power button to confirm.",
+      "why": "Says what the instruction is for."
+    },
+    "4844:261": {
+      "claim": "The two-kilometer run down the Las Vegas Strip will make the street circuit of the Formula 1 Las Vegas Grand Prix 2023 the longest F1 circuit ever built.",
+      "why": "Names what a pronoun stands for."
+    },
+    "2171:287": {
+      "claim": "Proceeds from the 7-inch single of Stephen Hawking and Monty Python's version of \"Galaxy Song\" will benefit the Stephen Hawking Foundation.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "14007:492": {
+      "claim": "An adjective clause is introduced by a relative pronoun (who, whose, him, her, it, that) or a subordinate conjunction (when and where).",
+      "why": "Names what a pronoun stands for."
+    },
+    "12346:145": {
+      "claim": "To cook brats, combine beer and onions in a large pot, bring to a boil, and submerge the bratwurst.",
+      "why": "Says what the instruction is for."
+    },
+    "12440:148": {
+      "claim": "To prepare a blood slide, after putting a drop of blood on a clean glass slide, hold another clean slide at an angle of about 45 degrees, and touch the blood with one end of the slide.",
+      "why": "Says what the instruction is for."
+    },
+    "884:513": {
+      "claim": "Despite its discovery years ago, the underground city with soldiers' inscriptions remained largely overlooked due to its private ownership and limited accessibility.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "16636:122": {
+      "claim": "To force the removal of a printer, open Print Manager or Printers folder.",
+      "why": "Says what the instruction is for."
+    },
+    "66:186": {
+      "claim": "The first woman and person of color to serve in the Kentucky State Senate states that while Rand Paul has attempted to brand himself as the GOP's minority outreach candidate, his policies do not support this image.",
+      "why": "Names what a pronoun stands for."
+    },
+    "4078:438": {
+      "claim": "Advanced DNA testing led to the identification of Kim, and the GBI notified her family in October 2023.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "247:558": {
+      "claim": "The federal lawsuit over citizenship that Afalava and other American Samoans are involved in is pending before the D.C. Circuit, and a decision is expected soon.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "4033:191": {
+      "claim": "In \"The Young and the Restless,\" Sally refuses to choose between Nick and Adam and considers leaving them both.",
+      "why": "Names what a pronoun stands for."
+    },
+    "332:91": {
+      "claim": "The leaked trailer for \"Batman v. Superman: Dawn of Justice\" began with a commentator's voice questioning the controversy surrounding the most powerful man in the world.",
+      "why": "Names what a pronoun stands for."
+    },
+    "17112:142": {
+      "claim": "A pipe camera inspection, which is necessary to determine the extent of the damage to a sewer line, can cost between $250 to $500.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "17235:852": {
+      "claim": "When making ice cream, chill the mixture thoroughly for at least 2 hours before serving.",
+      "why": "Says what the instruction is for."
+    },
+    "209:133": {
+      "claim": "Selena's family is working with Acrovirt LLC to create a digital embodiment of the singer that will be able to walk, talk, sing, and dance.",
+      "why": "Names what a pronoun stands for."
+    },
+    "12842:869": {
+      "claim": "To sew a zipper gusset, flip the lining to the bottom of the main zipper gusset and stitch on the seam line.",
+      "why": "Says what the instruction is for."
+    },
+    "13717:477": {
+      "claim": "When cleaning a dryer vent, additionally consider removing the bottom front panel of the dryer and cleaning that area as well.",
+      "why": "Says what the instruction is for."
+    },
+    "4225:201": {
+      "claim": "The 3.2% increase in Social Security benefits in 2024 is higher than the typical cost-of-living adjustment but lower than last year's 8.7% increase.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12335:488": {
+      "claim": "If a male coworker finds reasons to be near you, stares at you, touches you unnecessarily or smiles at you excessively, it may be a sign that he is interested in you and flirting with you.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "13428:586": {
+      "claim": "If the flush of a toilet is slow, adjust the chain to make it tighter on the lift arm.",
+      "why": "Says what the instruction is for."
+    },
+    "725:313": {
+      "claim": "Lynyrd Skynyrd continued to change members and had a tragic plane crash in 1977 that killed three members, including the lead singer.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12245:192": {
+      "claim": "To keep birds from building a nest on your porch, install bird netting over the top of the light fixture to block the birds' access to it.",
+      "why": "Says what the instruction is for."
+    },
+    "4586:324": {
+      "claim": "The alert of the nationwide test of the Emergency Alert System will be played using the same audio tone that has been in use since 1963, marking the start of the Emergency Broadcast System.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15204:226": {
+      "claim": "In response to the Stamp Act, the colonists also organized public protests, legislative resolutions, town meetings, and boycotts of British goods.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "5061:343": {
+      "claim": "Laphonza Butler's appointment to the U.S. Senate takes effect immediately and she will serve until the next regularly scheduled election in 2024.",
+      "why": "Names what a pronoun stands for."
+    },
+    "4951:297": {
+      "claim": "It is believed Marilyne Chamberlain may have been on the Washington Metropolitan Area Transit Authority subway in Landover Hills, Maryland, but the exact details are unclear.",
+      "why": "Names what a pronoun stands for."
+    },
+    "17399:284": {
+      "claim": "The exercises that tone the chest are a modified tri-set for the chest, pushups, and dumbbell bench presses.",
+      "why": "Completes a fragment."
+    },
+    "17515:72": {
+      "claim": "To poach an egg using a PoachPod, lightly oil the silicone poaching pod and crack an egg into it, being careful not to break the yolk.",
+      "why": "Says what the instruction is for."
+    },
+    "16880:512": {
+      "claim": "When planting sprouted potatoes, replace the dirt on top of the plantings.",
+      "why": "Says what the instruction is for."
+    },
+    "12184:445": {
+      "claim": "To get plastic out of a clothes dryer, mix 1 tsp. liquid laundry soap with 1 cup water.",
+      "why": "Says what the instruction is for."
+    },
+    "12132:395": {
+      "claim": "When cooking pollock, if desired, turn the oven off, place two slices of cheese on each fillet and return fish to the oven to allow cheese to melt for about 3 minutes.",
+      "why": "Says what the instruction is for."
+    },
+    "4261:94": {
+      "claim": "Wardi McDonald's siblings were the last ones to see her, but little is known about her whereabouts or the circumstances of her disappearance.",
+      "why": "Names what a pronoun stands for."
+    },
+    "5018:313": {
+      "claim": "Texas has repeatedly butted heads with the federal government over efforts to curtail illegal crossings at the Texas-Mexico border.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "14200:764": {
+      "claim": "It may be more cost-effective to only run a hot water circulation pump when needed, such as when you turn on the faucet.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12102:283": {
+      "claim": "To fix a door that won't lock, you may also need to enlarge the latch hole in the jamb or move the strike plate.",
+      "why": "Says what the instruction is for."
+    },
+    "2068:348": {
+      "claim": "One survivor of the earthquake, Maili Tamang, is among those who lost her home and her husband, and is now living with her daughter-in-law in a small wooden balcony.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15103:224": {
+      "claim": "To clean silver jewelry, after rubbing it with a mixture of dish soap and warm water, rinse it in cool water and buff with a cloth until dry.",
+      "why": "Says what the instruction is for."
+    },
+    "14745:401": {
+      "claim": "DMSO is used for promoting healing in cases of soft tissue damage, local tissue death, skin ulcers, and burns.",
+      "why": "Completes a fragment."
+    },
+    "13139:187": {
+      "claim": "To change the sleep time on your computer, click the Start menu and select Control Panel.",
+      "why": "Says what the instruction is for."
+    },
+    "47:394": {
+      "claim": "Blue Bell has recalled other products and is shutting down its Broken Arrow, Oklahoma plant to investigate the possible cause of contamination.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "313:426": {
+      "claim": "The Medicare reform bill passed the Senate with a broad bipartisan vote, despite opposition from some conservative senators.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "1570:433": {
+      "claim": "The NCAA president also praised Hill as an inspiration to millions.",
+      "why": "Names what a pronoun stands for."
+    },
+    "14057:263": {
+      "claim": "To cook a frozen pork loin roast in an oven preheated to 350 degrees Fahrenheit, cook the pork loin for about 20-30 minutes per pound.",
+      "why": "Says what the instruction is for."
+    },
+    "1115:86": {
+      "claim": "The attackers who shot an American woman in Karachi, Pakistan, threw pamphlets saying \"America should be burnt\" before fleeing.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "838:148": {
+      "claim": "Nelly and five others were found with methamphetamine, marijuana, and drug paraphernalia, as well as several handguns.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "13310:181": {
+      "claim": "Swiss chard produces large, tender deep green leaves with thick, crisp stalks.",
+      "why": "Names what a pronoun stands for."
+    },
+    "16146:246": {
+      "claim": "A leather conditioner helps to revitalize the leather of Sperrys by infusing moisture back into it.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12263:411": {
+      "claim": "To set the default web browser in Windows, on the right side of Default apps in the Settings app, scroll down the page to see Web browser section.",
+      "why": "Says what the instruction is for."
+    },
+    "844:217": {
+      "claim": "Travolta credits Scientology with helping him cope with the death of his son and calls Scientology \"brilliant.\"",
+      "why": "Names what a pronoun stands for."
+    },
+    "5198:190": {
+      "claim": "Savannah and Grayson Chrisley spent the weekend attending a concert together with their significant others.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "13363:394": {
+      "claim": "When washing wine glasses, if there is stubborn wine residue, dissolve a small amount of baking soda in hot water and let it stand in the glass for a few minutes.",
+      "why": "Says what the instruction is for."
+    },
+    "13488:515": {
+      "claim": "If a crab trap becomes derelict, it may have a section of biodegradable mesh, a dissolvable cord, or another similar device, that over time disables the trap, preventing it from continuing to catch crabs.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "15732:109": {
+      "claim": "Freezing temperatures can sporadically occur in Tallahassee, Florida from November to March, with two or three nights on average even dropping to 20 °F or lower.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "12219:744": {
+      "claim": "To fold a quilt, fold the top right corner down towards the center of the quilt, making sure the fold is on the bias.",
+      "why": "Says what the instruction is for."
+    },
+    "4008:239": {
+      "claim": "Applications for the $20,000 Elle Marketing Events grant are open until October 31, with the winner notified on November 1.",
+      "why": "Names what \"this\" or \"the\" refers to."
+    },
+    "5390:320": {
+      "claim": "Cristina Michelle Husbands's lawyer emphasized her vulnerability and desperation at the time of the crime, but she was still ordered to pay $481,140 in restitution.",
+      "why": "Names what a pronoun stands for."
+    }
+  }
+}

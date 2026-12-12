@@ -19,3 +19,6 @@ labels-review.json
 
 # Obsidian settings, made when a Wiki is opened as a vault
 .obsidian/
+
+# built by scripts/select_ragtruth.py; holds source texts we don't publish
+ragtruth/selection.json
