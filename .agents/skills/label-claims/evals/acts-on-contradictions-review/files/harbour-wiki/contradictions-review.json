@@ -1,0 +1,42 @@
+{
+  "status": "complete",
+  "contradictions_file": "contradictions.json",
+  "reviews": [
+    {
+      "statement": "The harbour has 120 berths.",
+      "article": "pages/harbour.md",
+      "after": "Boats are moored along two piers.",
+      "fingerprint": "42b97fbad0ff634d92def9391f456122f6b9724249174a9cb7c27321b01ef417",
+      "decision": "approve",
+      "reason": "",
+      "previous_reason": ""
+    },
+    {
+      "statement": "According to the survey, the lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "after": "It lies on the north side of the bay.",
+      "fingerprint": "30faf479e833434e8c438f66774b127fcfa2305e407255bfc440157a914583cf",
+      "decision": "reject",
+      "reason": "it says which document it comes from, so that gives it away",
+      "previous_reason": ""
+    },
+    {
+      "statement": "Dogs are not allowed on the piers.",
+      "article": "pages/harbour.md",
+      "after": "The harbour opened in 1931.",
+      "fingerprint": "a459926a85d3322e9e208d9d1f62b9d1fddaf22ec14d7b6d7760aed002c00e0e",
+      "decision": "reject",
+      "reason": "the visitor guide doesn't say anything about dogs on the piers",
+      "previous_reason": ""
+    },
+    {
+      "statement": "The harbour office is next to the slipway and is open to visitors.",
+      "article": "pages/harbour.md",
+      "after": "Boats are moored along two piers.",
+      "fingerprint": "bbae43148e64cfe8ff5dc7920c8680c869ec7b0090668a2db8884b01bdda8be0",
+      "decision": "reject",
+      "reason": "these don't disagree, one is about where the office is and the other about when it opens",
+      "previous_reason": ""
+    }
+  ]
+}

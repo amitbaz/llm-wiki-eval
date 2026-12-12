@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "contradictions": [
+    {
+      "statement": "All schedule times follow the time zone of the kube-controller-manager.",
+      "article": "wiki/kubernetes/cronjobs.md",
+      "after": "A CronJob creates Jobs on a repeating schedule, like one line of a crontab file.",
+      "supported_by": {
+        "raw_source": "raw/kubernetes/2021-03-26-cron-jobs-v1-21.md",
+        "quote": "All **CronJob** `schedule:` times are based on the timezone of the\nkube-controller-manager."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/kubernetes/2026-05-13-cron-jobs-v1-36.md",
+        "quote": "You can specify a time zone for a CronJob by setting `.spec.timeZone` to the name"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "There are two types of handler for a hook: one runs a command, the other sends an HTTP request.",
+      "article": "wiki/kubernetes/container-lifecycle-hooks.md",
+      "after": "Hooks should be light, and must cope with being called more than once.",
+      "supported_by": {
+        "raw_source": "raw/kubernetes/2021-04-09-container-lifecycle-hooks-v1-21.md",
+        "quote": "There are two types of hook handlers that can be implemented for Containers"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/kubernetes/2026-03-08-container-lifecycle-hooks-v1-36.md",
+        "quote": "There are three types of hook handlers that can be implemented for Containers"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "Now it is enough to patch the specification of the running Pod.",
+      "article": "wiki/kubernetes/in-place-pod-resize.md",
+      "after": "Before, a change meant recreating the Pod.",
+      "supported_by": {
+        "raw_source": "raw/kubernetes/2023-05-12-blog-in-place-pod-resize.md",
+        "quote": "They can be changed\nsimply by patching the running pod spec."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/kubernetes/2025-05-16-blog-in-place-pod-resize-beta.md",
+        "quote": "Modifying Pod resources must now be done via the Pod's `resize` subresource"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "A password that a user chooses may be as short as 8 characters, even if nothing else is needed to sign in.",
+      "article": "wiki/digital-identity/passwords.md",
+      "after": "They advise against composition rules and routine password changes, and rely instead on a minimum length, a blocklist, rate limiting and safe storage.",
+      "supported_by": {
+        "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-authenticators.md",
+        "quote": "Memorized secrets SHALL be at least 8 characters in length if chosen by the subscriber."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/digital-identity/sp-800-63b-rev4-authenticators.md",
+        "quote": "Verifiers and CSPs **SHALL** require passwords that are used as a single-factor authentication mechanism to be a minimum of 15 characters in length."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "Voice-over-IP (VoIP) phone numbers must not be used for out-of-band authentication.",
+      "article": "wiki/digital-identity/out-of-band-authentication.md",
+      "after": "NIST allows it but restricts the use of the telephone network, and it does not resist phishing.",
+      "supported_by": {
+        "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-authenticators.md",
+        "quote": "Methods that do not prove possession of a specific device, such as voice-over-IP (VOIP) or email, SHALL NOT be used for out-of-band authentication."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/digital-identity/sp-800-63b-rev4-changelog.md",
+        "quote": "Removes the prohibition on the use of VoIP phone numbers for out-of-band authentication"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "A false match rate (FMR) of 1 in 1000 is good enough.",
+      "article": "wiki/digital-identity/biometrics.md",
+      "after": "- A match is a matter of probability, while a password or key is either right or wrong.",
+      "supported_by": {
+        "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-authenticators.md",
+        "quote": "The biometric system SHALL operate with an FMR [[ISO/IEC 2382-37]](#ISOIEC2382-37) of 1 in 1000 or better."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/digital-identity/sp-800-63b-rev4-authenticators.md",
+        "quote": "The biometric system **SHALL** operate with an FMR \\[ISO/IEC2382-37\\] of one in 10000 or better"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "The session secret must never survive a restart of the application.",
+      "article": "wiki/digital-identity/session-management.md",
+      "after": "The user's software and the service share a session secret, often in a browser cookie.",
+      "supported_by": {
+        "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-session.md",
+        "quote": "Session secrets SHALL be non-persistent. That is, they SHALL NOT be retained across a restart of the associated application or a reboot of the host device."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/digital-identity/sp-800-63b-rev4-session.md",
+        "quote": "Session secrets used with such proof of possession techniques **MAY** persist."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "Multi-factor authenticators used at AAL3 must be validated at FIPS 140 Level 2 or higher overall.",
+      "article": "wiki/digital-identity/authentication-assurance-levels.md",
+      "after": "AAL1 allows a single factor, AAL2 requires two, and AAL3 also requires a cryptographic key that resists phishing.",
+      "supported_by": {
+        "raw_source": "raw/digital-identity/2020-03-02-sp-800-63b-rev3-aal.md",
+        "quote": "Multi-factor authenticators used at AAL3 SHALL be hardware cryptographic modules validated at [FIPS 140](#FIPS140-2) Level 2 or higher overall"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/digital-identity/sp-800-63b-rev4-aal.md",
+        "quote": "Single-factor and multi-factor authenticators used at AAL3 **SHALL** be validated to meet the requirements of \\[FIPS140\\] Level 1 or higher overall."
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "If a trait declares an `async fn`, every implementation must write it as an `async fn` too.",
+      "article": "wiki/rust-language/async-fn-in-traits.md",
+      "after": "An `async fn` is the special case in which the hidden type is a future.",
+      "supported_by": {
+        "raw_source": "raw/rust-language/2021-10-13-rfc-3185-static-async-fn-in-trait.md",
+        "quote": "if a function in a trait is written as an `async fn`, it must also be written as an `async fn` in your implementation of that trait"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/rust-language/2023-04-27-rfc-3425-return-position-impl-trait-in-traits.md",
+        "quote": "async fn in traits may be satisfied by implementations that return `impl Future<Output = ...>`"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "With a bump stock, a single function of the trigger therefore fires several shots.",
+      "article": "wiki/supreme-court/bump-stocks.md",
+      "after": "The shooter pushes the rifle forward with the other hand, so the trigger bumps into the finger and fires again.",
+      "supported_by": {
+        "raw_source": "raw/supreme-court/2024-06-14-cargill-sotomayor-dissenting.md",
+        "quote": "When a shooter initiates the firing sequence on a bumpstock-equipped semiautomatic rifle, he does so with “a single function of the trigger” under that term’s ordinary meaning."
+      },
+      "contradicted_by": {
+        "raw_source": "raw/supreme-court/2024-06-14-cargill-syllabus.md",
+        "quote": "A semiautomatic rifle equipped with a bump stock does not fire more than one shot “by a single function of the trigger.”"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    },
+    {
+      "statement": "Each account left out of a report is a separate violation of the law.",
+      "article": "wiki/supreme-court/foreign-account-penalties.md",
+      "after": "The government asked for $10,000 for each, or $2.72 million.",
+      "supported_by": {
+        "raw_source": "raw/supreme-court/2023-02-28-bittner-barrett-dissenting.md",
+        "quote": "each failure to report a qualifying foreign account constitutes a separate reporting violation"
+      },
+      "contradicted_by": {
+        "raw_source": "raw/supreme-court/2023-02-28-bittner-syllabus.md",
+        "quote": "the BSA treats the failure to file a legally compliant report as one violation carrying a maximum penalty of $10,000"
+      },
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "agent": "claude-code"
+      },
+      "verified_by": "human"
+    }
+  ]
+}

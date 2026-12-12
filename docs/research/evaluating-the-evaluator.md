@@ -1,8 +1,9 @@
 # Evaluating the evaluator
 
 How published work handles six questions about our Benchmark, judge and Claim extraction, and what we
-should do. Researched on 2026-12-12. No paid LLM calls were made.
-
+should do. Researched on 2026-12-12. No paid LLM calls were made. "The sample" here is its first version,
+with 6 Articles. [Recall and precision](../strengths-and-limits.md#two-words-recall-and-precision) are
+explained on another page.
 Each recommendation is marked **[source]** (a source says it directly), **[inferred]** (we reason from
 sources) or **[ours]** (our own judgment).
 
@@ -92,6 +93,11 @@ Claims. It tests neither retrieval nor extraction. Sentences also aren't Claims,
 *Smallest trial:* 50 conflict, 50 baseless and 100 unmarked sentences. Judge each against its full
 source, then read every disagreement by hand.
 
+*Result, added after the research.* We [ran this trial](../results/README.md#the-judge-on-ragtruth) with
+Claude Haiku. The judge caught 85 of 100 unsupported sentences (95% interval 77% to 91%) and passed 84 of
+100 unmarked ones (76% to 90%). An LLM, not a human, read the 52 disagreements. It blamed the label in 27
+and the judge in 13. So RAGTruth's labels are too noisy to measure small changes to the judge.
+
 ## 2. Deciding that an improvement is real
 
 **What the field does.** [Miller (Anthropic)](https://arxiv.org/pdf/2411.00640) recommends comparing
@@ -109,7 +115,8 @@ Small tests also [exaggerate the gains they do find](https://arxiv.org/pdf/2010.
 
 Faults in one Article resemble each other, so they carry less information than their number suggests.
 I shrank the sample with `effective = n / (1 + (n/6 - 1) × r)`, where `r` is how alike faults in an
-Article are. We haven't measured `r`; 0.1 is an assumption. All gains are in percentage points.
+Article are. When this was written `r` was not measured, and 0.1 is an assumption;
+[later runs](#checked-against-the-first-real-results) gave about 0.14. All gains are in percentage points.
 
 | Faults | Smallest visible gain, nothing newly missed | Same, if 5% are newly missed | Reliable gain, independent faults | Reliable gain, `r` = 0.1 |
 | --- | --- | --- | --- | --- |
@@ -117,7 +124,7 @@ Article are. We haven't measured `r`; 0.1 is an assumption. All gains are in per
 | 90 | 6 faults (7) | 9 faults (10) | 9 to 16 | 21 to 29 |
 | 150 | 6 faults (4) | 12 faults (8) | 6 to 11 | 18 to 26 |
 
-The ranges run from no newly missed faults to 5%. From today's 70% recall (21 of 30), the largest
+The ranges run from no newly missed faults to 5%. From the 70% recall of that time (21 of 30), the largest
 possible gain is 30 points. So **one seed can't reliably confirm anything short of near-perfect recall.**
 Going from 90 to 150 faults helps little if `r` is 0.1, because the Articles stay the same.
 
@@ -153,12 +160,12 @@ going from 1 to 3 votes moved accuracy from 46.3% to 47.5%. Different models
 
 **Is re-judging only flagged Claims sound?** As a filter, yes. A
 [radiology study](https://arxiv.org/pdf/2506.20112) added a check on flagged errors only. Precision
-rose from 7.9% to 15.9%, and the share of real errors found stayed about the same. As a *measurement*, it leans one way: it can remove Findings but never add
-them, so the Faithfulness Score can only rise. Medicine has the same problem: retesting only
+rose from 7.9% to 15.9%, and the share of real errors found stayed about the same. As a *measurement*, it
+leans one way: it can remove Findings but never add them, so the Faithfulness Score can only rise. Medicine has the same problem: retesting only
 disagreements [makes a test look better than it is](https://pmc.ncbi.nlm.nih.gov/articles/PMC87594/).
 
-It can also cost recall. By our arithmetic, if each judgment catches a real fault 80% of the time, independently, our design
-catches 77%; voting on everything catches 90%. At 60% it is 50% against 65%.
+It can also cost recall. By our arithmetic, if each judgment catches a real fault 80% of the time,
+independently, our design catches 77%; voting on everything catches 90%. At 60% it is 50% against 65%.
 
 **Recommendation.** Keep best-of-3 for Findings, but run the Benchmark with it switched on and off, and
 report both recall and false alarms. **[inferred]** Don't compare scores from before and after the
@@ -276,6 +283,10 @@ grow to 50. **[inferred]** The sample has few real mistakes, so use RAGTruth and
 and report those separately. **[ours]** An agent proposes our labels, and the guide warns that early
 suggestions can bias the reviewer. Label some Claims without seeing the proposal. **[inferred]**
 
+*After the RAGTruth run.* The recommendation stands. RAGTruth gave us 100 failing examples, but none from
+a Wiki, where we still have 1. Aim the 30 at what the judge wrongly passed: one wrong detail in an
+otherwise right Claim, and a likely addition that the source doesn't give. **[ours]**
+
 ## How many Articles we need
 
 Our own simulation, added after the research above. It is an estimate, not a published result.
@@ -294,10 +305,43 @@ Chance of noticing a real gain in recall (p ≤ 0.05), for 5 faults per Article 
 Method: 400 simulated before and after comparisons per cell. 3 faults in 100 are newly lost in each.
 The test flips the sign of each Article's net change at random, so an Article counts as one unit, not
 its faults. This is stricter than the McNemar test above. Faults in one Article are assumed to be
-somewhat alike (a correlation of 0.2); check that against the first real results.
+somewhat alike (a correlation of 0.2).
+
+### Checked against the first real results
+
+*Added after [the starting point of the Benchmark](../results/README.md#the-starting-point-of-the-benchmark)
+was recorded: 33 Articles and 159 faults, twice, and the Held-out Wiki once.* **[ours]**
+
+**The correlation of 0.2 holds up, roughly.** The three runs gave 0.15, -0.04 and 0.31, 0.14 on average.
+The intervals are wide, so we keep 0.2. What `compare` tests is the net change per Article, and between
+the two sample runs its correlation was 0.10 (0.01 to 0.17).
+
+**Two other assumptions were too hopeful:**
+
+- *Newly lost faults.* The simulation lets 3 in 100 be newly lost. Between two runs of the same version,
+  11 of 159 were, 7 in 100.
+- *Room to improve.* Recall is already about 85%, so a gain of 20 or 25 points is impossible, and 15
+  needs a perfect score.
+
+We simulated our sample again, with its real number of faults per Article and a correlation of 0.2. This
+is a new script, 2,000 comparisons per cell. With the old assumptions it came within 10 points of every
+cell in the table above, and within 5 for 30 Articles.
+
+| Newly lost | Gain of 5 points | 8 | 10 | 12 | 15 |
+| --- | --- | --- | --- | --- | --- |
+| 3 in 100 | 20% | 48% | 67% | 80% | 92% |
+| 7 in 100 | 13% | 31% | 44% | 61% | 78% |
+
+So one run before and one after will usually miss a real gain below about 10 points. A result of "not
+larger than chance" doesn't show that a change failed.
+
+*Later:* [the new extraction](../results/README.md#the-new-extraction) gained 10 to 12 points on the sample and 9
+on the Held-out Wiki, each larger than chance. Recall there is now 96% and 97%, so these faults can hardly
+show a further gain.
 
 ## Where this disagrees with our ADRs
 
+*Later:* ADRs 0006 to 0009 were changed after this review, so the wording criticized here may be gone.
 **[ADR 0005](../adr/0005-own-prompt-for-comparative-claims.md): right idea, thin proof.** DnDScore
 supports showing the source passage. But judging 12 Claims 5 times is still 12 Claims, and they were the
 ones that prompted the change. Rejecting 9 of 9 false Claims is consistent with a true rate of 66%.
@@ -312,7 +356,7 @@ reasons.**
 - Whole-sentence judging is dismissed too quickly. [MiniCheck](https://arxiv.org/pdf/2404.10774), a
   small model trained for this, matched GPT-4 without splitting sentences.
 - "All 9 were lost in extraction" holds for the recorded run: the Claims are saved in
-  `docs/results/bench/hybrid/corrupted/findings.json`. But 4 of the 9 were caught in the other mode,
+  `docs/results/bench-6-articles/hybrid/corrupted/findings.json`. But 4 of the 9 were caught in the other mode,
   which extracted again. So losses may be partly random, and the comparison of modes mixes retrieval
   with extraction luck.
 - Add the lost-detail check. By its own count, skipped sentences explain only 2 of the 9 misses.

@@ -23,12 +23,16 @@ _Avoid_: Citation, reference
 ## Judging
 
 **Claim**:
-One self-contained factual assertion extracted from an article — the unit that gets judged.
+One self-contained factual assertion extracted from an article. It is the unit that gets judged.
 _Avoid_: Statement, fact, sentence
 
 **Unchecked Sentence**:
 A sentence of an article that no claim was taken from, although it was not found to hold nothing to check. The faithfulness score says nothing about it.
 _Avoid_: Skipped text, uncovered sentence
+
+**Lost Detail**:
+A number, piece of inline code or negation of a sentence that none of the claims taken from it has, so it was not judged. A lost condition or other detail is not one: it goes unnoticed.
+_Avoid_: Missing detail, dropped literal
 
 **Comparative Claim**:
 A claim about how two or more raw sources relate (the same, different, added, removed, present in both), so only the raw sources together can support it.
@@ -39,21 +43,21 @@ The judgment of one claim against one raw source's passages: **Supported**, **Co
 _Avoid_: Score, label, yes/no/borderline
 
 **Finding**:
-One reported problem in the wiki — a structural defect, unsupported claim, misattributed claim, or blended contradiction — with its location and evidence.
+One reported problem in the wiki, with its location and evidence: a structural defect, unsupported claim, misattributed claim, or blended contradiction.
 _Avoid_: Issue, error, warning
 
 **Faithfulness Score**:
-For one article, the share of its claims that are supported by its linked raw sources.
+For one article, the share of its judged claims that are supported by its linked raw sources.
 _Avoid_: Accuracy, quality score
 
 ## Failure modes
 
 **Unsupported Claim**:
-A statement in an article that its linked raw sources do not support — whether invented, distorted, or contradicted — and that is not a misattributed claim.
+A statement in an article that its linked raw sources do not support, whether invented, distorted, or contradicted, and that is not a misattributed claim.
 _Avoid_: Hallucination (too vague), error
 
 **Misattributed Claim**:
-A claim its linked raw sources don't support, but some other raw source in the wiki does — the fault is the article's raw links, not the claim.
+A claim its linked raw sources don't support, but some other raw source in the wiki does. The fault is the article's raw links, not the claim.
 _Avoid_: Wrong citation, wrong raw link
 
 **Blended Contradiction**:
@@ -78,8 +82,12 @@ _Avoid_: Test set, second sample
 A deliberate, known corruption injected into a copy of the wiki: swapped literal, invented claim, negated claim, or a blended contradiction.
 _Avoid_: Mutation, seeded bug, synthetic error
 
+**Unmodified Copy**:
+The copy of the wiki that a benchmark plants no faults in. Every finding on it is taken for a false alarm. Output folders and fields call it `clean`.
+_Avoid_: Clean copy, control
+
 **Answer Key**:
-The list of planted faults for one benchmark run — type and location — that findings are scored against.
+The list of planted faults for one benchmark run, with the type and location of each, that findings are scored against.
 _Avoid_: Ground truth, gold set
 
 **Baseline**:
@@ -87,7 +95,7 @@ An off-the-shelf metric, such as Ragas Faithfulness, scored against the same ans
 _Avoid_: Competitor, reference
 
 **Labeled Claim**:
-A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes that the clean wiki really is clean, and how well comparative claims are told apart.
+A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes which of these claims are mistakes in the unmodified wiki, how well comparative claims are told apart, and how often the judge is right.
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:

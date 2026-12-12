@@ -1,7 +1,7 @@
 # Reference
 
-Commands, Findings, output files, the cache and environment variables. Run any command with `--help`
-for the same options in your terminal. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+This page lists the commands, Findings, output files, cache and environment variables. Run any command
+with `--help` for the same options in your terminal. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Wiki layout
 
@@ -21,7 +21,7 @@ reasons.
 
 ## Commands
 
-`uv run llm-wiki-eval --version` prints the installed version. Every command takes `--help`.
+`uv run llm-wiki-eval --version` prints the installed version.
 
 ### `check`
 
@@ -50,9 +50,11 @@ It takes the options of `check`, and:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--model` | `claude-haiku-5-5` | Anthropic model ID that extracts and judges Claims |
+| `--model` | `claude-haiku-5-5` | Anthropic model ID that judges Claims |
+| `--extraction-model` | the `--model` | Anthropic model ID that extracts Claims from Articles |
 | `--dry-run` | off | Print the estimate and make no LLM call |
 | `-y`, `--yes` | off | Judge without asking to confirm the estimate |
+| `--concurrency` | `4` | The most LLM calls to [make at once](how-to/control-eval-cost.md#make-a-run-faster); the results are the same |
 | `--full-context` | off | Judge each Claim against the whole text of each Raw Source |
 | `--articles` | all | Judge only Articles whose path from `wiki_root` matches this pattern; `*` also crosses folders |
 | `--max-articles` | all | Judge at most this many Articles that link to a Raw Source, in path order |
@@ -65,15 +67,45 @@ Scores the evaluator on Planted Faults in a copy of the Wiki. Calls an LLM.
 uv run llm-wiki-eval bench [options] wiki_root
 ```
 
-It takes `--model`, `--dry-run`, `--yes`, `--wiki-dir`, `--raw-dir` and `--output` like `eval`,
-except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
+It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--concurrency`, `--wiki-dir`,
+`--raw-dir` and `--output` like `eval`, except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
-| `--faults-per-type` | `10` | Planted Faults of each type, fewer if the Wiki has no room |
-| `--seed` | `0` | Chooses the Planted Faults |
-| `--labels` | none | Labels file to count in the results |
+| `--faults-per-type` | `10` | Planted Faults of each type except blended contradictions, fewer if the Wiki has no room |
+| `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
+| `--labels` | none | Labels file to [compare the judge with](#labels-judge) |
+| `--contradictions` | none | [Contradictions file](#contradictions-file) to plant from, all of it, once |
+
+### `contradictions validate`
+
+Checks a [contradictions file](#contradictions-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
+
+```sh
+uv run llm-wiki-eval contradictions validate [options] wiki_root contradictions_file
+```
+
+### `compare`
+
+Shows whether a change helped: compares the `bench.json` files of two Benchmarks with the same Planted
+Faults. Calls no LLM and needs no API key.
+
+```sh
+uv run llm-wiki-eval compare before/bench.json after/bench.json
+```
+
+It prints the models of each, then for each retrieval mode both files have:
+
+- overall recall before and after, and whether the difference is
+  [larger than chance](how-it-works.md#comparing-two-benchmarks)
+- the faults gained and lost, with their Articles
+- the false alarms on the unmodified copy
+- the net change per Article and per fault type
+
+If each file has one mode, those two are compared even when the modes differ. Files are refused when
+their Planted Faults differ, or when their `schema_version` is not `2`: run `bench` again for an older
+one. The Ragas baseline is not compared.
 
 ### `labels validate`
 
@@ -82,6 +114,26 @@ Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--ra
 ```sh
 uv run llm-wiki-eval labels validate [options] wiki_root labels_file
 ```
+
+### `labels judge`
+
+Compares the judge's Verdict with that of each Labeled Claim, of each sentence in a
+[RAGTruth selection](#ragtruth-selection), or of both. Calls an LLM. No fault is planted and no Claim
+is extracted: each labeled Claim is judged as it is, against the whole text of the Raw Sources its
+Article links to.
+
+```sh
+uv run llm-wiki-eval labels judge [options] wiki_root labels_file
+uv run llm-wiki-eval labels judge [options] --ragtruth FILE
+```
+
+Give both to score them in one run. `--ragtruth` takes a selection such as `ragtruth/selection.json`,
+which you [build from a download](../ragtruth/README.md) first.
+
+It takes `--model`, `--dry-run`, `--yes`, `--concurrency`, `--wiki-dir`, `--raw-dir` and `--output`
+like `eval`, except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
+label is valid and verified by a human. An interrupted run
+[resumes](how-to/control-eval-cost.md#resume-an-interrupted-run) when you run the same command again.
 
 ### `cache clear`
 
@@ -94,9 +146,9 @@ uv run llm-wiki-eval cache clear
 ### Terminal output
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
-live. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
-with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
-run the command again. `--help` has no panels.
+live. `compare` and the `validate` actions always print plain text. Below 80 columns the side panel is
+left out. `bench` needs more room for it: 82 columns, or 99 with Ragas. Panels fit the window they are
+printed in; making it narrower afterwards breaks them, so run the command again. `--help` has no panels.
 
 Anywhere else, such as a pipe, a file or CI, the output is plain text. Results go to stdout; progress
 and errors go to stderr. Each is drawn or plain depending on where it goes.
@@ -106,8 +158,9 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | Status | Meaning |
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
-| 1 | The estimate was not confirmed, or a labels file is not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, or a provider error |
+| 1 | The estimate was not confirmed, or `labels validate` or `contradictions validate` found a file not valid |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file, contradictions file or RAGTruth selection refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
+| 130 | You stopped the command with Ctrl-C |
 
 ## Findings
 
@@ -148,8 +201,11 @@ Code, metadata fields and `Status:` blocks are not checked for literals.
 `check` and `eval` each write two files with the same content to the output folder, replacing those of
 an earlier run. To keep both reports, pass a different `--output` to one of them.
 
-- `report.md`, to read: a count of each Finding, the Faithfulness Score per Article (worst first,
-  `eval` only), then the Findings by file
+- `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
+  how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
+  Claims of each (worst first), and says what is not measured. It lists the Articles and Claims that were
+  not judged, the Unchecked Sentences, the Lost Details, and the sentences with nothing to check that hold
+  a number, inline code or a negation
 - `findings.json`, for programs
 
 Fields of `findings.json`:
@@ -159,17 +215,35 @@ Fields of `findings.json`:
 | `schema_version` | `8`; changes when the format breaks |
 | `wiki` | The `wiki_root` you passed |
 | `model` | The LLM that judged; null for `check` |
+| `extraction_model` | The LLM that extracted the Claims, the same unless you passed `--extraction-model`; null for `check` |
 | `retrieval` | `hybrid` or `full_context`; null for `check` |
 | `articles_checked` | Number of Articles checked or judged |
-| `usage` | Measured Claims, LLM calls, tokens, `cost_usd` and `duration_seconds`; null for `check` |
+| `usage` | Measured Claims, LLM calls, tokens (`input_tokens` includes `cache_write_tokens` and `cache_read_tokens`), `cost_usd` and `duration_seconds`; null for `check` |
 | `findings` | The Findings, each with a `type` and a `location` (`path`, `line`) |
-| `articles` | For each judged Article: its `faithfulness_score` and every Claim with its Verdicts, or its `joint_verdict` |
+| `articles` | For each judged Article: its `faithfulness_score`, the number of `supported_claims`, `judged_claims` and `unjudged_claims`, every judged Claim with its Verdicts or its `joint_verdict` in `claims`, and in `claims_not_judged` every other Claim with a `reason`. The score leaves those out. `unchecked_sentences` and `sentences_with_nothing_to_check` each list sentences with their `text` and `location`; table rows are in neither. `sentences_with_lost_details` lists sentences in the same way, each with its `lost_details`: the numbers, inline code and negations that none of its Claims has |
+| `articles_not_judged` | Each Article that could not be judged: its `path` and a `reason`, listed below. Empty for `check` |
+| `articles_left_out` | Number of Articles not judged because of `--articles` or `--max-articles` |
 | `raw_sources` | The text of each Raw Source that was judged whole, by path |
 
+Values of `reason`:
+
+| `reason` | Meaning |
+| --- | --- |
+| `no_raw_link` | The Article has no Raw Link |
+| `no_existing_raw_source` | None of its Raw Links leads to a Raw Source that exists |
+| `cut_off_answer` | The LLM's answer was cut off, even when asked again with room for a longer one |
+| `refused_answer` | The LLM refused to answer |
+| `unreadable_answer` | The LLM's answer was not in the format asked for |
+| `prompt_too_long` | The question did not fit the LLM's context window, for example with `--full-context` |
+
+The last four also apply to Claims. The run goes on after each. A problem that every call
+would have, such as a wrong API key, no credit or a lost connection, stops the run instead.
+
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
-it. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
-but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its `reason`. For every other Claim
-`joint_verdict` is null.
+it. Its `sentence_quoted_instead` is true when the LLM's quote was not in the Article, so that
+`article_quote` is the whole sentence. A Comparative Claim judged against two or more Raw Sources together
+has no Verdict per Raw Source, but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its
+`reason`. For every other Claim `joint_verdict` is null.
 
 `cost_usd` is null for a model with no price on record. A `line` is null when the Claim's text could
 not be found in the Article.
@@ -180,13 +254,83 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | The scores of each retrieval mode, usage, the Ragas `baseline` if installed, and `labels` if given |
-| `answer-key.json` | Each Planted Fault: its type, Article, line, and the text before and after |
-| `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults |
+| `bench.json` | The `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
+| `answer-key.json` | Each Planted Fault: its seed, type, Article, line, and the text before and after |
+| `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
 | `<mode>/clean/` | The same for the unmodified copy |
 
 `<mode>` is `hybrid` or `full_context`. Unlike those of `eval`, these reports include Structural
 Defects.
+
+### Outcome of a Planted Fault
+
+In `bench.json`, the `faults` of each run list every Planted Fault of every seed:
+
+| Field | Meaning |
+| --- | --- |
+| `fault` | The fault as in `answer-key.json`, with its `seed` and, in `location`, its Article |
+| `caught_by` | The types of Finding that caught it; empty for a missed fault |
+| `lost_at` | Where a missed fault was lost; null for a caught one |
+
+`lost_at` is one of:
+
+| Value | Meaning |
+| --- | --- |
+| `no_claim` | No Claim was taken from the sentence |
+| `detail_left_out` | Claims were taken from the sentence, but none holds what was planted |
+| `judge_accepted` | A Claim holds what was planted, and the judge found a Raw Source that supports it |
+| `not_judged` | A broken LLM answer left the Article, or a Claim from the sentence, not judged |
+| `unclear` | The code can't tell which, for example because the Claim uses other words |
+
+## Judge output
+
+`labels judge` writes two files to the output folder. `bench` with labels writes only the first, and
+puts the same numbers under `labels` in `bench.json`.
+
+- `judge-results.md`, to read: the summary, then each disagreement with both Verdicts, the label's
+  reason and quotes and the judge's reason. The Raw Sources they were judged against are at the end.
+- `judge-results.json`, for programs: `schema_version` (`1`), `model`, `wiki`, `labels` and `ragtruth`.
+  What was not tested is null.
+
+`labels` holds the results on Labeled Claims and `ragtruth` those on RAGTruth. They have the same
+fields, where a RAGTruth sentence counts as a label:
+
+| Field | Meaning |
+| --- | --- |
+| `claims`, `verdicts` | Number of labels, in total and of each Verdict |
+| `unsupported`, `unsupported_caught`, `caught_share` | Claims labeled Contradicted or Not Found, and how many the judge did not call Supported |
+| `supported`, `supported_passed`, `passed_share` | Claims labeled Supported, and how many the judge called Supported |
+| `contradicted_as_not_found`, `not_found_as_contradicted` | Claims that were caught, but as the wrong kind |
+| `unjudged_claims`, `claims_not_judged` | Claims a broken LLM answer left without a Verdict, each with its `reason`. They are in `claims` and `verdicts`, but in no other count |
+| `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, and the judge's `verdicts` or `joint_verdict` |
+| `raw_sources` | The text of each Raw Source a disagreement was judged against, by path. Always empty for RAGTruth, whose texts are only named, by ID |
+| `usage` | Measured LLM calls, tokens, cost and duration |
+
+A share is null when no such label was judged.
+
+## RAGTruth selection
+
+A JSON file of sentences that LLMs wrote, with the mistakes people marked in them. Build
+`ragtruth/selection.json` as [its README](../ragtruth/README.md) says; it isn't in the repository,
+because the source texts are not ours to publish. It has `schema_version` (`1`), `dataset`,
+`commit`, `licence`, `sources` and `sentences`. Each of the `sources`, by ID, has its `task`
+(`Summary` or `QA`), the `question` or null, and the `text` to judge against.
+
+Fields of a sentence:
+
+| Field | Meaning |
+| --- | --- |
+| `response`, `start` | RAGTruth's ID of the LLM's response, and where in it the sentence starts |
+| `model` | The LLM that wrote it |
+| `source` | ID of its source text |
+| `marks` | The marked mistakes, each with `label_type`, `text`, the annotator's `note` and `implicit_true`. Empty if nothing was marked |
+| `sentence` | The sentence as the LLM wrote it |
+| `claim` | The Claim to judge: the sentence, or a rewording that can stand alone |
+| `rewording` | Why it was reworded; null if it was not |
+
+A sentence marked as a conflict counts as Contradicted, one marked as baseless as Not Found, and one
+without marks as Supported. One with marks of both kinds is refused.
 
 ## Labels file
 
@@ -201,23 +345,58 @@ A JSON file with `schema_version` (`1`) and `labels`, a list of at least one lab
 | `comparative` | Whether it is a Comparative Claim: `true` or `false` |
 | `verdict` | `supported`, `contradicted` or `not_found`, over all linked Raw Sources |
 | `reason` | Why the Verdict is right |
-| `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source |
+| `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source, and to at least one |
 | `proposed_by` | The `model` and `agent` that proposed the label, and optionally its `effort` |
 | `verified_by` | `"human"` once a person has verified the label, otherwise null |
 
 Unknown fields are refused.
 
+## Contradictions file
+
+A JSON file with `schema_version` (`1`) and `contradictions`, a list of at least one entry:
+
+```json
+{
+  "schema_version": 1,
+  "contradictions": [
+    {
+      "statement": "The lid is painted green.",
+      "article": "wiki/press/alpha.md",
+      "after": "The trays are emptied weekly.",
+      "supported_by": { "raw_source": "raw/press/one.md", "quote": "a green lid" },
+      "contradicted_by": { "raw_source": "raw/press/two.md", "quote": "The lid is grey" },
+      "proposed_by": { "model": "some-model-1", "agent": "codex" },
+      "verified_by": null
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `statement` | The sentence to plant, on one line. It must not name its Raw Source or already be in the Article, and can be given only once per Article |
+| `article` | The Article's path from the project folder |
+| `after` | Text that is in the Article once, character for character. The statement goes right after it, so it must end where a sentence of a paragraph or list item ends, and no `Status:` block may cover it |
+| `supported_by`, `contradicted_by` | The `raw_source` on each side and a `quote` from it, character for character. They must be two Raw Sources the Article links to |
+| `proposed_by` | The `model` and `agent` that proposed the entry, and optionally its `effort` |
+| `verified_by` | `"human"` once a person has verified the entry, otherwise null |
+
+Unknown fields are refused. `bench` also refuses entries no human has verified;
+`contradictions validate` only counts them. Code finds a Raw Source's file name in a statement, but
+not other ways to name it, so check for those yourself.
+
 ## Cache
 
 The cache holds the keyword index, the embeddings, the embedding model and the progress of unfinished
-`eval` runs. It is in your user cache folder, unless `LLM_WIKI_EVAL_CACHE_DIR` is set:
+`eval`, `bench` and `labels judge` runs, with Claims and Verdicts. It is in your user cache folder, unless
+`LLM_WIKI_EVAL_CACHE_DIR` is set:
 
 | Platform | Folder |
 | --- | --- |
 | macOS | `~/Library/Caches/llm-wiki-eval` |
 | Linux | `~/.cache/llm-wiki-eval` |
 
-`eval` and `bench` refuse a cache folder inside the Wiki. `cache clear` removes only the files
+`eval`, `bench` and `labels judge` refuse a cache folder inside the Wiki. `cache clear` removes only the files
 `llm-wiki-eval` made, and refuses a folder without its `CACHEDIR.TAG`. The progress of a run is
 deleted when its reports are written; that of a run you never finish stays until `cache clear`.
 
@@ -225,7 +404,7 @@ deleted when its reports are written; that of a run you never finish stays until
 
 | Variable | Effect |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | API key for `eval` and `bench`; not needed for a dry run |
+| `ANTHROPIC_API_KEY` | API key for `eval`, `bench` and `labels judge`; not needed for a dry run |
 | `LLM_WIKI_EVAL_CACHE_DIR` | Cache folder to use instead of the default |
 | `NO_COLOR` | Set to any value for output without colours and the logo |
 | `DEEPEVAL_TELEMETRY_OPT_OUT` | Set to `1` by default, which turns DeepEval's telemetry off; a value you set is kept |

@@ -20,6 +20,23 @@
 tool reports broken links to sources, numbers and quotes the sources don't contain, and claims the
 sources contradict or don't support. It never writes to the wiki.
 
+## What it does well, and its limits
+
+**It finds 96–97% of the mistakes we plant in two test wikis, and shows the source text behind each
+finding about a claim.** Use it to find what needs a second look: read the evidence before you change an
+article, and don't take a clean report as proof that there are no mistakes.
+
+| Works well today | Known limits |
+| --- | --- |
+| Invented sentences: it caught all 100 that we planted | Real mistakes are probably harder to find than planted ones |
+| Real LLM mistakes in news and web texts: the judge alone caught 85 of 100, and passed 84 of 100 sentences with no marked mistake | It flags about 1 in 10 statements in the unmodified test wikis. These are unchecked, so the share that is right isn't known |
+| Broken source links, and numbers and quotes missing from the sources: found for free, without an LLM | Sources that disagree: it found 7 of 9 and 9 of 11 planted cases, a small sample |
+| Gaps in the check: the report lists the articles and claims that it could not judge | It doesn't detect what an article leaves out, a skipped table row or a lost condition |
+| Cost: $0.03 to $0.04 per article in the test wikis, with the default model | Not tested: other languages, other models as judge, private wikis and large wikis |
+
+These numbers come from the current code, which is newer than release 0.1.0.
+[Strengths and limits](docs/strengths-and-limits.md) has the evidence, and what to check by hand.
+
 <p align="center">
   <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
 </p>
@@ -33,7 +50,8 @@ cloning the repository:
 uv tool install git+https://github.com/amitbaz/llm-wiki-eval@v0.1.0
 ```
 
-To try the sample wiki or change the code, clone the repository instead:
+The guides and the numbers on this page describe the current code. To use that version, try the sample
+wiki or change the code, clone the repository instead:
 
 ```sh
 git clone https://github.com/amitbaz/llm-wiki-eval.git
@@ -61,8 +79,9 @@ The report lists each problem with its file and line:
 ```
 
 To judge every Claim, a single factual statement in an Article, against its Raw Sources, use `eval`.
-It calls the Anthropic API, so it costs money: about $0.21 for the sample wiki. It prints an estimate
-and asks before it starts.
+It calls the Anthropic API, so it costs money: $0.98 for the 33 Articles of the sample wiki in the last
+recorded run. It prints an estimate, which is too low today ($0.73 for that run), and asks before it
+starts.
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
@@ -78,7 +97,8 @@ Each guide covers one task or topic:
 | To do this | Read |
 | --- | --- |
 | Try the tool on a sample wiki and learn to read its report | [Getting started](docs/getting-started.md) |
-| See how well the evaluator does on the sample wiki | [Results on the sample wiki](docs/results/README.md) |
+| See what the tool does well, its limits, and what to check by hand | [Strengths and limits](docs/strengths-and-limits.md) |
+| See how well the evaluator does on the sample wiki, and the judge on real LLM mistakes | [Recorded results](docs/results/README.md) |
 | Limit what an `eval` costs, or resume one | [Control the cost of an eval](docs/how-to/control-eval-cost.md) |
 | Measure how many faults the evaluator catches | [Benchmark the evaluator](docs/how-to/benchmark.md) |
 | Build a set of human-verified Claims | [Label Claims](docs/how-to/label-claims.md) |
@@ -86,7 +106,8 @@ Each guide covers one task or topic:
 | Understand how Claims are judged and scored | [How it works](docs/how-it-works.md) |
 
 Design decisions are in the [architecture decision records (ADRs)](docs/adr). The
-[sample wiki README](sample/README.md) describes the sample wiki.
+[sample wiki README](sample/README.md) describes the sample wiki, and the
+[Held-out Wiki README](held-out/README.md) the one used to check improvements.
 
 ## Credits
 

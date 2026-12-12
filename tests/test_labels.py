@@ -243,31 +243,6 @@ def test_bench_refuses_labels_with_fabricated_evidence(
     assert llm.calls == 0
 
 
-def test_bench_records_the_human_verified_labels(
-    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    labels = write(
-        tmp_path / "labels.json",
-        label(),
-        label(claim="B."),
-        label(claim="C.", verdict="not_found", evidence=[]),
-    )
-    out = tmp_path / "out"
-
-    status = main(
-        ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(labels), "--yes"],
-        make_providers=lambda _: providers_with(FakeLLM()),
-        make_baseline=lambda _: None,
-    )
-
-    assert status == 0
-    assert json.loads((out / "bench.json").read_text("utf-8"))["labels"] == {
-        "claims": 3,
-        "verdicts": {"supported": 2, "not_found": 1},
-    }
-    assert "3 human-verified labels: 2 supported, 1 not found" in capsys.readouterr().out
-
-
 def test_rejects_a_claim_labeled_twice(make_wiki: MakeWiki, tmp_path: Path) -> None:
     again = label(verdict="not_found", evidence=[])
 

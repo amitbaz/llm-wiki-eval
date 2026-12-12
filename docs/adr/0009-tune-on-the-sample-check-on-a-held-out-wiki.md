@@ -1,10 +1,10 @@
 ---
-status: accepted, not built yet
+status: accepted
 ---
 
 # Tune on the sample, check on a Held-out Wiki
 
-Adjusting prompts until the sample's Planted Faults are caught can raise the score without making the evaluator better on other Wikis. So we tune only on the public sample, and check each finished change on one Held-out Wiki in this repo, about different topics. Each has about 30 Articles, so the sample grows from 6. Both cover several topics and kinds of sources, including transcripts. We don't write fixes for the Held-out Wiki's individual misses, or it would become a second sample to tune on. Accepting or rejecting changes by its result is also mild tuning, so every use is logged. It is a warning light, not proof.
+Adjusting prompts until the sample's Planted Faults are caught can raise the score without making the evaluator better on other Wikis. So we tune only on the public sample, and check each finished change on one Held-out Wiki in this repo, about different topics. Each has about 30 Articles, so the sample grew from 6 to 33. Both cover several topics and kinds of sources, including transcripts. We don't write fixes for the Held-out Wiki's individual misses, or it would become a second sample to tune on. Accepting or rejecting changes by its result is also mild tuning, so [every use is logged](../../held-out/USES.md). It is a warning light, not proof.
 
 Size comes from Articles, not from more faults in the same ones, because faults in one Article tend to be caught or missed together. In a [simulation](../research/evaluating-the-evaluator.md#how-many-articles-we-need), a gain of 20 points in recall was noticed 5% of the time with 6 Articles and 30 faults, 28% with 6 and 150, and 98% with 30 and 150.
 

@@ -4,9 +4,9 @@ The Wiki follows Karpathy's LLM Wiki idea, which fixes no page format, so we can
 
 ## Considered Options
 
-- **Judge Articles without Raw Links against every Raw Source** — works on more wikis, but a Claim would pass if any source backed it, a wrong or missing citation could not be reported, and finding the right passage is less reliable. Rejected for now.
-- **One adapter per wiki layout** — more precise, but every new layout needs code.
-- **Require the skill's `Raw:` line** — least work, but does not serve other wikis.
+- **Judge Articles without Raw Links against every Raw Source:** works on more wikis, but a Claim would pass if any source backed it, a wrong or missing citation could not be reported, and finding the right passage is less reliable. Rejected for now.
+- **One adapter per wiki layout:** more precise, but every new layout needs code.
+- **Require the skill's `Raw:` line:** least work, but does not serve other wikis.
 
 ## Consequences
 

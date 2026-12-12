@@ -124,7 +124,7 @@ def test_eval_reports_progress_per_article_on_stderr(
     )
 
     main(
-        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes"],
+        ["eval", str(wiki), "-o", str(tmp_path / "out"), "--yes", "--concurrency", "1"],
         make_providers=lambda _: providers_with(llm),
     )
 

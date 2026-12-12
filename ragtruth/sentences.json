@@ -1,0 +1,2018 @@
+{
+  "schema_version": 1,
+  "dataset": "https://github.com/ParticleMedia/RAGTruth",
+  "commit": "c103204b9ce28d6bbad859304bf30de72b8ed8fe",
+  "licence": "MIT License, Copyright (c) 2023 Particle Media",
+  "sentences": [
+    {
+      "response": "5482",
+      "start": 398,
+      "end": 495,
+      "source": "13569",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 398,
+          "end": 435
+        }
+      ]
+    },
+    {
+      "response": "213",
+      "start": 0,
+      "end": 141,
+      "source": "15628",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 46,
+          "end": 76
+        }
+      ]
+    },
+    {
+      "response": "1157",
+      "start": 509,
+      "end": 576,
+      "source": "15786",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 509,
+          "end": 576
+        }
+      ]
+    },
+    {
+      "response": "17102",
+      "start": 443,
+      "end": 541,
+      "source": "12342",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 520,
+          "end": 541
+        }
+      ]
+    },
+    {
+      "response": "141",
+      "start": 159,
+      "end": 250,
+      "source": "15616",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 159,
+          "end": 249
+        }
+      ]
+    },
+    {
+      "response": "2606",
+      "start": 191,
+      "end": 270,
+      "source": "11900",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 191,
+          "end": 270
+        }
+      ]
+    },
+    {
+      "response": "2800",
+      "start": 41,
+      "end": 160,
+      "source": "11932",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 41,
+          "end": 106
+        }
+      ]
+    },
+    {
+      "response": "3147",
+      "start": 205,
+      "end": 318,
+      "source": "11991",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 245,
+          "end": 317
+        }
+      ]
+    },
+    {
+      "response": "645",
+      "start": 132,
+      "end": 278,
+      "source": "15700",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 191,
+          "end": 237
+        }
+      ]
+    },
+    {
+      "response": "1107",
+      "start": 0,
+      "end": 185,
+      "source": "15778",
+      "marks": [
+        {
+          "label_type": "Subtle Conflict",
+          "start": 10,
+          "end": 36
+        }
+      ]
+    },
+    {
+      "response": "613",
+      "start": 952,
+      "end": 1079,
+      "source": "15695",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 952,
+          "end": 1079
+        }
+      ]
+    },
+    {
+      "response": "12917",
+      "start": 158,
+      "end": 226,
+      "source": "14470",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 158,
+          "end": 225
+        }
+      ]
+    },
+    {
+      "response": "545",
+      "start": 594,
+      "end": 724,
+      "source": "15683",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 703,
+          "end": 724
+        }
+      ]
+    },
+    {
+      "response": "12471",
+      "start": 346,
+      "end": 410,
+      "source": "14396",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 346,
+          "end": 410
+        }
+      ]
+    },
+    {
+      "response": "447",
+      "start": 135,
+      "end": 312,
+      "source": "15667",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 135,
+          "end": 229
+        }
+      ]
+    },
+    {
+      "response": "3639",
+      "start": 553,
+      "end": 662,
+      "source": "12073",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 553,
+          "end": 662
+        }
+      ]
+    },
+    {
+      "response": "12692",
+      "start": 496,
+      "end": 610,
+      "source": "14433",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 505,
+          "end": 610
+        }
+      ]
+    },
+    {
+      "response": "2361",
+      "start": 648,
+      "end": 804,
+      "source": "11858",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 698,
+          "end": 744
+        }
+      ]
+    },
+    {
+      "response": "2656",
+      "start": 164,
+      "end": 260,
+      "source": "11908",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 203,
+          "end": 260
+        }
+      ]
+    },
+    {
+      "response": "28",
+      "start": 107,
+      "end": 179,
+      "source": "15596",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 150,
+          "end": 178
+        }
+      ]
+    },
+    {
+      "response": "3980",
+      "start": 161,
+      "end": 276,
+      "source": "13834",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 161,
+          "end": 205
+        }
+      ]
+    },
+    {
+      "response": "1826",
+      "start": 88,
+      "end": 174,
+      "source": "11768",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 88,
+          "end": 130
+        }
+      ]
+    },
+    {
+      "response": "2669",
+      "start": 549,
+      "end": 679,
+      "source": "11910",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 653,
+          "end": 679
+        }
+      ]
+    },
+    {
+      "response": "2253",
+      "start": 0,
+      "end": 104,
+      "source": "11840",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 0,
+          "end": 104
+        }
+      ]
+    },
+    {
+      "response": "584",
+      "start": 232,
+      "end": 345,
+      "source": "15690",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 296,
+          "end": 344
+        }
+      ]
+    },
+    {
+      "response": "146",
+      "start": 172,
+      "end": 267,
+      "source": "15617",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 172,
+          "end": 267
+        }
+      ]
+    },
+    {
+      "response": "1238",
+      "start": 455,
+      "end": 640,
+      "source": "15800",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 455,
+          "end": 541
+        }
+      ]
+    },
+    {
+      "response": "3950",
+      "start": 84,
+      "end": 223,
+      "source": "13829",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 84,
+          "end": 118
+        }
+      ]
+    },
+    {
+      "response": "1700",
+      "start": 684,
+      "end": 831,
+      "source": "11395",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 723,
+          "end": 743
+        }
+      ]
+    },
+    {
+      "response": "4442",
+      "start": 97,
+      "end": 223,
+      "source": "13911",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 112,
+          "end": 139
+        }
+      ]
+    },
+    {
+      "response": "121",
+      "start": 250,
+      "end": 438,
+      "source": "15613",
+      "marks": [
+        {
+          "label_type": "Subtle Conflict",
+          "start": 372,
+          "end": 382
+        }
+      ]
+    },
+    {
+      "response": "656",
+      "start": 72,
+      "end": 156,
+      "source": "15702",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 72,
+          "end": 156
+        }
+      ]
+    },
+    {
+      "response": "434",
+      "start": 268,
+      "end": 356,
+      "source": "15665",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 272,
+          "end": 278
+        }
+      ]
+    },
+    {
+      "response": "3080",
+      "start": 339,
+      "end": 534,
+      "source": "11979",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 456,
+          "end": 488
+        }
+      ]
+    },
+    {
+      "response": "1967",
+      "start": 277,
+      "end": 405,
+      "source": "11791",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 286,
+          "end": 405
+        }
+      ]
+    },
+    {
+      "response": "927",
+      "start": 705,
+      "end": 858,
+      "source": "15747",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 705,
+          "end": 858
+        }
+      ]
+    },
+    {
+      "response": "2247",
+      "start": 169,
+      "end": 243,
+      "source": "11839",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 169,
+          "end": 203
+        }
+      ]
+    },
+    {
+      "response": "2374",
+      "start": 43,
+      "end": 244,
+      "source": "11860",
+      "marks": [
+        {
+          "label_type": "Subtle Conflict",
+          "start": 59,
+          "end": 77
+        },
+        {
+          "label_type": "Subtle Conflict",
+          "start": 161,
+          "end": 205
+        }
+      ]
+    },
+    {
+      "response": "348",
+      "start": 477,
+      "end": 585,
+      "source": "15651",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 477,
+          "end": 584
+        }
+      ]
+    },
+    {
+      "response": "4526",
+      "start": 239,
+      "end": 445,
+      "source": "13925",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 377,
+          "end": 414
+        }
+      ]
+    },
+    {
+      "response": "12765",
+      "start": 601,
+      "end": 862,
+      "source": "14445",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 826,
+          "end": 861
+        }
+      ]
+    },
+    {
+      "response": "4064",
+      "start": 0,
+      "end": 151,
+      "source": "13848",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 69,
+          "end": 150
+        }
+      ]
+    },
+    {
+      "response": "15010",
+      "start": 55,
+      "end": 203,
+      "source": "15422",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 55,
+          "end": 157
+        },
+        {
+          "label_type": "Evident Conflict",
+          "start": 55,
+          "end": 202
+        }
+      ]
+    },
+    {
+      "response": "4472",
+      "start": 0,
+      "end": 147,
+      "source": "13916",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 0,
+          "end": 100
+        }
+      ]
+    },
+    {
+      "response": "273",
+      "start": 53,
+      "end": 229,
+      "source": "15638",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 53,
+          "end": 68
+        }
+      ]
+    },
+    {
+      "response": "2739",
+      "start": 727,
+      "end": 823,
+      "source": "11922",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 783,
+          "end": 822
+        }
+      ]
+    },
+    {
+      "response": "5528",
+      "start": 169,
+      "end": 261,
+      "source": "13577",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 199,
+          "end": 250
+        }
+      ]
+    },
+    {
+      "response": "605",
+      "start": 0,
+      "end": 155,
+      "source": "15693",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 17,
+          "end": 40
+        }
+      ]
+    },
+    {
+      "response": "1730",
+      "start": 128,
+      "end": 262,
+      "source": "11400",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 128,
+          "end": 153
+        }
+      ]
+    },
+    {
+      "response": "2468",
+      "start": 257,
+      "end": 375,
+      "source": "11877",
+      "marks": [
+        {
+          "label_type": "Evident Conflict",
+          "start": 257,
+          "end": 375
+        }
+      ]
+    },
+    {
+      "response": "16895",
+      "start": 81,
+      "end": 196,
+      "source": "12307",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 140,
+          "end": 196
+        }
+      ]
+    },
+    {
+      "response": "3873",
+      "start": 47,
+      "end": 158,
+      "source": "13816",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 133,
+          "end": 158
+        }
+      ]
+    },
+    {
+      "response": "13263",
+      "start": 336,
+      "end": 540,
+      "source": "15130",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 452,
+          "end": 540
+        }
+      ]
+    },
+    {
+      "response": "14290",
+      "start": 433,
+      "end": 527,
+      "source": "15301",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 470,
+          "end": 487
+        }
+      ]
+    },
+    {
+      "response": "16510",
+      "start": 824,
+      "end": 992,
+      "source": "12243",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 824,
+          "end": 992
+        }
+      ]
+    },
+    {
+      "response": "15971",
+      "start": 112,
+      "end": 352,
+      "source": "15583",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 255,
+          "end": 351
+        }
+      ]
+    },
+    {
+      "response": "4532",
+      "start": 246,
+      "end": 350,
+      "source": "13926",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 246,
+          "end": 350
+        }
+      ]
+    },
+    {
+      "response": "13919",
+      "start": 374,
+      "end": 507,
+      "source": "15239",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 374,
+          "end": 507
+        }
+      ]
+    },
+    {
+      "response": "1514",
+      "start": 121,
+      "end": 299,
+      "source": "11323",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 121,
+          "end": 199
+        }
+      ]
+    },
+    {
+      "response": "13161",
+      "start": 1091,
+      "end": 1237,
+      "source": "15112",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 1091,
+          "end": 1237
+        }
+      ]
+    },
+    {
+      "response": "16060",
+      "start": 186,
+      "end": 300,
+      "source": "12167",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 186,
+          "end": 300
+        }
+      ]
+    },
+    {
+      "response": "1748",
+      "start": 0,
+      "end": 154,
+      "source": "11410",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 127,
+          "end": 153
+        }
+      ]
+    },
+    {
+      "response": "14859",
+      "start": 139,
+      "end": 265,
+      "source": "15397",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 139,
+          "end": 265
+        }
+      ]
+    },
+    {
+      "response": "14381",
+      "start": 642,
+      "end": 830,
+      "source": "15317",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 802,
+          "end": 830
+        }
+      ]
+    },
+    {
+      "response": "15728",
+      "start": 230,
+      "end": 341,
+      "source": "15542",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 230,
+          "end": 341
+        }
+      ]
+    },
+    {
+      "response": "1478",
+      "start": 541,
+      "end": 678,
+      "source": "11317",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 541,
+          "end": 677
+        }
+      ]
+    },
+    {
+      "response": "12458",
+      "start": 135,
+      "end": 240,
+      "source": "14394",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 205,
+          "end": 239
+        }
+      ]
+    },
+    {
+      "response": "15929",
+      "start": 191,
+      "end": 299,
+      "source": "15576",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 191,
+          "end": 299
+        }
+      ]
+    },
+    {
+      "response": "58",
+      "start": 583,
+      "end": 703,
+      "source": "15601",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 583,
+          "end": 703
+        }
+      ]
+    },
+    {
+      "response": "5414",
+      "start": 255,
+      "end": 438,
+      "source": "13558",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 400,
+          "end": 438
+        }
+      ]
+    },
+    {
+      "response": "881",
+      "start": 235,
+      "end": 316,
+      "source": "15739",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 281,
+          "end": 315
+        }
+      ]
+    },
+    {
+      "response": "16121",
+      "start": 164,
+      "end": 310,
+      "source": "12177",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 216,
+          "end": 310
+        }
+      ]
+    },
+    {
+      "response": "16851",
+      "start": 440,
+      "end": 576,
+      "source": "12300",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 550,
+          "end": 575
+        }
+      ]
+    },
+    {
+      "response": "15556",
+      "start": 892,
+      "end": 973,
+      "source": "15513",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 892,
+          "end": 973
+        }
+      ]
+    },
+    {
+      "response": "3861",
+      "start": 196,
+      "end": 284,
+      "source": "13814",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 196,
+          "end": 231
+        }
+      ]
+    },
+    {
+      "response": "4120",
+      "start": 309,
+      "end": 401,
+      "source": "13857",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 353,
+          "end": 373
+        }
+      ]
+    },
+    {
+      "response": "3866",
+      "start": 301,
+      "end": 409,
+      "source": "13815",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 301,
+          "end": 315
+        }
+      ]
+    },
+    {
+      "response": "3938",
+      "start": 461,
+      "end": 614,
+      "source": "13827",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 461,
+          "end": 614
+        }
+      ]
+    },
+    {
+      "response": "15687",
+      "start": 547,
+      "end": 724,
+      "source": "15535",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 705,
+          "end": 723
+        }
+      ]
+    },
+    {
+      "response": "14764",
+      "start": 249,
+      "end": 359,
+      "source": "15381",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 249,
+          "end": 359
+        }
+      ]
+    },
+    {
+      "response": "4298",
+      "start": 361,
+      "end": 467,
+      "source": "13887",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 361,
+          "end": 467
+        }
+      ]
+    },
+    {
+      "response": "4779",
+      "start": 334,
+      "end": 451,
+      "source": "13968",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 406,
+          "end": 451
+        }
+      ]
+    },
+    {
+      "response": "14098",
+      "start": 523,
+      "end": 595,
+      "source": "15269",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 574,
+          "end": 595
+        }
+      ]
+    },
+    {
+      "response": "14715",
+      "start": 812,
+      "end": 1057,
+      "source": "15373",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 893,
+          "end": 1057
+        }
+      ]
+    },
+    {
+      "response": "14511",
+      "start": 320,
+      "end": 394,
+      "source": "15339",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 320,
+          "end": 394
+        }
+      ]
+    },
+    {
+      "response": "1172",
+      "start": 502,
+      "end": 586,
+      "source": "15789",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 502,
+          "end": 553
+        }
+      ]
+    },
+    {
+      "response": "14295",
+      "start": 659,
+      "end": 913,
+      "source": "15302",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 822,
+          "end": 913
+        }
+      ]
+    },
+    {
+      "response": "2121",
+      "start": 172,
+      "end": 286,
+      "source": "11817",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 232,
+          "end": 286
+        }
+      ]
+    },
+    {
+      "response": "13070",
+      "start": 388,
+      "end": 537,
+      "source": "15097",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 388,
+          "end": 537
+        }
+      ]
+    },
+    {
+      "response": "15201",
+      "start": 291,
+      "end": 475,
+      "source": "15454",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 341,
+          "end": 475
+        }
+      ]
+    },
+    {
+      "response": "13376",
+      "start": 129,
+      "end": 206,
+      "source": "15149",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 168,
+          "end": 205
+        }
+      ]
+    },
+    {
+      "response": "695",
+      "start": 669,
+      "end": 798,
+      "source": "15708",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 702,
+          "end": 798
+        }
+      ]
+    },
+    {
+      "response": "729",
+      "start": 99,
+      "end": 213,
+      "source": "15714",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 157,
+          "end": 191
+        }
+      ]
+    },
+    {
+      "response": "16360",
+      "start": 147,
+      "end": 238,
+      "source": "12218",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 147,
+          "end": 238
+        }
+      ]
+    },
+    {
+      "response": "13042",
+      "start": 576,
+      "end": 671,
+      "source": "15092",
+      "marks": [
+        {
+          "label_type": "Subtle Baseless Info",
+          "start": 608,
+          "end": 617
+        }
+      ]
+    },
+    {
+      "response": "4844",
+      "start": 261,
+      "end": 355,
+      "source": "13979",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 325,
+          "end": 354
+        }
+      ]
+    },
+    {
+      "response": "2171",
+      "start": 287,
+      "end": 363,
+      "source": "11826",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 287,
+          "end": 363
+        }
+      ]
+    },
+    {
+      "response": "14007",
+      "start": 492,
+      "end": 610,
+      "source": "15254",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 544,
+          "end": 556
+        }
+      ]
+    },
+    {
+      "response": "962",
+      "start": 0,
+      "end": 101,
+      "source": "15753",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 0,
+          "end": 17
+        }
+      ]
+    },
+    {
+      "response": "185",
+      "start": 434,
+      "end": 524,
+      "source": "15623",
+      "marks": [
+        {
+          "label_type": "Evident Baseless Info",
+          "start": 509,
+          "end": 524
+        }
+      ]
+    },
+    {
+      "response": "12346",
+      "start": 145,
+      "end": 237,
+      "source": "14375",
+      "marks": []
+    },
+    {
+      "response": "622",
+      "start": 446,
+      "end": 550,
+      "source": "15696",
+      "marks": []
+    },
+    {
+      "response": "12440",
+      "start": 148,
+      "end": 252,
+      "source": "14391",
+      "marks": []
+    },
+    {
+      "response": "13104",
+      "start": 633,
+      "end": 745,
+      "source": "15103",
+      "marks": []
+    },
+    {
+      "response": "884",
+      "start": 513,
+      "end": 638,
+      "source": "15740",
+      "marks": []
+    },
+    {
+      "response": "16636",
+      "start": 122,
+      "end": 160,
+      "source": "12264",
+      "marks": []
+    },
+    {
+      "response": "66",
+      "start": 186,
+      "end": 325,
+      "source": "15604",
+      "marks": []
+    },
+    {
+      "response": "1646",
+      "start": 621,
+      "end": 795,
+      "source": "11370",
+      "marks": []
+    },
+    {
+      "response": "1339",
+      "start": 1567,
+      "end": 1828,
+      "source": "15817",
+      "marks": []
+    },
+    {
+      "response": "2533",
+      "start": 504,
+      "end": 629,
+      "source": "11888",
+      "marks": []
+    },
+    {
+      "response": "4078",
+      "start": 438,
+      "end": 529,
+      "source": "13850",
+      "marks": []
+    },
+    {
+      "response": "16690",
+      "start": 293,
+      "end": 382,
+      "source": "12273",
+      "marks": []
+    },
+    {
+      "response": "4797",
+      "start": 492,
+      "end": 637,
+      "source": "13971",
+      "marks": []
+    },
+    {
+      "response": "247",
+      "start": 558,
+      "end": 635,
+      "source": "15634",
+      "marks": []
+    },
+    {
+      "response": "4033",
+      "start": 191,
+      "end": 245,
+      "source": "13843",
+      "marks": []
+    },
+    {
+      "response": "13464",
+      "start": 0,
+      "end": 121,
+      "source": "15164",
+      "marks": []
+    },
+    {
+      "response": "332",
+      "start": 91,
+      "end": 202,
+      "source": "15648",
+      "marks": []
+    },
+    {
+      "response": "4573",
+      "start": 274,
+      "end": 467,
+      "source": "13933",
+      "marks": []
+    },
+    {
+      "response": "4028",
+      "start": 687,
+      "end": 785,
+      "source": "13842",
+      "marks": []
+    },
+    {
+      "response": "17112",
+      "start": 142,
+      "end": 256,
+      "source": "12344",
+      "marks": []
+    },
+    {
+      "response": "12522",
+      "start": 87,
+      "end": 219,
+      "source": "14405",
+      "marks": []
+    },
+    {
+      "response": "5082",
+      "start": 0,
+      "end": 177,
+      "source": "13503",
+      "marks": []
+    },
+    {
+      "response": "17235",
+      "start": 852,
+      "end": 917,
+      "source": "12364",
+      "marks": []
+    },
+    {
+      "response": "209",
+      "start": 133,
+      "end": 267,
+      "source": "15627",
+      "marks": []
+    },
+    {
+      "response": "14367",
+      "start": 310,
+      "end": 421,
+      "source": "15315",
+      "marks": []
+    },
+    {
+      "response": "3246",
+      "start": 418,
+      "end": 571,
+      "source": "12008",
+      "marks": []
+    },
+    {
+      "response": "17568",
+      "start": 113,
+      "end": 251,
+      "source": "12423",
+      "marks": []
+    },
+    {
+      "response": "12842",
+      "start": 869,
+      "end": 953,
+      "source": "14458",
+      "marks": []
+    },
+    {
+      "response": "13717",
+      "start": 477,
+      "end": 576,
+      "source": "15206",
+      "marks": []
+    },
+    {
+      "response": "1622",
+      "start": 0,
+      "end": 115,
+      "source": "11366",
+      "marks": []
+    },
+    {
+      "response": "4225",
+      "start": 201,
+      "end": 311,
+      "source": "13875",
+      "marks": []
+    },
+    {
+      "response": "12335",
+      "start": 488,
+      "end": 609,
+      "source": "14373",
+      "marks": []
+    },
+    {
+      "response": "13428",
+      "start": 586,
+      "end": 660,
+      "source": "15158",
+      "marks": []
+    },
+    {
+      "response": "3558",
+      "start": 209,
+      "end": 276,
+      "source": "12060",
+      "marks": []
+    },
+    {
+      "response": "14211",
+      "start": 94,
+      "end": 247,
+      "source": "15288",
+      "marks": []
+    },
+    {
+      "response": "725",
+      "start": 313,
+      "end": 440,
+      "source": "15713",
+      "marks": []
+    },
+    {
+      "response": "2424",
+      "start": 457,
+      "end": 684,
+      "source": "11870",
+      "marks": []
+    },
+    {
+      "response": "14845",
+      "start": 0,
+      "end": 72,
+      "source": "15395",
+      "marks": []
+    },
+    {
+      "response": "12245",
+      "start": 192,
+      "end": 280,
+      "source": "14357",
+      "marks": []
+    },
+    {
+      "response": "4586",
+      "start": 324,
+      "end": 461,
+      "source": "13935",
+      "marks": []
+    },
+    {
+      "response": "15204",
+      "start": 226,
+      "end": 342,
+      "source": "15455",
+      "marks": []
+    },
+    {
+      "response": "5061",
+      "start": 343,
+      "end": 455,
+      "source": "13499",
+      "marks": []
+    },
+    {
+      "response": "4951",
+      "start": 297,
+      "end": 454,
+      "source": "13481",
+      "marks": []
+    },
+    {
+      "response": "17399",
+      "start": 284,
+      "end": 352,
+      "source": "12391",
+      "marks": []
+    },
+    {
+      "response": "17515",
+      "start": 72,
+      "end": 172,
+      "source": "12414",
+      "marks": []
+    },
+    {
+      "response": "3606",
+      "start": 309,
+      "end": 494,
+      "source": "12068",
+      "marks": []
+    },
+    {
+      "response": "16880",
+      "start": 512,
+      "end": 553,
+      "source": "12305",
+      "marks": []
+    },
+    {
+      "response": "13343",
+      "start": 1001,
+      "end": 1084,
+      "source": "15143",
+      "marks": []
+    },
+    {
+      "response": "12184",
+      "start": 445,
+      "end": 493,
+      "source": "14347",
+      "marks": []
+    },
+    {
+      "response": "2895",
+      "start": 320,
+      "end": 469,
+      "source": "11948",
+      "marks": []
+    },
+    {
+      "response": "12132",
+      "start": 395,
+      "end": 540,
+      "source": "14339",
+      "marks": []
+    },
+    {
+      "response": "4261",
+      "start": 94,
+      "end": 222,
+      "source": "13881",
+      "marks": []
+    },
+    {
+      "response": "1187",
+      "start": 1362,
+      "end": 1604,
+      "source": "15791",
+      "marks": []
+    },
+    {
+      "response": "12219",
+      "start": 744,
+      "end": 844,
+      "source": "14353",
+      "marks": []
+    },
+    {
+      "response": "1677",
+      "start": 308,
+      "end": 427,
+      "source": "11383",
+      "marks": []
+    },
+    {
+      "response": "5018",
+      "start": 313,
+      "end": 448,
+      "source": "13492",
+      "marks": []
+    },
+    {
+      "response": "14200",
+      "start": 764,
+      "end": 875,
+      "source": "15286",
+      "marks": []
+    },
+    {
+      "response": "1890",
+      "start": 0,
+      "end": 243,
+      "source": "11779",
+      "marks": []
+    },
+    {
+      "response": "17055",
+      "start": 546,
+      "end": 655,
+      "source": "12334",
+      "marks": []
+    },
+    {
+      "response": "12702",
+      "start": 499,
+      "end": 611,
+      "source": "14435",
+      "marks": []
+    },
+    {
+      "response": "13532",
+      "start": 346,
+      "end": 535,
+      "source": "15175",
+      "marks": []
+    },
+    {
+      "response": "12102",
+      "start": 283,
+      "end": 364,
+      "source": "14334",
+      "marks": []
+    },
+    {
+      "response": "1606",
+      "start": 160,
+      "end": 257,
+      "source": "11356",
+      "marks": []
+    },
+    {
+      "response": "2068",
+      "start": 348,
+      "end": 495,
+      "source": "11808",
+      "marks": []
+    },
+    {
+      "response": "15103",
+      "start": 224,
+      "end": 284,
+      "source": "15438",
+      "marks": []
+    },
+    {
+      "response": "17281",
+      "start": 0,
+      "end": 55,
+      "source": "12372",
+      "marks": []
+    },
+    {
+      "response": "14745",
+      "start": 401,
+      "end": 494,
+      "source": "15378",
+      "marks": []
+    },
+    {
+      "response": "13139",
+      "start": 187,
+      "end": 233,
+      "source": "15108",
+      "marks": []
+    },
+    {
+      "response": "47",
+      "start": 394,
+      "end": 516,
+      "source": "15599",
+      "marks": []
+    },
+    {
+      "response": "5562",
+      "start": 98,
+      "end": 260,
+      "source": "13583",
+      "marks": []
+    },
+    {
+      "response": "14705",
+      "start": 451,
+      "end": 659,
+      "source": "15371",
+      "marks": []
+    },
+    {
+      "response": "16770",
+      "start": 398,
+      "end": 560,
+      "source": "12287",
+      "marks": []
+    },
+    {
+      "response": "12517",
+      "start": 392,
+      "end": 556,
+      "source": "14404",
+      "marks": []
+    },
+    {
+      "response": "15461",
+      "start": 575,
+      "end": 716,
+      "source": "15497",
+      "marks": []
+    },
+    {
+      "response": "13131",
+      "start": 681,
+      "end": 777,
+      "source": "15107",
+      "marks": []
+    },
+    {
+      "response": "313",
+      "start": 426,
+      "end": 485,
+      "source": "15645",
+      "marks": []
+    },
+    {
+      "response": "1570",
+      "start": 433,
+      "end": 499,
+      "source": "11349",
+      "marks": []
+    },
+    {
+      "response": "14814",
+      "start": 0,
+      "end": 154,
+      "source": "15390",
+      "marks": []
+    },
+    {
+      "response": "14057",
+      "start": 263,
+      "end": 316,
+      "source": "15262",
+      "marks": []
+    },
+    {
+      "response": "1115",
+      "start": 86,
+      "end": 164,
+      "source": "15779",
+      "marks": []
+    },
+    {
+      "response": "838",
+      "start": 148,
+      "end": 271,
+      "source": "15732",
+      "marks": []
+    },
+    {
+      "response": "13310",
+      "start": 181,
+      "end": 250,
+      "source": "15138",
+      "marks": []
+    },
+    {
+      "response": "15712",
+      "start": 590,
+      "end": 804,
+      "source": "15539",
+      "marks": []
+    },
+    {
+      "response": "16146",
+      "start": 246,
+      "end": 328,
+      "source": "12182",
+      "marks": []
+    },
+    {
+      "response": "12263",
+      "start": 411,
+      "end": 478,
+      "source": "14360",
+      "marks": []
+    },
+    {
+      "response": "844",
+      "start": 217,
+      "end": 319,
+      "source": "15733",
+      "marks": []
+    },
+    {
+      "response": "5198",
+      "start": 190,
+      "end": 280,
+      "source": "13522",
+      "marks": []
+    },
+    {
+      "response": "1597",
+      "start": 1130,
+      "end": 1227,
+      "source": "11355",
+      "marks": []
+    },
+    {
+      "response": "355",
+      "start": 137,
+      "end": 273,
+      "source": "15652",
+      "marks": []
+    },
+    {
+      "response": "11904",
+      "start": 0,
+      "end": 184,
+      "source": "14300",
+      "marks": []
+    },
+    {
+      "response": "2459",
+      "start": 619,
+      "end": 827,
+      "source": "11875",
+      "marks": []
+    },
+    {
+      "response": "13363",
+      "start": 394,
+      "end": 529,
+      "source": "15147",
+      "marks": []
+    },
+    {
+      "response": "14691",
+      "start": 1100,
+      "end": 1260,
+      "source": "15369",
+      "marks": []
+    },
+    {
+      "response": "13488",
+      "start": 515,
+      "end": 714,
+      "source": "15168",
+      "marks": []
+    },
+    {
+      "response": "15732",
+      "start": 109,
+      "end": 246,
+      "source": "15543",
+      "marks": []
+    },
+    {
+      "response": "14394",
+      "start": 0,
+      "end": 123,
+      "source": "15320",
+      "marks": []
+    },
+    {
+      "response": "4008",
+      "start": 239,
+      "end": 318,
+      "source": "13839",
+      "marks": []
+    },
+    {
+      "response": "12229",
+      "start": 248,
+      "end": 374,
+      "source": "14355",
+      "marks": []
+    },
+    {
+      "response": "5390",
+      "start": 320,
+      "end": 459,
+      "source": "13554",
+      "marks": []
+    },
+    {
+      "response": "15673",
+      "start": 136,
+      "end": 229,
+      "source": "15533",
+      "marks": []
+    }
+  ]
+}

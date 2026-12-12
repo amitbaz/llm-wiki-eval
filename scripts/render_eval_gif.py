@@ -44,6 +44,8 @@ def replay() -> None:
         show_evaluation,
         terminal,
     )
+    from llm_wiki_eval.cli.providers import Models
+    from llm_wiki_eval.cli.wording import describe_estimate
     from llm_wiki_eval.core import FindingsDocument
     from llm_wiki_eval.retrieval import largest_passage
     from llm_wiki_eval.wiki import load_wiki
@@ -52,6 +54,7 @@ def replay() -> None:
     recorded = ROOT / "docs/results/sample-report/findings.json"
     document = FindingsDocument.model_validate_json(recorded.read_text(encoding="utf-8"))
     assert console and document.usage and document.model
+    models = Models(document.model, document.extraction_model or document.model)
     expected = estimate(
         load_wiki(ROOT / "sample"), ALL_ARTICLES, lambda raw: largest_passage(raw.text)
     )
@@ -64,7 +67,7 @@ def replay() -> None:
     for letter in "llm-wiki-eval eval sample":
         say(letter, 0.04)
     say("\n", 0.3)
-    show_estimate(console, expected, document.model)
+    show_estimate(console, describe_estimate(expected, models))
     say("Judge these Articles? [y/N] ", 1.8)
     say("y\n", 0.4)
     with LiveProgress(console, "eval sample") as progress:
@@ -84,7 +87,7 @@ def replay() -> None:
         document,
         document.usage,
         expected,
-        document.model,
+        models,
         Path("llm-wiki-eval-report/report.md"),
     )
     time.sleep(0.5)

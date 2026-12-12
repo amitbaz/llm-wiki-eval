@@ -9,6 +9,7 @@ import importlib.util
 import math
 import os
 from collections.abc import Sequence
+from importlib.metadata import version
 from typing import Any
 
 from pydantic import BaseModel
@@ -53,6 +54,7 @@ class _RagasFaithfulness:
                 return llm.generate(prompt, response_model)
 
         self._metric = metric(llm=Model())
+        self.version = version("ragas")
 
     def faithfulness(self, question: str, answer: str, contexts: Sequence[str]) -> float | None:
         result = self._metric.score(

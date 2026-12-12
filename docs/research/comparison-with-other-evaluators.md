@@ -2,7 +2,12 @@
 
 Design review, 2026-12-12. Sources are code, official docs, papers and model cards. No model was run.
 Each weakness is marked **proven** (seen in our code or recorded runs), **likely** or **speculative**.
+"The sample" here is its first version: 6 Articles, with two sources each and no transcripts.
 
+**This page describes the evaluator on the day of the review, before the changes it led to.** Since then,
+changes 1 to 3, 6, 8 and 11 of [section 7](#7-recommended-changes) were built. So were parts of 4, 7 and 9:
+prompts are cached, the judge is compared with the labels, and an interrupted run resumes from its saved
+answers. For the evaluator as it is now, see [How it works](../how-it-works.md) and [Strengths and limits](../strengths-and-limits.md).
 Terms used below:
 
 - **Judge**: the LLM that decides whether a source backs a statement.
@@ -82,7 +87,7 @@ report doesn't say so.
 
 ADR 0006 fixes skipped sentences but accepts that a lost detail stays invisible. **It need not.** I
 compared each sentence with its Claims in the recorded run, using plain code: is a number missing, is
-a negation missing, is there no Claim at all? That flags **8 of the 9** misses. On the clean copy, 7
+a negation missing, is there no Claim at all? That flags **8 of the 9** misses. On the unmodified copy, 7
 more sentences are flagged for a lost number or negation. The rule was written after seeing the
 misses, and planted faults *are* numbers and negations, so expect less on real errors.
 
@@ -110,7 +115,7 @@ tries per Claim.
 
 ### 4.3 Three chunks cause false alarms, and their cost reason is weak (proven; savings estimated)
 
-Two of the 5 Findings on the clean copy in `hybrid` mode exist because the needed text wasn't shown.
+Two of the 5 Findings on the unmodified copy in `hybrid` mode exist because the needed text wasn't shown.
 For the `sumInArray` Claim, the judge wrote that the excerpt "does not describe sumInArray,
 minInArray". With whole sources, the same Claim was Supported by both. Whole sources brought two other
 false alarms, so the total stayed at 5, but they caught 25 faults instead of 21. Part of that gap is
@@ -122,6 +127,10 @@ Anthropic charges
 repeated prompt start, and DeepEval's prompt puts the source before the Claim. From the recorded
 tokens, I estimate that judging the sample against whole sources would fall from about $0.65-0.71 to
 **about $0.20-0.23**, close to today's $0.21 with chunks.
+
+*Later:* prompts are now cached, but the new paid comparison was skipped and chunks stay the default.
+That doesn't show that chunks are better: with only 7 of 159 Planted Faults missed on the sample, the run
+could hardly have shown a difference ([how passages are found](../how-it-works.md#how-passages-are-found)).
 
 ### 4.4 The Faithfulness Score looks more exact than it is (proven)
 
@@ -160,10 +169,10 @@ function inside a condition". That is arguably true as worded.
 For a large wiki built from many transcripts, worst first:
 
 1. **Coverage in the report (proven).** `eval` skips Articles with no Raw Link, and "Articles checked"
-   counts only judged ones (`commands.py:287`). If 40 of 100
-   Articles have no link, the report says 60 checked and never mentions the 40. Only `check` does.
+   counts only judged ones (`commands.py:287`). If 40 of 100 Articles have no link, the report says 60
+   checked and never mentions the 40. Only `check` does.
 2. **Any check on Supported (proven gap).** A wrong Supported gives no Finding, no real reason and, under
-   ADR 0008, no second look. The user can't see it, and we don't know how often it happens.
+   ADR 0008, no second look. You can't see it, and we don't know how often it happens.
 3. **One bad answer stops the run (proven in code).** TruLens marks one unreadable answer as ungraded
    and goes on. We abort. I fed the provider fake replies:
    - A reply cut off at the 16,000-token limit raises a `ValidationError` that `main.py:411` doesn't
@@ -209,14 +218,15 @@ Claim extraction and fault planting are covered in
 **Run flow: worth a trial, because it affects trust.** LangGraph runs a small, mostly linear set of
 steps, and brings `langchain-core` and `langsmith` with it. The larger point is what gets saved. The
 run's key covers the text of *every* judged Article and *every* Raw Source (`checkpoints.py:71`), and
-the file is deleted when the run ends. So after fixing one sentence, the user pays for the whole wiki
-again, and unchanged Claims can get new Verdicts. The user can't tell a fix from judge noise.
+the file is deleted when the run ends. So after fixing one sentence, you pay for the whole wiki again, and
+unchanged Claims can get new Verdicts. You can't tell a fix from judge noise.
 
 Saving each LLM answer by model, prompt and answer format would resume runs *and* keep unchanged
 answers stable. A small table in our existing SQLite file is enough. The obvious library,
 [diskcache](https://github.com/grantjenks/python-diskcache), last changed in August 2024 and stores
 values with pickle, which can run code when read. Two costs: best of 3 (ADR 0008) must add the attempt
-number to the key, and a wrong answer is kept until the user clears it.
+number to the key, and a wrong answer is kept until you clear it.
+
 *Smallest trial:* add the table around `AnthropicLLM.generate` and leave LangGraph in place. Run `eval`
 with fake answers, edit one Article, run again, and count the calls. Remove LangGraph only if the table
 makes its checkpoints redundant.

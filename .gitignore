@@ -11,8 +11,15 @@ llm-wiki-eval-report/
 # default bench output directory
 llm-wiki-eval-bench/
 
-# saved by the label-claims review page; the result goes into the labels file
+# default labels judge output directory
+llm-wiki-eval-judge/
+
+# saved by the label-claims review page; the result goes into the labels or contradictions file
 labels-review.json
+contradictions-review.json
 
 # Obsidian settings, made when a Wiki is opened as a vault
 .obsidian/
+
+# built by scripts/select_ragtruth.py; holds source texts we don't publish
+ragtruth/selection.json

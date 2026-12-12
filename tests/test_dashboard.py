@@ -1,6 +1,7 @@
 """What the CLI draws in a terminal, and that everything else still gets plain text."""
 
 import io
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +11,7 @@ from conftest import RAW, MakeWiki
 from fakes import NOT_FOUND, FakeBaseline, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.core import NotJudgedReason
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue.\n"
 BLUE: tuple[str, str] = ("Widgets are blue.", "Widgets are blue.")
@@ -273,6 +275,23 @@ def test_articles_that_do_not_fit_are_counted(
     assert f"{30 - shown} more" in results
 
 
+def test_articles_judged_at_once_fit_and_each_is_shown_done(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
+) -> None:
+    terminal = screen(width=100, height=24)
+    names = [f"a{number:02}" for number in range(30)]
+    llm = FakeLLM(claims={f"# {name}": [BLUE] for name in names}, pause=0.02)
+
+    run_eval(linked_wiki(make_wiki, *names), tmp_path / "out", llm, "--concurrency", "16")
+
+    frames = re.split(r"╭[^\n]*llm-wiki-eval", terminal.shown_err)[1:]
+    assert max(frame.count("\n") for frame in frames) < 24
+    assert re.search(r"\d+ more judging", terminal.shown_err)
+    assert max(frame.count(" judging ") for frame in frames) > 1
+    assert "30/30" in frames[-1]
+    assert "judging" not in frames[-1]
+
+
 def test_articles_with_similar_names_can_be_told_apart_at_80_columns(
     make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
 ) -> None:
@@ -333,13 +352,42 @@ def test_bench_shows_every_score_without_wrapping(
     assert status == 0
     assert re.search(r"Planted Fault +Planted +Caught +Recall +Precision", terminal.shown)
     assert re.search(r"invented claim +1 +0 +0%.* n/a +0% +n/a", terminal.shown)
-    assert "Clean copy: 0 of 0 Claims flagged" in terminal.shown
-    assert "Clean copy, Fake: 0 of 2 sentences flagged (0%)" in terminal.shown
+    assert "Unmodified copy: 0 of 0 Claims flagged" in terminal.shown
+    assert "Unmodified copy, Fake: 0 of 2 sentences flagged (0%)" in terminal.shown
     assert "LLM calls, Fake: 0" in terminal.shown
     assert str(tmp_path / "out" / "bench.json") in terminal.shown
     assert "corrupted copy with Fake, hybrid" in terminal.shown_err
     assert widest(terminal.shown) <= width
     assert (LOGO in terminal.shown) == (width >= 100)
+
+
+@pytest.mark.parametrize("width", [60, 80, 120])
+def test_labels_judge_shows_its_estimate_and_scores_without_wrapping(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen, width: int
+) -> None:
+    terminal = screen(width=width)
+    wiki = linked_wiki(make_wiki, "alpha")
+    label = {
+        **{"claim": BLUE[0], "article": "wiki/alpha.md", "article_quote": BLUE[1]},
+        **{"comparative": False, "verdict": "supported", "reason": "Stated outright."},
+        "evidence": [{"raw_source": "raw/here.md", "quote": "Widgets are blue."}],
+        "proposed_by": {"model": "some-model-1", "agent": "codex"},
+        "verified_by": "human",
+    }
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"schema_version": 1, "labels": [label]}), encoding="utf-8")
+
+    status = main(
+        ["labels", "judge", str(wiki), str(labels), "-o", str(tmp_path / "out"), "--yes"],
+        make_providers=lambda _: providers_with(FakeLLM()),
+    )
+
+    assert status == 0
+    assert "Estimate for claude-haiku-5-5" in terminal.shown
+    assert "Labeled Claims: 1" in terminal.shown
+    assert "Supported Claims passed: 1 of 1 (100%)" in terminal.shown
+    assert str(tmp_path / "out" / "judge-results.md") in terminal.shown
+    assert "Labeled Claims" in terminal.shown_err
 
 
 # --- Errors and help -----------------------------------------------------------------------------
@@ -407,3 +455,20 @@ def test_piped_help_is_plain(screen: OpenScreen) -> None:
     assert piped.out.getvalue().startswith("usage: llm-wiki-eval eval [-h]")
     assert "\x1b" not in piped.out.getvalue()
     assert "╭" not in piped.out.getvalue()
+
+
+def test_what_a_broken_answer_left_unjudged_gets_no_tick(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen
+) -> None:
+    terminal = screen()
+    llm = half_supported()
+    llm.broken = {
+        ("# alpha",): NotJudgedReason.REFUSED_ANSWER,
+        ("Widgets are big.", "Collected: "): NotJudgedReason.CUT_OFF_ANSWER,
+    }
+
+    run_eval(linked_wiki(make_wiki, "alpha", "beta"), tmp_path / "out", llm)
+
+    assert re.search(r"\? +alpha\.md +not judged", terminal.shown_err)
+    assert re.search(r"\? +beta\.md .*100% +1 +0 ", terminal.shown)
+    assert "Not judged: 1 Article, 1 Claim. The report says why." in terminal.shown

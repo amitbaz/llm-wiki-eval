@@ -1,27 +1,42 @@
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
+    JUDGE_REPORT,
     AnswerKey,
     Baseline,
     BaselineResult,
     BaselineRun,
     BenchResults,
     BenchRun,
-    InvalidLabelsError,
+    ContradictionsDocument,
+    InvalidEntriesError,
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
     LabelsDocument,
-    LabelsSummary,
     copy_wiki,
     expected_baseline_calls,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
     plant,
+    ragtruth_cases,
+    read_contradictions,
     read_labels,
+    read_selection,
+    render_judge_results,
     run_baseline,
     score,
     score_baseline,
     score_clean,
-    summarize_labels,
+    score_judge,
+    unverified_contradictions,
     unverified_labels,
 )
 from llm_wiki_eval.checks import (
@@ -29,16 +44,21 @@ from llm_wiki_eval.checks import (
     SILENT,
     ArticleSelection,
     Check,
+    Checkpoints,
     Estimate,
     FaithfulnessCheck,
     Progress,
     StructuralCheck,
     articles_to_judge,
     estimate,
+    evaluation_key,
+    open_checkpoints,
     run_key,
 )
-from llm_wiki_eval.cli.providers import cost_usd
+from llm_wiki_eval.cli.providers import Models, cost_usd
+from llm_wiki_eval.cli.wording import mode_name
 from llm_wiki_eval.core import (
+    LLM,
     FindingsDocument,
     LLMCall,
     LLMUsage,
@@ -46,7 +66,7 @@ from llm_wiki_eval.core import (
     RetrievalMode,
     RunUsage,
 )
-from llm_wiki_eval.report import write_json, write_report
+from llm_wiki_eval.report import write_json, write_report, write_text
 from llm_wiki_eval.retrieval import (
     FullTextRetriever,
     HybridRetriever,
@@ -69,6 +89,7 @@ from llm_wiki_eval.wiki import (
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
 DEFAULT_BENCH_DIR = Path("llm-wiki-eval-bench")
+DEFAULT_JUDGE_DIR = Path("llm-wiki-eval-judge")
 
 
 class CheckError(Exception):
@@ -145,19 +166,165 @@ def validate_labels(
     return read_labels(labels_file, _read(wiki_root, layout))
 
 
-def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsSummary:
+def validate_contradictions(
+    wiki_root: Path, contradictions_file: Path, *, layout: Layout = DEFAULT_LAYOUT
+) -> ContradictionsDocument:
+    """Check a Wiki's contradictions to plant: their schema, that every quote is verbatim, and that
+    each has a place to go.
+
+    Raises InvalidContradictionsError with every problem found. Entries no human has verified yet
+    are valid.
+    """
+    _require_wiki(wiki_root, layout)
+    return read_contradictions(contradictions_file, _read(wiki_root, layout))
+
+
+def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
     """The labels the Benchmark may use: valid, and each verified by a human."""
+    document = _valid(labels_file, wiki, read_labels)
+    _require_verified(labels_file, "labels", unverified_labels(document))
+    return document
+
+
+def _verified_contradictions(contradictions_file: Path, wiki: Wiki) -> ContradictionsDocument:
+    """The contradictions the Benchmark may plant: valid, and each verified by a human."""
+    document = _valid(contradictions_file, wiki, read_contradictions)
+    _require_verified(contradictions_file, "contradictions", unverified_contradictions(document))
+    return document
+
+
+def _valid[T](file: Path, wiki: Wiki, read: Callable[[Path, Wiki], T]) -> T:
     try:
-        document = read_labels(labels_file, wiki)
-    except InvalidLabelsError as error:
-        raise CheckError(f"{labels_file} is not valid:\n{error}") from error
-    if waiting := unverified_labels(document):
-        positions = ", ".join(f"labels[{index}]" for index in waiting)
+        return read(file, wiki)
+    except InvalidEntriesError as error:
+        raise _not_valid(file, error) from error
+
+
+def _not_valid(file: Path, error: InvalidEntriesError) -> CheckError:
+    return CheckError(f"{file} is not valid:\n{error}")
+
+
+def _require_verified(file: Path, field: str, unverified: Sequence[int]) -> None:
+    if unverified:
+        positions = ", ".join(f"{field}[{index}]" for index in unverified)
         raise CheckError(
-            f"{labels_file}: {positions} not verified by a human; check each, then set its "
+            f"{file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return summarize_labels(document)
+
+
+@dataclass(frozen=True, kw_only=True)
+class JudgeEstimate(Estimate):
+    """Nothing is guessed but tokens, cost and duration: the Claims are given."""
+
+    labeled_claims: int
+    ragtruth_sentences: int
+
+
+def judge_labels(
+    wiki_root: Path | None = None,
+    labels_file: Path | None = None,
+    *,
+    providers: Providers,
+    ragtruth_file: Path | None = None,
+    output_dir: Path = DEFAULT_JUDGE_DIR,
+    layout: Layout = DEFAULT_LAYOUT,
+    progress: Progress = SILENT,
+    judging: Callable[[str], None] = lambda _: None,
+    concurrency: int = 1,
+    confirm: Callable[[JudgeEstimate], bool] | None = None,
+) -> JudgeResults | None:
+    """Measure the judge alone: compare its Verdict with that of each Labeled Claim of a Wiki, of
+    each sentence in a RAGTruth selection, or of both, scored apart.
+
+    The Claims are judged as they are given, against whole Raw Sources; nothing is extracted or
+    searched for. Writes `judge-results.json` and `judge-results.md`. Either file is refused unless
+    all of it is valid, and the labels unless verified by a human. `confirm` is given the estimate,
+    as in `bench`. An interrupted run is gone on with as in `bench`, and `concurrency` is as in
+    `evaluate`.
+    """
+    if (wiki_root is None) != (labels_file is None):
+        raise CheckError("give a Wiki and its labels file together")
+    if labels_file is None and ragtruth_file is None:
+        raise CheckError("give a Wiki and its labels file, a RAGTruth selection, or both")
+    labeled: tuple[JudgeCase, ...] = ()
+    if wiki_root is not None and labels_file is not None:
+        wiki = _load(wiki_root, output_dir, layout)
+        labeled = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    sentences = _ragtruth_cases(ragtruth_file) if ragtruth_file else ()
+    cases = (*labeled, *sentences)
+    cache = default_cache_dir()
+    if wiki_root is not None:
+        _refuse_cache_inside_wiki(cache, wiki_root, layout)
+    run = run_key(providers, "labels judge", str(output_dir.resolve()), labeled, sentences)
+    if checkpoint_file(cache, run).exists():
+        progress.interrupted_run_found()
+    expected = JudgeEstimate(
+        articles=len({case.claim.location.path for case in labeled}),
+        claims=len(cases),
+        judging_calls=expected_judge_calls(cases),
+        concurrency=concurrency,
+        labeled_claims=len(labeled),
+        ragtruth_sentences=len(sentences),
+    )
+    if confirm is not None and not confirm(expected):
+        return None
+    providers.require_ready()
+
+    with _resumable(cache, run) as checkpoints:
+
+        def scored(name: str, cases: Sequence[JudgeCase]) -> JudgeScore | None:
+            if not cases:
+                return None
+            judging(name)
+            return _judge_cases(cases, providers.llm, progress, checkpoints.part(name), concurrency)
+
+        results = JudgeResults(
+            model=providers.llm.name,
+            wiki=None if wiki_root is None else str(wiki_root),
+            labels=scored("Labeled Claims", labeled),
+            ragtruth=scored("RAGTruth sentences", sentences),
+        )
+        write_json(results, output_dir / "judge-results.json")
+        write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
+    return results
+
+
+def _ragtruth_cases(selection_file: Path) -> tuple[JudgeCase, ...]:
+    if not selection_file.exists():
+        raise CheckError(
+            f"{selection_file} does not exist. RAGTruth's texts are not in the repository; to "
+            "download them and build ragtruth/selection.json, run this in a clone of it: "
+            "uv run python scripts/select_ragtruth.py"
+        )
+    try:
+        return ragtruth_cases(read_selection(selection_file))
+    except InvalidEntriesError as error:
+        raise _not_valid(selection_file, error) from error
+
+
+@contextmanager
+def _resumable(cache_dir: Path, run: str) -> Generator[Checkpoints]:
+    """The checkpoints an interrupted run left, or new ones. Once this run has ended without an
+    error they are removed, so the next one starts over."""
+    with open_checkpoints(prepare_checkpoints(cache_dir, run)) as checkpoints:
+        yield checkpoints
+    discard_checkpoints(cache_dir, run)
+
+
+def _judge_cases(
+    cases: Sequence[JudgeCase],
+    llm: LLM,
+    progress: Progress,
+    checkpoints: Checkpoints,
+    concurrency: int,
+) -> JudgeScore:
+    """`checkpoints` must be a part of the run for these cases only."""
+    started = time.monotonic()
+    judged, calls = judge_cases(llm, cases, progress, checkpoints, concurrency)
+    duration = checkpoints.earlier_seconds + time.monotonic() - started
+    usage = _usage(calls, cost_usd(calls, llm.name), duration)
+    return score_judge(cases, judged, usage)
 
 
 def evaluate(
@@ -170,6 +337,7 @@ def evaluate(
     retrieval: RetrievalMode = RetrievalMode.HYBRID,
     cache_dir: Path | None = None,
     selection: ArticleSelection = ALL_ARTICLES,
+    concurrency: int = 1,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> FindingsDocument | None:
     """Judge the Claims of each Article against its linked Raw Sources, and those Not Found there
@@ -180,28 +348,36 @@ def evaluate(
     again after an interruption, goes on from them.
     Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
     declines, nothing is judged or written and the result is None.
+    At most `concurrency` LLM calls are made at once. It changes how long the run takes, not its
+    results, so an interrupted run can go on with another number.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
-    run = run_key(wiki, selection, providers, retrieval)
+    run = evaluation_key(wiki, selection, providers, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
-    if confirm is not None and not confirm(_estimate(wiki, retrieval, selection)):
+    expected = replace(_estimate(wiki, retrieval, selection), concurrency=concurrency)
+    if confirm is not None and not confirm(expected):
         return None
-    document = _judge(
-        wiki,
-        name=str(wiki_root),
-        providers=providers,
-        progress=progress,
-        retrieval=retrieval,
-        cache_dir=cache,
-        embeddings_dir=cache,
-        selection=selection,
-        checkpoints=prepare_checkpoints(cache, run),
-    )
-    write_report(document, output_dir)
-    discard_checkpoints(cache, run)
+    if expected.calls:
+        providers.require_ready()
+    with _resumable(cache, run) as checkpoints:
+        document = _judge(
+            wiki,
+            name=str(wiki_root),
+            settings=_RunSettings(
+                providers=providers,
+                progress=progress,
+                retrieval=retrieval,
+                cache_dir=cache,
+                embeddings_dir=cache,
+                concurrency=concurrency,
+                selection=selection,
+            ),
+            checkpoints=checkpoints,
+        )
+        write_report(document, output_dir)
     return document
 
 
@@ -216,122 +392,122 @@ def _estimate(wiki: Wiki, retrieval: RetrievalMode, selection: ArticleSelection)
     return estimate(wiki, selection, _passage_chars(retrieval))
 
 
-def _retriever(
-    wiki: Wiki,
-    *,
-    providers: Providers,
-    progress: Progress,
-    retrieval: RetrievalMode,
-    cache_dir: Path,
-    embeddings_dir: Path,
-    selection: ArticleSelection,
-) -> Retriever:
-    """Writes only to the two caches: the keyword index to `cache_dir`, embeddings to
-    `embeddings_dir`."""
-    if retrieval is RetrievalMode.FULL_CONTEXT:
-        return FullTextRetriever(wiki, cache_dir, progress)
-    linked = [path for _, paths in articles_to_judge(wiki, selection) for path in paths]
+@dataclass(frozen=True, kw_only=True)
+class _RunSettings:
+    """What every part of judging a Wiki needs to know."""
+
+    providers: Providers
+    progress: Progress
+    retrieval: RetrievalMode
+    cache_dir: Path
+    """Where the keyword index goes."""
+    embeddings_dir: Path
+    concurrency: int
+    selection: ArticleSelection = ALL_ARTICLES
+
+
+def _retriever(settings: _RunSettings, wiki: Wiki) -> Retriever:
+    """Writes only to the two caches."""
+    if settings.retrieval is RetrievalMode.FULL_CONTEXT:
+        return FullTextRetriever(wiki, settings.cache_dir, settings.progress)
+    linked = [path for _, paths in articles_to_judge(wiki, settings.selection) for path in paths]
     return HybridRetriever(
         wiki,
         linked,
-        providers.embedder,
-        SqliteVectorStore(embeddings_dir),
-        cache_dir,
-        progress,
+        settings.providers.embedder,
+        SqliteVectorStore(settings.embeddings_dir),
+        settings.cache_dir,
+        settings.progress,
     )
 
 
 def _judge(
-    wiki: Wiki,
-    *,
-    name: str,
-    providers: Providers,
-    progress: Progress,
-    retrieval: RetrievalMode,
-    cache_dir: Path,
-    embeddings_dir: Path,
-    selection: ArticleSelection,
-    checkpoints: Path | None = None,
+    wiki: Wiki, *, name: str, settings: _RunSettings, checkpoints: Checkpoints
 ) -> FindingsDocument:
-    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches; see
-    `_retriever`.
+    """The results of judging a Wiki, recorded under `name`. Writes only to the two caches.
 
-    Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
+    Goes on from `checkpoints` and saves to them; they must be for this Wiki and retrieval only.
     """
-
-    def retriever(judged: Wiki) -> Retriever:
-        return _retriever(
-            judged,
-            providers=providers,
-            progress=progress,
-            retrieval=retrieval,
-            cache_dir=cache_dir,
-            embeddings_dir=embeddings_dir,
-            selection=selection,
-        )
-
-    llm = providers.llm
+    providers = settings.providers
+    models = Models(judge=providers.llm.name, extraction=providers.extractor.name)
     started = time.monotonic()
-    result = FaithfulnessCheck(providers, retriever).evaluate(
-        wiki, progress, selection, checkpoints
+    result = FaithfulnessCheck(providers, partial(_retriever, settings)).evaluate(
+        wiki, checkpoints, settings.progress, settings.selection, settings.concurrency
     )
     duration = result.earlier_seconds + time.monotonic() - started
+    calls = result.extraction_calls + result.judging_calls
+    cost = models.cost_usd(extraction=result.extraction_calls, judging=result.judging_calls)
     usage = RunUsage(
         claims=sum(len(article.claims) for article in result.articles),
-        **_usage(result.calls, llm.name, duration).model_dump(),
+        **_usage(calls, cost, duration).model_dump(),
     )
     return FindingsDocument(
         wiki=name,
-        model=llm.name,
-        retrieval=retrieval,
+        model=models.judge,
+        extraction_model=models.extraction,
+        retrieval=settings.retrieval,
         articles_checked=len(result.articles),
         usage=usage,
         findings=result.findings,
         articles=result.articles,
+        articles_not_judged=result.not_judged,
+        articles_left_out=len(wiki.articles) - len(result.articles) - len(result.not_judged),
         raw_sources=result.raw_sources,
     )
 
 
-def _usage(calls: tuple[LLMCall, ...], model: str, seconds: float) -> LLMUsage:
+def _usage(calls: tuple[LLMCall, ...], cost: float | None, seconds: float) -> LLMUsage:
     return LLMUsage(
         llm_calls=len(calls),
         input_tokens=sum(call.input_tokens for call in calls),
         output_tokens=sum(call.output_tokens for call in calls),
-        cost_usd=cost_usd(calls, model),
+        cache_write_tokens=sum(call.cache_write_tokens for call in calls),
+        cache_read_tokens=sum(call.cache_read_tokens for call in calls),
+        cost_usd=cost,
         duration_seconds=round(seconds, 3),
     )
+
+
+_UNMODIFIED_COPY = "unmodified copy"
+
+
+def _copy_name(seed: int, seeds: Sequence[int]) -> str:
+    """A corrupted copy, as shown to the user. The seed is left out when there is only one."""
+    return f"corrupted copy of seed {seed}" if len(seeds) > 1 else "corrupted copy"
 
 
 def _run_baseline(
     baseline: Baseline,
     key: AnswerKey,
-    copies: Mapping[str, Wiki],
+    corrupted: Mapping[int, Wiki],
+    clean: Wiki,
     *,
-    providers: Providers,
-    progress: Progress,
+    settings: _RunSettings,
     judging: Callable[[str], None],
-    retrieval: RetrievalMode,
-    cache_dir: Path,
+    checkpoints: Checkpoints,
 ) -> BaselineRun:
-    """Scores both copies with the baseline, whose LLM calls go through `providers.llm`."""
-    llm = providers.llm
-    calls_before = len(llm.calls_made)
+    """Scores every copy with the baseline, whose LLM calls go through the LLM that judges."""
+    llm = settings.providers.llm
+    parts: list[Checkpoints] = []
     started = time.monotonic()
-    results: dict[str, BaselineResult] = {}
-    for copy, copied in copies.items():
-        judging(f"{copy} copy with {baseline.name}, {retrieval.value.replace('_', ' ')}")
-        retriever = _retriever(
-            copied,
-            providers=providers,
-            progress=SILENT,  # The evaluator has just indexed the same copy.
-            retrieval=retrieval,
-            cache_dir=cache_dir,
-            embeddings_dir=default_cache_dir(),
-            selection=ALL_ARTICLES,
+
+    def result(copy: str, copied: Wiki) -> BaselineResult:
+        judging(f"{copy} with {baseline.name}, {mode_name(settings.retrieval)}")
+        # Silent, since the evaluator has just indexed the same copy.
+        retriever = _retriever(replace(settings, progress=SILENT), copied)
+        parts.append(part := checkpoints.part(copy))
+        return run_baseline(
+            baseline, llm, copied, retriever, settings.progress, part, settings.concurrency
         )
-        results[copy] = run_baseline(baseline, copied, retriever, progress)
-    usage = _usage(llm.calls_made[calls_before:], llm.name, time.monotonic() - started)
-    return score_baseline(baseline.name, key, results["corrupted"], results["clean"], usage)
+
+    on_corrupted = {
+        seed: result(_copy_name(seed, key.seeds), copied) for seed, copied in corrupted.items()
+    }
+    on_clean = result(_UNMODIFIED_COPY, clean)
+    calls = tuple(call for each in (*on_corrupted.values(), on_clean) for call in each.calls)
+    duration = sum(part.earlier_seconds for part in parts) + time.monotonic() - started
+    usage = _usage(calls, cost_usd(calls, llm.name), duration)
+    return score_baseline(baseline.name, key, on_corrupted, on_clean, usage)
 
 
 def _together(usages: Sequence[RunUsage]) -> RunUsage:
@@ -341,8 +517,39 @@ def _together(usages: Sequence[RunUsage]) -> RunUsage:
         llm_calls=sum(usage.llm_calls for usage in usages),
         input_tokens=sum(usage.input_tokens for usage in usages),
         output_tokens=sum(usage.output_tokens for usage in usages),
+        cache_write_tokens=sum(usage.cache_write_tokens for usage in usages),
+        cache_read_tokens=sum(usage.cache_read_tokens for usage in usages),
         cost_usd=sum(costs) if len(costs) == len(usages) else None,
         duration_seconds=round(sum(usage.duration_seconds for usage in usages), 3),
+    )
+
+
+def _bench_estimate(
+    copies: Sequence[Wiki],
+    modes: Sequence[RetrievalMode],
+    baseline: Baseline | None,
+    cases: Sequence[JudgeCase],
+    concurrency: int,
+) -> Estimate:
+    """Of judging every copy in every mode, the baseline on them, and the Labeled Claims."""
+    estimates = [_estimate(copied, mode, ALL_ARTICLES) for mode in modes for copied in copies]
+    baseline_calls = (
+        call
+        for mode in modes
+        for copied in copies
+        if baseline
+        for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
+    )
+    return Estimate(
+        articles=sum(each.articles for each in estimates),
+        claims=sum(each.claims for each in estimates),
+        extraction_calls=tuple(call for each in estimates for call in each.extraction_calls),
+        judging_calls=(
+            *(call for each in estimates for call in each.judging_calls),
+            *baseline_calls,
+            *expected_judge_calls(cases),
+        ),
+        concurrency=concurrency,
     )
 
 
@@ -352,26 +559,35 @@ def bench(
     providers: Providers,
     output_dir: Path = DEFAULT_BENCH_DIR,
     layout: Layout = DEFAULT_LAYOUT,
-    seed: int = 0,
+    seeds: Sequence[int] = (0,),
     faults_per_type: int = 10,
     retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
     labels_file: Path | None = None,
+    contradictions_file: Path | None = None,
     baseline: Baseline | None = None,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
+    concurrency: int = 1,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> BenchResults | None:
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
 
-    A corrupted and a clean copy are checked for Structural Defects and judged, once per retrieval
-    mode. Writes `bench.json`, `answer-key.json` and the reports on both copies, as
-    `<mode>/corrupted` and `<mode>/clean`. The copies and their keyword index are temporary;
+    A corrupted copy per seed and one unmodified copy are checked for Structural Defects and judged,
+    once per retrieval mode. Writes `bench.json`, `answer-key.json` and the reports on all copies,
+    as `<mode>/corrupted` and `<mode>/clean`; with several seeds, the first is
+    `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`. The Labeled Claims in `labels_file` are counted in the results, and refused
-    before any LLM call unless all are valid and verified by a human.
+    in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
+    `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
+    human. Their disagreements are also written to `judge-results.md`. The statements in
+    `contradictions_file`, refused on the same terms, are planted as blended contradictions, each
+    once however many seeds there are.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
+    The same run, started again after an interruption, goes on from its checkpoints, as in
+    `evaluate`. Another `output_dir` makes it another run, so that two can go on side by side.
+    `concurrency` is as in `evaluate`; the copies are judged one after another.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -379,75 +595,133 @@ def bench(
                 f"{folder} must be a folder inside the Wiki, given relative to {wiki_root}, to "
                 "be copied"
             )
+    if not seeds or len(set(seeds)) < len(seeds):
+        raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
-    _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
-    labels = _verified_labels(labels_file, wiki) if labels_file else None
-    corruption = plant(wiki, name=str(wiki_root), seed=seed, faults_per_type=faults_per_type)
+    cache = default_cache_dir()
+    _refuse_cache_inside_wiki(cache, wiki_root, layout)
+    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
+    contradictions = (
+        _verified_contradictions(contradictions_file, wiki).contradictions
+        if contradictions_file
+        else ()
+    )
+    corruption = plant(
+        wiki,
+        name=str(wiki_root),
+        seeds=seeds,
+        faults_per_type=faults_per_type,
+        contradictions=contradictions,
+    )
     if not corruption.key.faults:
         raise CheckError(
             f"nowhere to plant a fault in {wiki_root}: no Article that links to a Raw Source has "
-            "a sentence or Disputed block to change"
+            "a sentence to change"
         )
-    with tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary:
-        copies: dict[str, Wiki] = {}
-        for copy, changed in (("corrupted", corruption.articles), ("clean", {})):
-            root = Path(temporary) / copy
+    run = run_key(
+        providers,
+        "bench",
+        str(wiki_root.resolve()),
+        str(output_dir.resolve()),
+        [(article.path, article.text) for article in wiki.articles],
+        [(raw.path, raw.text) for raw in wiki.raw_sources],
+        [(seed, sorted(changed.items())) for seed, changed in corruption.articles.items()],
+        corruption.key,
+        faults_per_type,
+        list(retrieval),
+        cases,
+        (baseline.name, baseline.version) if baseline else None,
+    )
+    if checkpoint_file(cache, run).exists():
+        progress.interrupted_run_found()
+    with (
+        tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary,
+        ExitStack() as resumable,
+    ):
+
+        def copied_to(folder: str, changed: Mapping[str, str]) -> Wiki:
+            root = Path(temporary) / folder
             copy_wiki(wiki_root, layout, root, changed)
-            copies[copy] = load_wiki(root, layout)
+            return load_wiki(root, layout)
+
+        corrupted = {
+            seed: copied_to(f"corrupted-{seed}", changed)
+            for seed, changed in corruption.articles.items()
+        }
+        clean = copied_to("clean", {})
+        copies = [*corrupted.values(), clean]
         if confirm is not None:
-            estimates = [
-                _estimate(copied, mode, ALL_ARTICLES)
-                for mode in retrieval
-                for copied in copies.values()
-            ]
-            expected = Estimate(
-                articles=sum(each.articles for each in estimates),
-                claims=sum(each.claims for each in estimates),
-                calls=tuple(call for each in estimates for call in each.calls)
-                + tuple(
-                    call
-                    for mode in retrieval
-                    for copied in copies.values()
-                    if baseline
-                    for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
-                ),
-            )
+            expected = _bench_estimate(copies, retrieval, baseline, cases, concurrency)
             if not confirm(expected):
                 return None
+        providers.require_ready()
 
+        checkpoints = resumable.enter_context(_resumable(cache, run))
+
+        # First, since it is quick: a problem with the judge shows before the long part.
+        labels: JudgeScore | None = None
+        if cases:
+            judging("Labeled Claims")
+            labels = _judge_cases(
+                cases, providers.llm, progress, checkpoints.part("labels"), concurrency
+            )
+            tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
+            write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
+
+        settings = {
+            mode: _RunSettings(
+                providers=providers,
+                progress=progress,
+                retrieval=mode,
+                cache_dir=Path(temporary) / "cache",
+                embeddings_dir=cache,
+                concurrency=concurrency,
+            )
+            for mode in retrieval
+        }
         structural: Check = StructuralCheck()
         runs: list[BenchRun] = []
+
+        def judged(copy: str, copied: Wiki, folder: str, mode: RetrievalMode) -> FindingsDocument:
+            judging(f"{copy}, {mode_name(mode)}")
+            document = _judge(
+                copied,
+                name=f"{wiki_root} ({copy})",
+                settings=settings[mode],
+                checkpoints=checkpoints.part(f"{mode.value}/{folder}"),
+            )
+            findings = (*structural.run(copied), *document.findings)
+            document = document.model_copy(update={"findings": findings})
+            write_report(document, output_dir / mode.value / folder)
+            return document
+
         for mode in retrieval:
-            documents: dict[str, FindingsDocument] = {}
-            for copy, copied in copies.items():
-                judging(f"{copy} copy, {mode.value.replace('_', ' ')}")
-                judged = _judge(
+            documents = {
+                seed: judged(
+                    _copy_name(seed, seeds),
                     copied,
-                    name=f"{wiki_root} ({copy} copy)",
-                    providers=providers,
-                    progress=progress,
-                    retrieval=mode,
-                    cache_dir=Path(temporary) / "cache",
-                    embeddings_dir=default_cache_dir(),
-                    selection=ALL_ARTICLES,
+                    f"seed-{seed}/corrupted" if len(seeds) > 1 else "corrupted",
+                    mode,
                 )
-                findings = (*structural.run(copied), *judged.findings)
-                documents[copy] = judged.model_copy(update={"findings": findings})
-                write_report(documents[copy], output_dir / mode.value / copy)
+                for seed, copied in corrupted.items()
+            }
+            on_clean = judged(_UNMODIFIED_COPY, clean, "clean", mode)
+            scores, faults = score(corruption.key, corrupted, documents)
+            usages = [each.usage for each in (*documents.values(), on_clean) if each.usage]
             runs.append(
                 BenchRun(
                     retrieval=mode,
-                    scores=score(
-                        corruption.key, copies["corrupted"], documents["corrupted"].findings
-                    ),
-                    clean=score_clean(documents["clean"]),
-                    usage=_together([each.usage for each in documents.values() if each.usage]),
+                    scores=scores,
+                    faults=faults,
+                    clean=score_clean(on_clean),
+                    usage=_together(usages),
                 )
             )
         results = BenchResults(
             wiki=str(wiki_root),
             model=providers.llm.name,
-            seed=seed,
+            extraction_model=providers.extractor.name,
+            seeds=tuple(seeds),
             faults_per_type=faults_per_type,
             runs=tuple(runs),
             labels=labels,
@@ -461,12 +735,11 @@ def bench(
                         "baseline": _run_baseline(
                             baseline,
                             corruption.key,
-                            copies,
-                            providers=providers,
-                            progress=progress,
+                            corrupted,
+                            clean,
+                            settings=settings[each.retrieval],
                             judging=judging,
-                            retrieval=each.retrieval,
-                            cache_dir=Path(temporary) / "cache",
+                            checkpoints=checkpoints.part(f"baseline {each.retrieval.value}"),
                         )
                     }
                 )
