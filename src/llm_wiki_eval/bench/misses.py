@@ -6,8 +6,8 @@ from enum import StrEnum
 
 from llm_wiki_eval.bench.answer_key import FaultType, PlantedFault
 from llm_wiki_eval.bench.inject import CITIES
-from llm_wiki_eval.bench.sentences import line_spans
 from llm_wiki_eval.core import FindingsDocument, MisattributedClaim
+from llm_wiki_eval.wiki.sentences import line_spans
 
 
 class LostAt(StrEnum):

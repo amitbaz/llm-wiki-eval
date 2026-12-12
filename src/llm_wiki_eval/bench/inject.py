@@ -18,16 +18,16 @@ from itertools import product
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.contradictions import Contradiction, sentence_before
-from llm_wiki_eval.bench.sentences import (
+from llm_wiki_eval.checks import articles_to_judge
+from llm_wiki_eval.core import Location
+from llm_wiki_eval.wiki import Article, Wiki
+from llm_wiki_eval.wiki.sentences import (
     Sentence,
     in_quotation,
     mask_code,
     mask_links,
     sentences,
 )
-from llm_wiki_eval.checks import articles_to_judge
-from llm_wiki_eval.core import Location
-from llm_wiki_eval.wiki import Article, Wiki
 
 _LITERAL_RE = re.compile(
     r"(?<![\w.,\-/#])(?:v(?=\d+\.))?"

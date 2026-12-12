@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Protocol
 
-from llm_wiki_eval.bench.sentences import sentences
 from llm_wiki_eval.checks import Checkpoints, Progress, articles_to_judge
 from llm_wiki_eval.core import LLM, LLMCall
 from llm_wiki_eval.retrieval import Retriever
 from llm_wiki_eval.wiki import RawSource, Wiki
+from llm_wiki_eval.wiki.sentences import sentences
 
 
 class Baseline(Protocol):
