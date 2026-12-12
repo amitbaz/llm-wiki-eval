@@ -34,6 +34,8 @@ with it: `uv run --extra baselines pytest`.
 4. If users will notice the change, add a line under `## Unreleased` in
    [CHANGELOG.md](CHANGELOG.md), below one of these headings: `### Added`, `### Changed`, `### Fixed`
    or `### Removed`. Start a breaking change with "**Breaking:**" and say what users must do.
+   The `changelog` job fails without a change to this file. If users won't notice your change, ask a
+   maintainer to add the `skip-changelog` label.
 
 Use the terms in [GLOSSARY.md](GLOSSARY.md) in code and docs. Record decisions that are hard to
 reverse in [docs/adr/](docs/adr).
