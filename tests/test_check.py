@@ -324,6 +324,28 @@ def test_reports_a_broken_body_link_into_raw(make_wiki: MakeWiki, tmp_path: Path
     ]
 
 
+def test_reports_broken_raw_links_with_brackets_or_in_angle_brackets(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/colour.md": (
+                "# Colour\n\n> Raw: <../notes/out.md>\n\n"
+                "Blue, per <../raw/gone.md>.\nSmall, per [gone](../raw/gone(1).md).\n"
+            ),
+        }
+    )
+    out = tmp_path / "out"
+
+    check(wiki, output_dir=out)
+
+    assert [(f["defect"], f["location"]["line"], f["evidence"]) for f in findings_in(out)] == [
+        ("raw_link_outside_raw", 3, "<../notes/out.md>"),
+        ("broken_raw_link", 5, "<../raw/gone.md>"),
+        ("broken_raw_link", 6, "../raw/gone(1).md"),
+    ]
+
+
 def test_a_frontmatter_wikilink_to_a_raw_source_is_a_raw_link(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:

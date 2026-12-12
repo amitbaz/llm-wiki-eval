@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from conftest import RAW, MakeWiki
 
 from llm_wiki_eval.wiki import StatusKind, load_wiki
@@ -158,4 +159,168 @@ def test_a_status_block_under_the_metadata_header_or_code_annotates_nothing(
     assert [(block.lines, block.annotated) for block in article_read.status_blocks] == [
         ((5, 6), None),
         ((11, 12), None),
+    ]
+
+
+def links_in(make_wiki: MakeWiki, article: str) -> list[str]:
+    """The Raw Links of an Article, as written, in a Wiki with the Raw Source `raw/a.md`."""
+    wiki = make_wiki({"wiki/colour.md": article, "raw/a.md": RAW})
+    [found] = load_wiki(wiki).articles
+    return [link.target for link in found.raw_links]
+
+
+@pytest.mark.parametrize("link", ["[a](../raw/a.md)", "[[a]]"])
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "Text.\n\n    {}\n",
+        "Text.\n\n\t{}\n",
+        "- Item\n\n      {}\n",
+        "- Item\n\n  ```\n  {}\n  ```\n",
+        "<!-- {} -->\n",
+        "Text <!-- {} --> text.\n",
+        "Text <!-- one\n{}\ntwo --> text.\n",
+        "<!--\n\n{}\n\n-->\n",
+        "> <!--\n>\n> {}\n>\n> -->\n",
+        "<!-- never closed\n\n{}\n",
+    ],
+)
+def test_links_in_code_blocks_and_html_comments_are_not_raw_links(
+    make_wiki: MakeWiki, hidden: str, link: str
+) -> None:
+    assert links_in(make_wiki, "# Colour\n\n" + hidden.format(link)) == []
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [
+        "- Item\n\n    {}\n",
+        "- Item\n    - {}\n",
+        "Text\n    {}\n",
+        "Open with `<!--` and {} close with `-->`.\n",
+        "```\n<!--\n```\n\n{}\n\n```\n-->\n```\n",
+        "- ```\n  <!--\n  ```\n\n{}\n\n<!-- note -->\n",
+        "<!-- before --> {} <!-- after -->\n",
+        "A stray <!-- opener.\n\n{}\n\n<!-- note -->\n",
+    ],
+)
+@pytest.mark.parametrize(
+    ("link", "target"), [("[a](../raw/a.md)", "../raw/a.md"), ("[[a]]", "[[a]]")]
+)
+def test_links_beside_code_and_html_comments_are_raw_links(
+    make_wiki: MakeWiki, shown: str, link: str, target: str
+) -> None:
+    assert links_in(make_wiki, "# Colour\n\n" + shown.format(link)) == [target]
+
+
+def test_html_comments_and_code_do_not_shift_the_lines_of_raw_links(make_wiki: MakeWiki) -> None:
+    article = "---\ntags:\n    - '[[a]]'\n---\n# C\n\n<!-- one\ntwo -->\n\n    code\n\n[[a]]\n"
+    wiki = make_wiki({"wiki/colour.md": article, "raw/a.md": RAW})
+
+    [found] = load_wiki(wiki).articles
+
+    assert [link.line for link in found.raw_links] == [3, 12]
+
+
+def test_a_commented_out_raw_field_link_is_not_a_raw_link(make_wiki: MakeWiki) -> None:
+    header = "> Raw: <!-- [old](../raw/old.md) --> [a](../raw/a.md)\n"
+
+    assert links_in(make_wiki, "# Colour\n\n" + header) == ["../raw/a.md"]
+
+
+@pytest.mark.parametrize(
+    ("article", "raw_source"),
+    [
+        ("[a](../raw/a(1).md)", "raw/a(1).md"),
+        ("[a](../raw/a(b(1)).md)", "raw/a(b(1)).md"),
+        ('[a](../raw/a(1).md "Title (old)")', "raw/a(1).md"),
+        ("([a](../raw/a.md))", "raw/a.md"),
+        ("([a](../raw/a(1).md#top))", "raw/a(1).md"),
+        ("[a](<../raw/a(1).md>)", "raw/a(1).md"),
+        ("[a][1]\n\n[1]: ../raw/a(1).md", "raw/a(1).md"),
+        ("<../raw/a.md>", "raw/a.md"),
+        ("</raw/a(1).md#top>", "raw/a(1).md"),
+        ("> Raw: [a](../raw/a(b(1)).md)", "raw/a(b(1)).md"),
+        ("> Raw: <../raw/a.md>", "raw/a.md"),
+        ("> Raw: </raw/a.md>", "raw/a.md"),
+        ("> Raw: [a](<../raw/a(1).md>)", "raw/a(1).md"),
+        ("> Raw: [a](<../raw/a.md>)", "raw/a.md"),
+        ("[^1]: ([a](../raw/a.md))", "raw/a.md"),
+    ],
+)
+def test_path_links_with_brackets_or_in_angle_brackets_are_raw_links(
+    make_wiki: MakeWiki, article: str, raw_source: str
+) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/colour.md": f"# Colour\n\n{article}\n",
+            "raw/a.md": RAW,
+            "raw/a(1).md": RAW,
+            "raw/a(b(1)).md": RAW,
+        }
+    )
+
+    assert raw_sources_of(wiki, "wiki/colour.md") == [raw_source]
+
+
+def test_a_raw_field_gives_every_link_it_holds(make_wiki: MakeWiki) -> None:
+    field = "> Raw: [a](../raw/a.md); [b](../raw/b(1).md); <../raw/c.md>\n"
+    wiki = make_wiki(
+        {
+            "wiki/colour.md": "# Colour\n\n" + field,
+            "raw/a.md": RAW,
+            "raw/b(1).md": RAW,
+            "raw/c.md": RAW,
+        }
+    )
+
+    assert raw_sources_of(wiki, "wiki/colour.md") == ["raw/a.md", "raw/b(1).md", "raw/c.md"]
+
+
+def test_frontmatter_paths_may_hold_brackets(make_wiki: MakeWiki) -> None:
+    article = "---\nsource: raw/a(1).md\nsources: [../raw/a(b(1)).md, 'raw/a.md']\n---\n# Colour\n"
+    wiki = make_wiki(
+        {
+            "wiki/colour.md": article,
+            "raw/a.md": RAW,
+            "raw/a(1).md": RAW,
+            "raw/a(b(1)).md": RAW,
+        }
+    )
+
+    assert raw_sources_of(wiki, "wiki/colour.md") == ["raw/a(1).md", "raw/a(b(1)).md", "raw/a.md"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<https://example.com/raw/a.md>",
+        "> Raw: <https://example.com/raw/a.md>",
+        "`<../raw/a.md>`",
+        "<em>raw/a.md</em>",
+        r"[a](../raw/a\(1\).md)",
+    ],
+)
+def test_other_text_in_angle_brackets_and_escaped_brackets_are_not_raw_links(
+    make_wiki: MakeWiki, text: str
+) -> None:
+    assert links_in(make_wiki, f"# Colour\n\n{text}\n") == []
+
+
+def test_the_index_reads_links_as_articles_do(make_wiki: MakeWiki) -> None:
+    index = (
+        "# Index\n\n<!-- [old](old.md) -->\n\n    [code](code.md)\n\n"
+        "- <colour.md>\n- [Size](size(1).md)\n- [Gone](gone(1).md)\n"
+    )
+    wiki = make_wiki(
+        {"wiki/index.md": index, "wiki/colour.md": "# Colour\n", "wiki/size(1).md": "# Size\n"}
+    )
+
+    found = load_wiki(wiki).index
+
+    assert found is not None
+    assert [(entry.target, entry.line, entry.article) for entry in found.entries] == [
+        ("<colour.md>", 7, "wiki/colour.md"),
+        ("size(1).md", 8, "wiki/size(1).md"),
+        ("gone(1).md", 9, None),
     ]

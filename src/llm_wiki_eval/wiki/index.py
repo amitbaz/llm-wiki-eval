@@ -10,9 +10,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from llm_wiki_eval.wiki.document import prose_lines
 from llm_wiki_eval.wiki.files import NOT_ARTICLES, read_markdown
-from llm_wiki_eval.wiki.links import WIKILINK_RE, markdown_file_of, path_links, without_code
+from llm_wiki_eval.wiki.links import (
+    WIKILINK_RE,
+    link_lines,
+    markdown_file_of,
+    path_links,
+    without_code,
+)
 
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _SEPARATOR_CELL_RE = re.compile(r"^:?-+:?$")
@@ -92,7 +97,7 @@ def load_index(root: Path, wiki_dir: Path, articles: list[str]) -> Index | None:
     finder = _ArticleFinder(root, wiki_dir, articles)
     entries: list[IndexEntry] = []
     updated_column: int | None = None
-    for number, line in prose_lines(read_markdown(path)):
+    for number, line in link_lines(read_markdown(path)):
         cells = _cells(line)
         if cells is None:
             updated_column = None
