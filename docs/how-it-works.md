@@ -156,13 +156,17 @@ Articles that get judged, at most one per sentence:
 | Swapped literal | A number or date from the Raw Sources becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim, literal not in Raw Sources |
 | Invented claim | A sentence naming a city the Wiki never mentions is added | Unsupported Claim |
 | Negated claim | A "not" is added or removed | Unsupported Claim |
-| Removed Disputed block | A `Status: Disputed` block is deleted, in an Article with two or more Raw Sources | Blended Contradiction |
+| Blended contradiction | A statement that one linked Raw Source supports and another contradicts is added, from a file a human has verified | Blended Contradiction |
 
 A Finding catches a fault when it is of a type in that row and its Article text overlaps the changed
-words. For a removed block, it must overlap the statement the block was about.
+words or the added sentence.
 
-**Recall** is the share of the faults caught. Not every removed block can be caught: one is removed
-wherever it covers a statement, whether or not that statement alone contradicts a Raw Source.
+Code can't write a contradiction, so `bench` takes them from the
+[contradictions file](reference.md#contradictions-file)
+([ADR 0010](adr/0010-planted-contradictions-from-a-verified-file.md)). Without one, none is planted and
+this type is shown as `n/a`.
+
+**Recall** is the share of the faults caught.
 
 **Precision** is the share of the Findings in that row that are on a fault of that type. Findings on
 another type's fault are left out, and the rest are false alarms. Two things make it look worse than
@@ -182,13 +186,16 @@ For each missed fault, code compares the changed sentence with the Claims quoted
 Claim, the Claims left out what was planted, or the judge accepted a Claim that holds it. No LLM is
 asked, so some misses are marked as unclear: the Claim may say the same in other words, or its quote
 was not found in the Article. A miss is marked as not judged when a broken LLM answer left the Article
-or a Claim from the sentence without a Verdict. A missed removed block is also unclear if any Claim was taken from its
-statement, since nothing shows which part of it was disputed.
+or a Claim from the sentence without a Verdict. A missed contradiction is also unclear unless a Claim
+has every word of the statement, since nothing shows on which part of it the Raw Sources disagree.
 
 ### Several seeds
 
 Each seed plants its faults in a copy of its own, and the scores count the faults and Findings of all
 copies together. The unmodified copy is the same for every seed, so it is judged once.
+
+Contradictions are planted once, in the copy of the lowest seed. Planting them again for every seed
+would count the same statement several times.
 
 ### Comparing two Benchmarks
 
@@ -220,7 +227,7 @@ a fault is scored as an answer of its own, against the passages the retrieval mo
 score below 1.0 flags the sentence.
 
 - A flagged sentence that overlaps a swapped literal, invented claim or negated claim catches it.
-- Removed Disputed blocks are shown as `n/a`, because Ragas can't report that sources disagree. A
+- Blended contradictions are shown as `n/a`, because Ragas can't report that sources disagree. A
   flagged sentence there is neither a catch nor a false alarm.
 - Any other flagged sentence is a false alarm, and counts against all three types.
 - On the unmodified copy, the false alarm rate is per sentence, not per Claim.

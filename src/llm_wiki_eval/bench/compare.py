@@ -118,8 +118,8 @@ def _require_same_faults(
         )
     else:
         reason = (
-            "the seeds are the same, so the Wiki or the way faults are planted has changed "
-            "in between"
+            "the seeds are the same, so the Wiki, the contradictions file or the way faults are "
+            "planted has changed in between"
         )
     raise ComparisonError(
         f"the two results have different Planted Faults, so they can't be compared: {reason} "

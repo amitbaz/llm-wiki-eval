@@ -44,6 +44,7 @@ from llm_wiki_eval.cli.wording import (
     dollars,
     duration_text,
     elapsed,
+    fault_counts,
     percent,
     raw_sources_text,
     tokens,
@@ -474,8 +475,7 @@ def _fault_table(run: BenchRun, *, with_bar: bool) -> Table:
     for fault_type, score in run.scores.items():
         cells: list[str | Text] = [
             FAULT_NAMES[fault_type],
-            str(score.planted),
-            str(score.caught),
+            *fault_counts(score),
             percent(score.recall),
         ]
         if with_bar:

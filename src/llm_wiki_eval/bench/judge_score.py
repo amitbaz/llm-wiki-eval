@@ -11,7 +11,8 @@ from typing import Literal
 
 from pydantic import computed_field
 
-from llm_wiki_eval.bench.labels import Evidence, LabelsDocument
+from llm_wiki_eval.bench.entries import Evidence
+from llm_wiki_eval.bench.labels import LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     CallTexts,

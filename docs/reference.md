@@ -72,9 +72,18 @@ It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--wiki-dir`, `-
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
-| `--faults-per-type` | `10` | Planted Faults of each type, fewer if the Wiki has no room |
+| `--faults-per-type` | `10` | Planted Faults of each type except blended contradictions, fewer if the Wiki has no room |
 | `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
 | `--labels` | none | Labels file to [compare the judge with](#labels-judge) |
+| `--contradictions` | none | [Contradictions file](#contradictions-file) to plant from, all of it, once |
+
+### `contradictions validate`
+
+Checks a [contradictions file](#contradictions-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
+
+```sh
+uv run llm-wiki-eval contradictions validate [options] wiki_root contradictions_file
+```
 
 ### `compare`
 
@@ -130,7 +139,8 @@ uv run llm-wiki-eval cache clear
 ### Terminal output
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
-live. `compare` and `labels validate` always print plain text. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
+live. `compare` and the `validate` actions always print plain text. Below 80 columns the side panel is
+left out. `bench` needs more room for it: 82 columns, or 99
 with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
 run the command again. `--help` has no panels.
 
@@ -142,8 +152,8 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | Status | Meaning |
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
-| 1 | The estimate was not confirmed, or `labels validate` found a file not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels file refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
+| 1 | The estimate was not confirmed, or `labels validate` or `contradictions validate` found a file not valid |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, a labels or contradictions file refused by `bench` or `labels judge`, two results `compare` refuses, or a provider error |
 
 ## Findings
 
@@ -303,6 +313,40 @@ A JSON file with `schema_version` (`1`) and `labels`, a list of at least one lab
 | `verified_by` | `"human"` once a person has verified the label, otherwise null |
 
 Unknown fields are refused.
+
+## Contradictions file
+
+A JSON file with `schema_version` (`1`) and `contradictions`, a list of at least one entry:
+
+```json
+{
+  "schema_version": 1,
+  "contradictions": [
+    {
+      "statement": "The lid is painted green.",
+      "article": "wiki/press/alpha.md",
+      "after": "The trays are emptied weekly.",
+      "supported_by": { "raw_source": "raw/press/one.md", "quote": "a green lid" },
+      "contradicted_by": { "raw_source": "raw/press/two.md", "quote": "The lid is grey" },
+      "proposed_by": { "model": "some-model-1", "agent": "codex" },
+      "verified_by": null
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `statement` | The sentence to plant, on one line. It must not name its Raw Source or already be in the Article, and can be given only once per Article |
+| `article` | The Article's path from the project folder |
+| `after` | Text that is in the Article once, character for character. The statement goes right after it, so it must end where a sentence of a paragraph or list item ends, and no `Status:` block may cover it |
+| `supported_by`, `contradicted_by` | The `raw_source` on each side and a `quote` from it, character for character. They must be two Raw Sources the Article links to |
+| `proposed_by` | The `model` and `agent` that proposed the entry, and optionally its `effort` |
+| `verified_by` | `"human"` once a person has verified the entry, otherwise null |
+
+Unknown fields are refused. `bench` also refuses entries no human has verified;
+`contradictions validate` only counts them. Code finds a Raw Source's file name in a statement, but
+not other ways to name it, so check for those yourself.
 
 ## Cache
 

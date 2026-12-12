@@ -15,7 +15,14 @@ from llm_wiki_eval.bench.compare import (
     compare_results,
     read_results,
 )
+from llm_wiki_eval.bench.contradictions import (
+    ContradictionsDocument,
+    InvalidContradictionsError,
+    read_contradictions,
+    unverified_contradictions,
+)
 from llm_wiki_eval.bench.copy import copy_wiki
+from llm_wiki_eval.bench.entries import InvalidEntriesError
 from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.judge_report import (
     JUDGE_REPORT,
@@ -64,11 +71,14 @@ __all__ = [
     "Change",
     "CleanScore",
     "ComparisonError",
+    "ContradictionsDocument",
     "Corruption",
     "Detection",
     "FaultOutcome",
     "FaultScore",
     "FaultType",
+    "InvalidContradictionsError",
+    "InvalidEntriesError",
     "InvalidLabelsError",
     "JudgeCase",
     "JudgeResults",
@@ -86,6 +96,7 @@ __all__ = [
     "labeled_cases",
     "plant",
     "ragas_baseline",
+    "read_contradictions",
     "read_labels",
     "read_results",
     "render_judge_results",
@@ -94,5 +105,6 @@ __all__ = [
     "score_baseline",
     "score_clean",
     "score_judge",
+    "unverified_contradictions",
     "unverified_labels",
 ]
