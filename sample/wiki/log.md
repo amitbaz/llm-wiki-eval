@@ -83,3 +83,42 @@
 - Raw: raw/earthquakes/what-earthquake-and-what-causes-them-happen.md
 - Raw: raw/earthquakes/what-depth-do-earthquakes-occur-what-significance-depth.md
 - Raw: raw/earthquakes/can-ground-open-during-earthquake.md
+
+## [2026-12-12] ingest | The December 2024 Rate Cut
+- Disposition: New
+- Raw: raw/monetary-policy/2024-12-18-fomc-statement.md
+- Raw: raw/monetary-policy/2024-12-18-chair-press-conference-transcript.md
+
+## [2026-12-12] ingest | Federal Funds Rate Decisions
+- Disposition: New
+- Raw: raw/monetary-policy/2024-09-18-fomc-statement.md
+- Raw: raw/monetary-policy/2024-11-07-fomc-statement.md
+- Raw: raw/monetary-policy/2024-12-18-fomc-statement.md
+- Raw: raw/monetary-policy/2025-12-10-fomc-statement.md
+- Raw: raw/monetary-policy/2024-12-18-chair-press-conference-transcript.md
+
+## [2026-12-12] ingest | Inflation in 2024
+- Disposition: New
+- Raw: raw/monetary-policy/2024-09-18-chair-press-conference-transcript.md
+- Raw: raw/monetary-policy/2024-12-18-chair-press-conference-transcript.md
+
+## [2026-12-12] ingest | The Labor Market in 2024
+- Disposition: New
+- Raw: raw/monetary-policy/2024-09-18-chair-press-conference-transcript.md
+- Raw: raw/monetary-policy/2024-12-18-chair-press-conference-transcript.md
+- Raw: raw/monetary-policy/2024-12-18-fomc-statement.md
+
+## [2026-12-12] ingest | Longer-Run Goals and Strategy
+- Disposition: New
+- Raw: raw/monetary-policy/2024-01-30-longer-run-goals-statement.md
+- Raw: raw/monetary-policy/2026-01-27-longer-run-goals-statement.md
+
+## [2026-12-12] ingest | The Neutral Rate
+- Disposition: New
+- Raw: raw/monetary-policy/2024-09-18-chair-press-conference-transcript.md
+- Raw: raw/monetary-policy/2024-12-18-chair-press-conference-transcript.md
+
+## [2026-12-12] ingest | The September 2024 Rate Cut
+- Disposition: New
+- Raw: raw/monetary-policy/2024-09-18-fomc-statement.md
+- Raw: raw/monetary-policy/2024-09-18-chair-press-conference-transcript.md

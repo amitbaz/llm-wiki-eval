@@ -34,3 +34,10 @@ The Federal Reserve's interest rate decisions and strategy, compiled from FOMC s
 
 | Article | Summary | Updated |
 |---------|---------|---------|
+| [The December 2024 Rate Cut](monetary-policy/december-2024-rate-cut.md) | On December 18, 2024 the FOMC cut its policy rate by ¼ percentage point, to 4¼-4½ percent, and signaled that further cuts would come more slowly | 2026-12-12 |
+| [Federal Funds Rate Decisions](monetary-policy/federal-funds-rate-decisions.md) | The Federal Open Market Committee (FOMC) sets a target range for the federal funds rate | 2026-12-12 |
+| [Inflation in 2024](monetary-policy/inflation-in-2024.md) | By late 2024 inflation was far below its peak but still above the Fed's 2 percent goal, and progress had slowed | 2026-12-12 |
+| [The Labor Market in 2024](monetary-policy/labor-market-in-2024.md) | The U.S. labor market cooled during 2024 from an overheated state to one the Fed still called solid | 2026-12-12 |
+| [Longer-Run Goals and Strategy](monetary-policy/longer-run-goals-and-strategy.md) | The FOMC publishes a statement of its longer-run goals and strategy, first adopted on January 24, 2012 and reviewed each January | 2026-12-12 |
+| [The Neutral Rate](monetary-policy/neutral-rate.md) | The neutral rate is the level of the policy rate that neither restrains nor stimulates the economy | 2026-12-12 |
+| [The September 2024 Rate Cut](monetary-policy/september-2024-rate-cut.md) | On September 18, 2024 the FOMC lowered its policy rate by ½ percentage point, to 4¾ percent to 5 percent | 2026-12-12 |
