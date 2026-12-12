@@ -80,8 +80,8 @@ def describe_estimate(estimate: Estimate, model: str) -> str:
             "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
             f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
             f"  Assumed: {COMPARATIVE_SHARE:.0%} of the Claims in an Article with two or more "
-            "linked Raw Sources compare them, each in one LLM call with the whole text of all of "
-            "them.",
+            "linked Raw Sources are Comparative Claims, each taking one LLM call with the whole "
+            "text of all of them.",
         ]
     )
 

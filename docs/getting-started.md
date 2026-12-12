@@ -117,7 +117,8 @@ Before any LLM call, it prints an estimate and asks:
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
 │ more LLM calls plus one per linked Raw Source.                               │
 │ Assumed: 15% of the Claims in an Article with two or more linked Raw Sources │
-│ compare them, each in one LLM call with the whole text of all of them.       │
+│ are Comparative Claims, each taking one LLM call with the whole text of all  │
+│ of them.                                                                     │
 │ Claims guessed from sentences, before extraction.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Judge these Articles? [y/N]

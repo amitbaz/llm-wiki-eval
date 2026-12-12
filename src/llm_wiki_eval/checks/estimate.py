@@ -117,8 +117,8 @@ def estimate(
 
     `passage_chars` gives the most characters of a Raw Source any other Claim is judged against.
     """
-    whole = {raw.path: len(raw.text) for raw in wiki.raw_sources}
-    sizes = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
+    whole_chars = {raw.path: len(raw.text) for raw in wiki.raw_sources}
+    judged_chars = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
     to_judge = articles_to_judge(wiki, selection)
     calls: list[LLMCall] = []
     claims = 0
@@ -133,14 +133,15 @@ def estimate(
         )
         claim_chars = len(article.text) // max(expected, 1)
         comparative = math.ceil(expected * COMPARATIVE_SHARE) if len(linked) > 1 else 0
-        compared_chars = COMPARE_PROMPT_CHARS + claim_chars + sum(whole[path] for path in linked)
+        all_chars = sum(whole_chars[path] for path in linked)
+        compared_chars = COMPARE_PROMPT_CHARS + claim_chars + all_chars
         calls.extend(
             LLMCall(input_tokens=expected_tokens(compared_chars), output_tokens=VERDICT_TOKENS)
             for _ in range(comparative)
         )
         calls.extend(
             LLMCall(
-                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + sizes[path]),
+                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + judged_chars[path]),
                 output_tokens=VERDICT_TOKENS,
             )
             for _ in range(expected - comparative)

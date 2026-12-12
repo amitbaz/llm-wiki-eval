@@ -224,6 +224,17 @@ def test_estimate_expects_some_claims_to_compare_two_linked_raw_sources(
     assert sum(call.input_tokens > both_whole for call in estimate.calls) == 5
 
 
+def test_estimate_expects_no_comparison_with_one_linked_raw_source(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({"wiki/alpha.md": LINKED.format(title="Alpha"), "raw/here.md": LONG_RAW})
+
+    estimate = estimate_of(wiki, tmp_path / "out")
+
+    assert len(estimate.calls) == 1 + 3
+    assert all(call.input_tokens < len(LONG_RAW) // 4 for call in estimate.calls)
+
+
 def test_judge_prompt_size_is_on_record() -> None:
     """The estimate counts DeepEval's prompt at this size; a DeepEval upgrade may change it."""
     prompts: list[str] = []

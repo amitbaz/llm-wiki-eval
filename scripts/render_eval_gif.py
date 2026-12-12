@@ -37,21 +37,24 @@ LINE_ARMS = {
 
 def replay() -> None:
     """The run as `eval sample` draws it, with its waits cut short."""
-    from llm_wiki_eval.checks import Estimate
+    from llm_wiki_eval.checks import ALL_ARTICLES, estimate
     from llm_wiki_eval.cli.dashboard import (
         LiveProgress,
         show_estimate,
         show_evaluation,
         terminal,
     )
-    from llm_wiki_eval.core import FindingsDocument, LLMCall
+    from llm_wiki_eval.core import FindingsDocument
+    from llm_wiki_eval.retrieval import largest_passage
+    from llm_wiki_eval.wiki import load_wiki
 
     console = terminal(sys.stdout)
     recorded = ROOT / "docs/results/sample-report/findings.json"
     document = FindingsDocument.model_validate_json(recorded.read_text(encoding="utf-8"))
     assert console and document.usage and document.model
-    # The estimate in docs/how-to/control-eval-cost.md: 1.5M input and 49K output tokens.
-    estimate = Estimate(articles=6, claims=303, calls=(LLMCall(2666, 86),) * 564)
+    expected = estimate(
+        load_wiki(ROOT / "sample"), ALL_ARTICLES, lambda raw: largest_passage(raw.text)
+    )
 
     def say(text: str, seconds: float) -> None:
         print(text, end="", flush=True)
@@ -61,7 +64,7 @@ def replay() -> None:
     for letter in "llm-wiki-eval eval sample":
         say(letter, 0.04)
     say("\n", 0.3)
-    show_estimate(console, estimate, document.model)
+    show_estimate(console, expected, document.model)
     say("Judge these Articles? [y/N] ", 1.8)
     say("y\n", 0.4)
     with LiveProgress(console, "eval sample") as progress:
@@ -80,7 +83,7 @@ def replay() -> None:
         "eval sample",
         document,
         document.usage,
-        estimate,
+        expected,
         document.model,
         Path("llm-wiki-eval-report/report.md"),
     )

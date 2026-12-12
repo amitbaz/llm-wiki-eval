@@ -13,9 +13,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
-- The cost estimate of `eval` and `bench` now allows for Claims that compare several linked Raw
-  Sources, which are judged against their whole text. For the sample wiki it says about $0.17 instead
-  of $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
+- The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
+  against the whole text of all linked Raw Sources. For the sample wiki it says about $0.17 instead of
+  $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
 
 ## 0.1.0 - 2026-12-12
 
