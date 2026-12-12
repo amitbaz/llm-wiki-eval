@@ -14,6 +14,7 @@ from llm_wiki_eval.core import (
     MisattributedClaim,
     NotJudgedClaim,
     NotJudgedReason,
+    ProducedBy,
     RetrievalMode,
     SourceVerdict,
     StructuralDefect,
@@ -209,9 +210,19 @@ def _coverage(document: FindingsDocument) -> str:
     return "\n".join(lines)
 
 
+def produced_by_lines(produced_by: ProducedBy) -> list[str]:
+    """Which evaluator wrote a report and when, for the lines below its title."""
+    return [
+        f"Evaluator: llm-wiki-eval {produced_by.version}",
+        f"Run started: {produced_by.started_at:%Y-%m-%d %H:%M:%S} UTC",
+    ]
+
+
 def render_markdown(document: FindingsDocument) -> str:
     count = len(document.findings)
     header = [f"Wiki: `{document.wiki}`"]
+    if document.produced_by:
+        header += produced_by_lines(document.produced_by)
     if document.model:
         header.append(f"Model: `{document.model}`")
     if document.extraction_model != document.model:

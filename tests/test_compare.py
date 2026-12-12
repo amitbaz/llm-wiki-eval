@@ -260,7 +260,7 @@ def test_refuses_files_it_cannot_compare(
         return refusal(capsys, path, good)
 
     old = refused('{"schema_version": 1, "runs": []}')
-    assert "bad.json has schema_version 1, and compare reads only 2. Run bench again" in old
+    assert "bad.json has schema_version 1, and compare reads only 2 and 3. Run bench again" in old
     assert "is not a bench.json" in refused('{"schema_version": 8, "findings": []}')
     assert "is not valid JSON" in refused("# Report")
     assert "is not a valid bench.json: " in refused('{"schema_version": 2, "runs": [{}]}')
@@ -271,3 +271,52 @@ def test_refuses_files_it_cannot_compare(
         capsys, results(tmp_path / "none.json", {}), results(tmp_path / "none.json", {})
     )
     assert "No such file" in refusal(capsys, tmp_path / "missing.json", good)
+
+
+RECORDED = Path(__file__).parents[1] / "docs" / "results"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("baseline/sample-1", "baseline/sample-2"),
+        ("baseline/sample-1", "new-extraction/sample-haiku"),
+        ("baseline/sample-1", "new-extraction/sample-sonnet"),
+        ("baseline/held-out-1", "new-extraction/held-out-haiku"),
+        ("new-extraction/sample-haiku-fixed", "extraction-fixes/sample-haiku"),
+    ],
+)
+def test_compares_results_recorded_before_they_named_their_version(
+    capsys: pytest.CaptureFixture[str], before: str, after: str
+) -> None:
+    files = [RECORDED / folder / "bench.json" for folder in (before, after)]
+    assert all("produced_by" not in json.loads(file.read_text("utf-8")) for file in files)
+
+    assert "Overall recall: " in compare(capsys, *files)
+
+
+def test_compares_an_older_result_with_a_new_one(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    new = tmp_path / "out" / "bench.json"
+    bench(
+        make_wiki(FILES),
+        providers=providers_with(SentenceLLM()),
+        output_dir=new.parent,
+        seeds=(7,),
+        faults_per_type=2,
+    )
+    document = json.loads(new.read_text("utf-8"))
+    del document["produced_by"]
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps({**document, "schema_version": 2}), encoding="utf-8")
+
+    assert "net 0 faults" in compare(capsys, old, new)
+
+
+def test_says_why_the_oldest_recorded_result_cannot_be_compared(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    oldest = RECORDED / "bench-6-articles" / "bench.json"
+
+    assert "has schema_version 1, and compare reads only 2 and 3" in refusal(capsys, oldest, oldest)

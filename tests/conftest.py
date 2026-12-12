@@ -1,8 +1,12 @@
 """Builds small hand-made fixture Wikis on disk."""
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -48,3 +52,30 @@ def cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "cache"
     monkeypatch.setenv("LLM_WIKI_EVAL_CACHE_DIR", str(path))
     return path
+
+
+class RunRecord:
+    """Checks what outputs say of the run that wrote them, which is the one in the `with` block."""
+
+    def __init__(self) -> None:
+        # Outputs give the time in whole seconds.
+        self.earliest = datetime.now(UTC).replace(microsecond=0)
+        self.latest = self.earliest
+
+    def is_in(self, document: dict[str, Any], *reports: str) -> None:
+        """The JSON document and the Markdown reports name the version and time of this run."""
+        produced_by = document["produced_by"]
+        assert produced_by["version"] == version("llm-wiki-eval")
+        started = datetime.fromisoformat(produced_by["started_at"])
+        assert started.utcoffset() == timedelta(0)
+        assert self.earliest <= started <= self.latest
+        for report in reports:
+            assert f"Evaluator: llm-wiki-eval {version('llm-wiki-eval')}\n" in report
+            assert f"Run started: {started:%Y-%m-%d %H:%M:%S} UTC\n" in report
+
+
+@contextmanager
+def recorded_run() -> Generator[RunRecord]:
+    record = RunRecord()
+    yield record
+    record.latest = datetime.now(UTC)

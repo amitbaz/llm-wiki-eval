@@ -104,8 +104,8 @@ It prints the models of each, then for each retrieval mode both files have:
 - the net change per Article and per fault type
 
 If each file has one mode, those two are compared even when the modes differ. Files are refused when
-their Planted Faults differ, or when their `schema_version` is not `2`: run `bench` again for an older
-one. The Ragas baseline is not compared.
+their Planted Faults differ, or when their `schema_version` is not `2` or `3`: run `bench` again for an
+older one. The Ragas baseline is not compared.
 
 ### `labels validate`
 
@@ -208,11 +208,22 @@ an earlier run. To keep both reports, pass a different `--output` to one of them
   a number, inline code or a negation
 - `findings.json`, for programs
 
+Every report says which version of `llm-wiki-eval` wrote it and when the run started. Markdown files say so
+at the top, and JSON files in `produced_by`:
+
+| Field of `produced_by` | Meaning |
+| --- | --- |
+| `version` | The version `llm-wiki-eval --version` prints. Code installed from between two releases has the version of the earlier one |
+| `started_at` | When the run started, in UTC, such as `2026-12-12T09:30:00Z`. For a run that was [resumed](how-to/control-eval-cost.md#resume-an-interrupted-run), when it was resumed |
+
+All files of one `bench` run have the same `produced_by`. Files from before it was recorded don't have it.
+
 Fields of `findings.json`:
 
 | Field | Meaning |
 | --- | --- |
-| `schema_version` | `8`; changes when the format breaks |
+| `schema_version` | `9`; changes when the format does |
+| `produced_by` | The version that wrote the file and when, as above |
 | `wiki` | The `wiki_root` you passed |
 | `model` | The LLM that judged; null for `check` |
 | `extraction_model` | The LLM that extracted the Claims, the same unless you passed `--extraction-model`; null for `check` |
@@ -254,9 +265,9 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | The `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
-| `answer-key.json` | Each Planted Fault: its seed, type, Article, line, and the text before and after |
+| `answer-key.json` | `schema_version` (`3`), [`produced_by`](#report-files), and each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
 | `<mode>/clean/` | The same for the unmodified copy |
 
@@ -290,7 +301,8 @@ puts the same numbers under `labels` in `bench.json`.
 
 - `judge-results.md`, to read: the summary, then each disagreement with both Verdicts, the label's
   reason and quotes and the judge's reason. The Raw Sources they were judged against are at the end.
-- `judge-results.json`, for programs: `schema_version` (`1`), `model`, `wiki`, `labels` and `ragtruth`.
+- `judge-results.json`, for programs: `schema_version` (`2`), [`produced_by`](#report-files),
+  `model`, `wiki`, `labels` and `ragtruth`.
   What was not tested is null.
 
 `labels` holds the results on Labeled Claims and `ragtruth` those on RAGTruth. They have the same

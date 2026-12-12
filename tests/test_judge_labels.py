@@ -6,7 +6,7 @@ from typing import Any
 
 import anthropic
 import pytest
-from conftest import MakeWiki, tree_hash
+from conftest import MakeWiki, recorded_run, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import main
@@ -113,6 +113,7 @@ def without_clock_and_cache(results: Any) -> Any:
     """Whether the provider still has a prompt cached depends on when a run resumes."""
     for name in ("duration_seconds", "cache_write_tokens", "cache_read_tokens"):
         del results["labels"]["usage"][name]
+    del results["produced_by"]["started_at"]
     return results
 
 
@@ -413,14 +414,17 @@ def test_bench_compares_the_judge_with_the_labels(
     labels.write_text(json.dumps({"schema_version": 1, "labels": given}), encoding="utf-8")
     out = tmp_path / "out"
 
-    status = main(
-        ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(labels), "--yes"],
-        make_providers=lambda _: providers_with(FakeLLM()),
-        make_baseline=lambda _: None,
-    )
+    with recorded_run() as run:
+        status = main(
+            ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(labels), "--yes"],
+            make_providers=lambda _: providers_with(FakeLLM()),
+            make_baseline=lambda _: None,
+        )
 
     assert status == 0
-    scored = json.loads((out / "bench.json").read_text("utf-8"))["labels"]
+    results = json.loads((out / "bench.json").read_text("utf-8"))
+    run.is_in(results, (out / "judge-results.md").read_text("utf-8"))
+    scored = results["labels"]
     assert (scored["unsupported_caught"], scored["unsupported"]) == (0, 1)
     assert (scored["supported_passed"], scored["supported"]) == (1, 1)
     assert scored["usage"]["llm_calls"] == 4
@@ -430,3 +434,11 @@ def test_bench_compares_the_judge_with_the_labels(
     assert "2 human-verified labels: 1 supported, 1 contradicted" in printed
     assert "Unsupported Claims caught: 0 of 1 (0%)" in printed
     assert "Disagreements: 1" in printed
+
+
+def test_results_say_which_version_wrote_them_and_when(judge: Run) -> None:
+    with recorded_run() as run:
+        judge(SUPPORTED_LABEL, llm=FakeLLM())
+
+    assert judge.results["schema_version"] == 2
+    run.is_in(judge.results, judge.report)

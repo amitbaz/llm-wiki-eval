@@ -39,6 +39,7 @@ from llm_wiki_eval.core import (
     LLMUsage,
     Location,
     NotJudgedClaim,
+    ProducedBy,
     SourceVerdict,
     Verdict,
 )
@@ -129,9 +130,10 @@ class JudgeScore(FrozenModel):
 
 
 class JudgeResults(FrozenModel):
-    """The contents of `judge-results.json`. Bump `schema_version` on breaking changes."""
+    """The contents of `judge-results.json`. Bump `schema_version` when the format changes."""
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
+    produced_by: ProducedBy
     model: str
     wiki: str | None = None
     """The Wiki the Labeled Claims are from; None without them."""

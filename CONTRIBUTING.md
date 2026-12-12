@@ -90,11 +90,14 @@ Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
 
 1. Create the branch `release-X.Y.Z`.
 2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`.
-3. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
+3. If extraction, search or judging changed since the last release, measure the evaluator again, as
+   [below](#measure-a-release).
+4. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
    `## Unreleased` above it. Update the version in the README's install command, and the notes in the
-   README and `docs/strengths-and-limits.md` that say which release their numbers belong to.
-4. Open a pull request and merge it once `checks` passes.
-5. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
+   README and `docs/strengths-and-limits.md` that say which release and which commit their numbers
+   describe. If you didn't measure again, they still describe the older commit: say so.
+5. Open a pull request and merge it once `checks` passes.
+6. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
    the merged commit and publish the release:
 
    ```sh
@@ -105,3 +108,30 @@ Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
    ```
 
 Never move or reuse a published tag. If a release is broken, publish a new patch version.
+
+### Measure a release
+
+The published numbers must describe the code that users install. Measuring everything costs about $5:
+
+| What | Cost | When |
+| --- | --- | --- |
+| `bench` on the sample | $2.10 | Every time |
+| RAGTruth, which tests the judge on real mistakes | $0.06 | If judging changed |
+| `bench` on the Held-out Wiki | $3.02 | For a large change only: each use wears it out |
+
+1. Commit the new version number first, so that the reports name the release. Then do steps 1 and 2 of
+   [Measure a change with a paid run](#measure-a-change-with-a-paid-run).
+2. Run what the table asks for. Build `ragtruth/selection.json` first, as
+   [its README](ragtruth/README.md) says:
+
+   ```sh
+   uv run llm-wiki-eval bench sample --seed 0 --faults-per-type 50 --concurrency 16 --labels sample/labels.json --contradictions sample/contradictions.json --output release-sample
+   uv run llm-wiki-eval labels judge --ragtruth ragtruth/selection.json --output release-ragtruth
+   uv run llm-wiki-eval bench held-out --seed 0 --faults-per-type 50 --concurrency 16 --labels held-out/labels.json --contradictions held-out/contradictions.json --output release-held-out
+   ```
+
+3. Log a Held-out run in [held-out/USES.md](held-out/USES.md), as
+   [its rules](#use-the-held-out-wiki) say.
+4. Record the results in [docs/results/](docs/results/README.md) with the commit you measured, and
+   update the numbers in the README and `docs/strengths-and-limits.md`.
+5. If extraction, search or judging changes again before the release, measure again.

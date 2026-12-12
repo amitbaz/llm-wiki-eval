@@ -273,6 +273,7 @@ def test_an_interrupted_run_resumes_in_the_labels_or_in_ragtruth(
         for score in (found["labels"], found["ragtruth"]):
             for name in ("duration_seconds", "cache_write_tokens", "cache_read_tokens"):
                 del score["usage"][name]
+        del found["produced_by"]["started_at"]
         return found
 
     make_wiki(FILES)

@@ -63,11 +63,12 @@ def an_llm(fail_after: int | None = None, name: str = "claude-haiku-5-5") -> Fak
 
 
 def findings(output_dir: Path) -> dict[str, Any]:
-    """`findings.json` without the clock reading, and without what depends on the provider still
+    """`findings.json` without the clock readings, and without what depends on the provider still
     having a prompt cached."""
     document = json.loads((output_dir / "findings.json").read_text(encoding="utf-8"))
     for value in ("duration_seconds", "cache_write_tokens", "cache_read_tokens", "cost_usd"):
         document["usage"].pop(value, None)
+    del document["produced_by"]["started_at"]
     return document
 
 

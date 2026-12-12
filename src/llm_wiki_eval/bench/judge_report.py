@@ -4,7 +4,7 @@ import re
 
 from llm_wiki_eval.bench.judge_score import Disagreement, JudgeResults, JudgeScore
 from llm_wiki_eval.core import Verdict
-from llm_wiki_eval.report import not_judged_line
+from llm_wiki_eval.report import not_judged_line, produced_by_lines
 
 JUDGE_REPORT = "judge-results.md"
 """The file name of the report."""
@@ -29,7 +29,7 @@ def describe_judge_score(score: JudgeScore) -> list[str]:
 def render_judge_results(results: JudgeResults) -> str:
     """Markdown, with a section for each set of Claims. The Raw Sources are at the end of it, each
     once however many Claims it belongs to."""
-    about = [f"Model: `{results.model}`"]
+    about = [*produced_by_lines(results.produced_by), f"Model: `{results.model}`"]
     if results.wiki is not None:
         about.insert(0, f"Wiki: `{results.wiki}`")
     blocks = ["# Judge test", "\n".join(about)]

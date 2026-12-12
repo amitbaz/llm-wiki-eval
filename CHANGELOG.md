@@ -6,6 +6,14 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Added
+
+- Every report of `check`, `eval`, `bench` and `labels judge` says which version of `llm-wiki-eval` wrote it
+  and when the run started: at the top of the Markdown files, and as `produced_by` in the JSON files. The
+  `schema_version` is now `9` in `findings.json`, `3` in `bench.json` and `answer-key.json`, and `2` in
+  `judge-results.json`. `compare` still reads a `bench.json` from 0.2.0
+  ([#91](https://github.com/amitbaz/llm-wiki-eval/issues/91)).
+
 ### Changed
 
 - **The cost estimate is no longer too low.** It expects more Claims per sentence, and counts the calls
