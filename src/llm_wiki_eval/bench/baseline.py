@@ -6,7 +6,7 @@ from typing import Protocol
 
 from llm_wiki_eval.bench.sentences import sentences
 from llm_wiki_eval.checks import Progress, articles_to_judge
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall
 from llm_wiki_eval.retrieval import Retriever
 from llm_wiki_eval.wiki import RawSource, Wiki
 
@@ -63,7 +63,10 @@ def run_baseline(
             count += 1
             text = article.text[sentence.start : sentence.end]
             contexts = [passage.text for passage in retriever.retrieve(text, linked)]
-            score = baseline.faithfulness(question, text, contexts)
+            try:
+                score = baseline.faithfulness(question, text, contexts)
+            except BrokenAnswerError:
+                score = None
             if score is not None and score < 1:
                 flagged.append(FlaggedSentence(article.path, (sentence.start, sentence.end)))
     return BaselineResult(sentences=count, flagged=tuple(flagged))

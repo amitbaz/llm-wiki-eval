@@ -24,7 +24,7 @@ from fakes import (
 from llm_wiki_eval.bench import Baseline
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
-from llm_wiki_eval.core import Providers, RetrievalMode
+from llm_wiki_eval.core import BrokenAnswerError, NotJudgedReason, Providers, RetrievalMode
 from llm_wiki_eval.wiki import Layout
 
 ALPHA = """# Alpha press
@@ -352,6 +352,37 @@ def test_tells_where_a_missed_fault_was_lost(
     assert (outcome["caught_by"], outcome["lost_at"]) == ([], lost_at)
 
 
+@pytest.mark.parametrize("judging", [False, True], ids=["extraction", "judging"])
+def test_a_fault_in_text_that_was_not_judged_is_not_caught(
+    make_wiki: MakeWiki, tmp_path: Path, judging: bool
+) -> None:
+    """The judge would have rejected every Claim that holds it."""
+    wiki, fault = one_fault(make_wiki, tmp_path, *INVENTED)
+    sentence = fault["sentence"]
+    llm = SentenceLLM(wrong=(fault["planted"],), extracted={sentence: [(sentence, sentence)]})
+    llm.broken = {(sentence, "# O" if judging else "<article>"): NotJudgedReason.CUT_OFF_ANSWER}
+
+    results = run(wiki, tmp_path / "out", llm)
+
+    [scored] = results["runs"]
+    [outcome] = [each for each in scored["faults"] if each["fault"] == fault]
+    assert (outcome["caught_by"], outcome["lost_at"]) == ([], "not_judged")
+    assert scored["scores"]["invented_claim"]["caught"] == 0
+
+
+def test_a_broken_answer_to_the_baseline_leaves_the_sentence_without_a_score(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """With an answer, every sentence would be flagged."""
+    broken = BrokenAnswerError(NotJudgedReason.REFUSED_ANSWER)
+
+    results = run(
+        make_wiki(FILES), tmp_path / "out", baseline=FakeBaseline(score=0.0, error=broken)
+    )
+
+    assert results["runs"][0]["baseline"]["clean"]["flagged_sentences"] == 0
+
+
 @pytest.mark.parametrize("seeds", [(), (7, 7)])
 def test_refuses_no_seed_and_repeated_seeds(
     make_wiki: MakeWiki, tmp_path: Path, seeds: tuple[int, ...]
@@ -648,6 +679,7 @@ def test_command_counts_the_misses_by_where_they_were_lost(
         "    1 no Claim taken from the sentence",
         "    0 planted detail left out of the Claim",
         "    7 Claim accepted by the judge",
+        "    0 not judged, because of a broken LLM answer",
         "    0 unclear",
     ]
 

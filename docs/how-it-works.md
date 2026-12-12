@@ -32,8 +32,15 @@ promise that could be tested, so `check` reports the missing link, and `eval` li
 | All Not Found | A second chance, described below |
 
 An Article's Faithfulness Score is the share of its Claims that at least one linked Raw Source
-supports. It says nothing about Omissions: material in a Raw Source that no Article carries is not
-measured.
+supports. Claims that could not be judged are left out of it and counted beside it. It says nothing
+about Omissions: material in a Raw Source that no Article carries is not measured.
+
+### When the LLM gives no usable answer
+
+An answer can be cut off, refused or unreadable. The same question would probably get the same answer,
+so it is not asked again, also not when an interrupted run is resumed. If it happens while Claims are
+extracted, the Article is not judged; if it happens at any step of judging a Claim, that Claim is not
+judged. The report lists both with the reason, and the rest of the Wiki is judged as usual.
 
 ### Claims that compare sources
 
@@ -178,8 +185,9 @@ there.
 For each missed fault, code compares the changed sentence with the Claims quoted from it: there was no
 Claim, the Claims left out what was planted, or the judge accepted a Claim that holds it. No LLM is
 asked, so some misses are marked as unclear: the Claim may say the same in other words, or its quote
-was not found in the Article. A missed contradiction is also unclear unless a Claim has every word of
-the statement, since nothing shows on which part of it the Raw Sources disagree.
+was not found in the Article. A miss is marked as not judged when a broken LLM answer left the Article
+or a Claim from the sentence without a Verdict. A missed contradiction is also unclear unless a Claim
+has every word of the statement, since nothing shows on which part of it the Raw Sources disagree.
 
 ### Several seeds
 

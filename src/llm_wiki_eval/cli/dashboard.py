@@ -40,6 +40,7 @@ from llm_wiki_eval.cli.wording import (
     describe_labels,
     describe_llm_calls,
     describe_misses,
+    describe_not_judged,
     dollars,
     duration_text,
     elapsed,
@@ -48,7 +49,7 @@ from llm_wiki_eval.cli.wording import (
     raw_sources_text,
     tokens,
 )
-from llm_wiki_eval.core import ArticleResult, FindingsDocument, RunUsage
+from llm_wiki_eval.core import ArticleResult, FindingsDocument, NotJudgedArticle, RunUsage
 from llm_wiki_eval.report import finding_title
 
 MAX_WIDTH = 110
@@ -163,6 +164,17 @@ class _Row:
     result: ArticleResult | None = None
     """None while the Article is judged, and for a baseline, which gives no result per Article."""
     findings: int = 0
+    not_judged: bool = False
+    """Whether a broken LLM answer left the Article without a result."""
+
+
+_UNKNOWN = Text("?", style="bold")
+
+
+def _mark(row: _Row, result: ArticleResult) -> Text:
+    if row.findings:
+        return Text("~", style=f"bold {ORANGE}")
+    return _UNKNOWN if result.unjudged_claims else Text("✓", style=f"bold {GREEN}")
 
 
 _ARTICLE_NUMBERS = ("Score", "Claims", "Findings")
@@ -194,14 +206,15 @@ def _article_table(rows: Sequence[_Row], width: int, *, judging: bool) -> Table:
             waiting = Text("judging", style="dim")
             cells = [Text(">", style="bold"), Text(path, style="bold")]
             table.add_row(*cells, *([waiting] if with_bar else []))
+        elif row.not_judged:
+            note = Text("not judged", style="dim")
+            table.add_row(_UNKNOWN, Text(path), *([note] if with_bar else []))
         elif row.result is None:
             table.add_row(Text("·", style="dim"), path)
         else:
             score = row.result.faithfulness_score
             table.add_row(
-                Text("~", style=f"bold {ORANGE}")
-                if row.findings
-                else Text("✓", style=f"bold {GREEN}"),
+                _mark(row, row.result),
                 path,
                 *([Text() if score is None else _bar(score)] if with_bar else []),
                 percent(score),
@@ -262,6 +275,11 @@ class LiveProgress:
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None:
         self._rows = [*self._rows[:-1], _Row(result.path, result, finding_count)]
+        self._judging = False
+        self._show("")
+
+    def article_not_judged(self, article: NotJudgedArticle) -> None:
+        self._rows = [*self._rows[:-1], _Row(article.path, not_judged=True)]
         self._judging = False
         self._show("")
 
@@ -432,6 +450,8 @@ def show_evaluation(
             ],
         )
     )
+    if not_judged := describe_not_judged(document):
+        _print_line(console, not_judged)
     _print_line(console, describe_findings(count, report))
 
 

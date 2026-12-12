@@ -43,7 +43,7 @@ One reported problem in the wiki — a structural defect, unsupported claim, mis
 _Avoid_: Issue, error, warning
 
 **Faithfulness Score**:
-For one article, the share of its claims that are supported by its linked raw sources.
+For one article, the share of its judged claims that are supported by its linked raw sources.
 _Avoid_: Accuracy, quality score
 
 ## Failure modes
