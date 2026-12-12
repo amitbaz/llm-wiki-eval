@@ -27,6 +27,7 @@ from llm_wiki_eval.cli.commands import (
     DEFAULT_JUDGE_DIR,
     DEFAULT_OUTPUT_DIR,
     CheckError,
+    JudgeEstimate,
     bench,
     check,
     evaluate,
@@ -60,6 +61,7 @@ from llm_wiki_eval.cli.wording import (
     describe_estimate,
     describe_findings,
     describe_judge_estimate,
+    describe_judge_results,
     describe_labels,
     describe_llm_calls,
     describe_not_judged,
@@ -150,8 +152,9 @@ def _print_judge_results(title: str, results: JudgeResults, report: Path) -> Non
     if console := terminal(sys.stdout):
         show_judge_results(console, title, results, report)
         return
-    print(*describe_labels(results.labels), sep="\n")
-    print(f"  LLM calls: {describe_usage(results.labels.usage)}")
+    scores = [score for score in (results.labels, results.ragtruth) if score]
+    for score, lines in zip(scores, describe_judge_results(results), strict=True):
+        print(*lines, f"  LLM calls: {describe_usage(score.usage)}", sep="\n")
     print(f"Report: {report}")
 
 
@@ -174,8 +177,15 @@ def _print_findings(
     print(describe_findings(len(document.findings), report))
 
 
-def _add_wiki_location_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument("wiki_root", type=Path, help="folder holding the raw and wiki folders")
+def _add_wiki_location_arguments(
+    command: argparse.ArgumentParser, *, wiki_optional: bool = False
+) -> None:
+    command.add_argument(
+        "wiki_root",
+        type=Path,
+        nargs="?" if wiki_optional else None,
+        help="folder holding the raw and wiki folders",
+    )
     command.add_argument(
         "--wiki-dir",
         type=Path,
@@ -194,8 +204,10 @@ def _add_wiki_arguments(
     command: argparse.ArgumentParser,
     output: Path = DEFAULT_OUTPUT_DIR,
     outputs: str = "report.md and findings.json",
+    *,
+    wiki_optional: bool = False,
 ) -> None:
-    _add_wiki_location_arguments(command)
+    _add_wiki_location_arguments(command, wiki_optional=wiki_optional)
     command.add_argument(
         "-o",
         "--output",
@@ -350,14 +362,30 @@ def _parser() -> Parser:
     validate_command.add_argument("labels_file", type=Path, help="JSON file of Labeled Claims")
     judge_command = labels_actions.add_parser(
         "judge",
-        help="measure the judge alone: compare its Verdict with that of each Labeled Claim",
+        help="measure the judge alone: compare its Verdict with that of each Labeled Claim, or of "
+        "each sentence from RAGTruth",
     )
-    _add_wiki_arguments(judge_command, DEFAULT_JUDGE_DIR, "judge-results.md and judge-results.json")
+    _add_wiki_arguments(
+        judge_command,
+        DEFAULT_JUDGE_DIR,
+        "judge-results.md and judge-results.json",
+        wiki_optional=True,
+    )
     judge_command.add_argument(
         "labels_file",
         type=Path,
-        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human",
+        nargs="?",
+        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human. "
+        "It and wiki_root can be left out with --ragtruth",
     )
+    judge_command.add_argument(
+        "--ragtruth",
+        type=Path,
+        metavar="FILE",
+        help="selection of sentences from RAGTruth to compare the judge's Verdict with, such as "
+        "ragtruth/selection.json; reported apart from the Labeled Claims",
+    )
+    judge_command.set_defaults(command_parser=judge_command)
     _add_judging_arguments(judge_command)
     contradictions_command = commands.add_parser(
         "contradictions", help="work with the contradictions `bench` plants"
@@ -478,6 +506,13 @@ def main(
     if args.command == "compare":
         return _compare(args.before, args.after)
 
+    if args.command == "labels" and args.action == "judge":
+        wiki_and_labels = (args.wiki_root, args.labels_file)
+        if wiki_and_labels.count(None) == 1 or (None in wiki_and_labels and not args.ragtruth):
+            args.command_parser.error(
+                "give both wiki_root and labels_file, --ragtruth, or all three"
+            )
+
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
     if args.command == "labels" and args.action == "validate":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
@@ -485,18 +520,23 @@ def main(
         return _validate_contradictions(args.wiki_root, args.contradictions_file, layout)
 
     name = "labels judge" if args.command == "labels" else args.command
-    title = f"{name} {args.wiki_root}"
+    title = f"{name} {args.wiki_root or args.ragtruth}"
     models = Models(judge=args.model, extraction=args.extraction_model or args.model)
     estimates: list[Estimate] = []
     baseline: Baseline | None = None
 
-    judged_things = "Labeled Claims" if args.command == "labels" else "Articles"
-    question = f"Judge these {judged_things}? [y/N] "
+    question = f"Judge these {'Claims' if args.command == 'labels' else 'Articles'}? [y/N] "
 
     def confirm(estimate: Estimate) -> bool:
         estimates.append(estimate)
-        describe = describe_judge_estimate if args.command == "labels" else describe_estimate
-        _print_estimate(describe(estimate, models))
+        if isinstance(estimate, JudgeEstimate):
+            given = {
+                "Labeled Claims": estimate.labeled_claims,
+                "RAGTruth sentences": estimate.ragtruth_sentences,
+            }
+            _print_estimate(describe_judge_estimate(estimate, models, given))
+        else:
+            _print_estimate(describe_estimate(estimate, models))
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "bench" and args.labels:
@@ -548,6 +588,7 @@ def main(
                     args.wiki_root,
                     args.labels_file,
                     providers=_providers(make_providers, models),
+                    ragtruth_file=args.ragtruth,
                     output_dir=args.output,
                     layout=layout,
                     progress=progress,

@@ -1,6 +1,7 @@
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
@@ -13,6 +14,7 @@ from llm_wiki_eval.bench import (
     BenchRun,
     ContradictionsDocument,
     InvalidEntriesError,
+    InvalidSelectionError,
     JudgeCase,
     JudgeResults,
     JudgeScore,
@@ -23,8 +25,10 @@ from llm_wiki_eval.bench import (
     judge_cases,
     labeled_cases,
     plant,
+    ragtruth_cases,
     read_contradictions,
     read_labels,
+    read_selection,
     render_judge_results,
     run_baseline,
     score,
@@ -200,41 +204,82 @@ def _require_verified(file: Path, field: str, unverified: Sequence[int]) -> None
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class JudgeEstimate(Estimate):
+    """Nothing is guessed but tokens, cost and duration: the Claims are given."""
+
+    labeled_claims: int
+    ragtruth_sentences: int
+
+
 def judge_labels(
-    wiki_root: Path,
-    labels_file: Path,
+    wiki_root: Path | None = None,
+    labels_file: Path | None = None,
     *,
     providers: Providers,
+    ragtruth_file: Path | None = None,
     output_dir: Path = DEFAULT_JUDGE_DIR,
     layout: Layout = DEFAULT_LAYOUT,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
-    confirm: Callable[[Estimate], bool] | None = None,
+    confirm: Callable[[JudgeEstimate], bool] | None = None,
 ) -> JudgeResults | None:
-    """Measure the judge alone: compare its Verdict with that of each Labeled Claim.
+    """Measure the judge alone: compare its Verdict with that of each Labeled Claim of a Wiki, of
+    each sentence in a RAGTruth selection, or of both, scored apart.
 
-    The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
-    searched for. Writes `judge-results.json` and `judge-results.md`. The labels are
-    refused, and `confirm` is given the estimate, as in `bench`.
+    The Claims are judged as they are given, against whole Raw Sources; nothing is extracted or
+    searched for. Writes `judge-results.json` and `judge-results.md`. Either file is refused unless
+    all of it is valid, and the labels unless verified by a human. `confirm` is given the estimate,
+    as in `bench`.
     """
-    wiki = _load(wiki_root, output_dir, layout)
-    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
-    expected = Estimate(
-        articles=len({case.claim.location.path for case in cases}),
+    if (wiki_root is None) != (labels_file is None):
+        raise CheckError("give a Wiki and its labels file together")
+    if labels_file is None and ragtruth_file is None:
+        raise CheckError("give a Wiki and its labels file, a RAGTruth selection, or both")
+    labeled: tuple[JudgeCase, ...] = ()
+    if wiki_root is not None and labels_file is not None:
+        wiki = _load(wiki_root, output_dir, layout)
+        labeled = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    sentences = _ragtruth_cases(ragtruth_file) if ragtruth_file else ()
+    cases = (*labeled, *sentences)
+    expected = JudgeEstimate(
+        articles=len({case.claim.location.path for case in labeled}),
         claims=len(cases),
         judging_calls=expected_judge_calls(cases),
+        labeled_claims=len(labeled),
+        ragtruth_sentences=len(sentences),
     )
     if confirm is not None and not confirm(expected):
         return None
-    judging("Labeled Claims")
+
+    def scored(name: str, cases: Sequence[JudgeCase]) -> JudgeScore | None:
+        if not cases:
+            return None
+        judging(name)
+        return _judge_cases(cases, providers.llm, progress)
+
     results = JudgeResults(
-        wiki=str(wiki_root),
         model=providers.llm.name,
-        labels=_judge_cases(cases, providers.llm, progress),
+        wiki=None if wiki_root is None else str(wiki_root),
+        labels=scored("Labeled Claims", labeled),
+        ragtruth=scored("RAGTruth sentences", sentences),
     )
     write_json(results, output_dir / "judge-results.json")
     write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
     return results
+
+
+def _ragtruth_cases(selection_file: Path) -> tuple[JudgeCase, ...]:
+    if not selection_file.exists():
+        raise CheckError(
+            f"{selection_file} does not exist. RAGTruth's texts are not in the repository; to "
+            "download them and build ragtruth/selection.json, run this in a clone of it: "
+            "uv run python scripts/select_ragtruth.py"
+        )
+    try:
+        return ragtruth_cases(read_selection(selection_file))
+    except InvalidSelectionError as error:
+        raise CheckError(f"{selection_file} is not valid:\n{error}") from error
 
 
 def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> JudgeScore:

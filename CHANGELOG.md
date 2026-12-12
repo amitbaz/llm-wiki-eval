@@ -23,6 +23,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
+- `labels judge --ragtruth` tests the judge on 200 sentences from RAGTruth, in which people marked real
+  LLM mistakes. The results are reported apart from those on Labeled Claims, and no Wiki is needed.
+  Build the selection first with `scripts/select_ragtruth.py`, since its texts are not in the repository
+  ([#68](https://github.com/amitbaz/llm-wiki-eval/issues/68)).
 - `bench --seed` accepts several seeds, such as `--seed 1,2,3`. Each plants its own faults, and the
   unmodified copy is judged only once ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
