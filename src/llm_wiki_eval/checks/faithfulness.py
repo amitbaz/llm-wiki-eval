@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Protocol
 
 from llm_wiki_eval.checks.checkpoints import Checkpoints, open_checkpoints
-from llm_wiki_eval.checks.estimate import ALL_ARTICLES, ArticleSelection, articles_to_judge
+from llm_wiki_eval.checks.estimate import (
+    ALL_ARTICLES,
+    ArticleSelection,
+    articles_to_judge,
+    articles_without_raw_source,
+)
 from llm_wiki_eval.checks.flow import ClaimFlow, ExtractionFlow
 from llm_wiki_eval.core import (
     ArticleResult,
@@ -16,6 +21,7 @@ from llm_wiki_eval.core import (
     JudgedClaim,
     LLMCall,
     MisattributedClaim,
+    NotJudgedArticle,
     Providers,
 )
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
@@ -25,6 +31,7 @@ from llm_wiki_eval.wiki import Article, Wiki
 @dataclass(frozen=True)
 class FaithfulnessResult:
     articles: tuple[ArticleResult, ...]
+    not_judged: tuple[NotJudgedArticle, ...]
     findings: tuple[Finding, ...]
     raw_sources: dict[str, str]
     """The text of each Raw Source judged against as a whole, by path."""
@@ -166,6 +173,7 @@ class FaithfulnessCheck:
                 judged_whole.update(claim.joint_verdict.raw_sources)
         return FaithfulnessResult(
             articles=tuple(articles),
+            not_judged=tuple(articles_without_raw_source(wiki, selection)),
             findings=tuple(findings),
             raw_sources={path: raw_texts[path] for path in raw_texts if path in judged_whole},
             calls=tuple(calls),

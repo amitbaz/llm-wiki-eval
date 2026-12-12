@@ -94,10 +94,17 @@ class SentenceLLM(FakeLLM):
     `disputed`; Raw Source one supports every Claim but those holding a text in `wrong`.
     """
 
-    def __init__(self, wrong: tuple[str, ...] = (), disputed: tuple[str, ...] = DISPUTED) -> None:
+    def __init__(
+        self,
+        wrong: tuple[str, ...] = (),
+        disputed: tuple[str, ...] = DISPUTED,
+        extracted: dict[str, list[tuple[str, str]]] | None = None,
+    ) -> None:
         super().__init__()
         self.wrong = wrong
         self.disputed = disputed
+        self.extracted = extracted or {}
+        """Sentence -> its (claim, article_quote) pairs, instead of the sentence itself."""
 
     def _claims(self, prompt: str) -> list[dict[str, Any]]:
         article = article_in(prompt)
@@ -110,8 +117,9 @@ class SentenceLLM(FakeLLM):
             sentence for block in prose for sentence in re.split(r"(?<=\.)\s+", block.strip())
         ]
         return [
-            {"claim": sentence, "article_quote": sentence, "comparative": False}
+            {"claim": claim, "article_quote": quote, "comparative": False}
             for sentence in sentences
+            for claim, quote in self.extracted.get(sentence, [(sentence, sentence)])
         ]
 
     def _verdict(self, prompt: str) -> dict[str, Any]:
@@ -137,7 +145,7 @@ def run(
     out: Path,
     llm: FakeLLM | None = None,
     *,
-    seed: int = 7,
+    seeds: tuple[int, ...] = (7,),
     retrieval: tuple[RetrievalMode, ...] = (RetrievalMode.HYBRID,),
     baseline: Baseline | None = None,
 ) -> dict[str, Any]:
@@ -145,7 +153,7 @@ def run(
         wiki,
         providers=providers_with(llm or SentenceLLM()),
         output_dir=out,
-        seed=seed,
+        seeds=seeds,
         faults_per_type=2,
         retrieval=retrieval,
         baseline=baseline,
@@ -206,10 +214,155 @@ def test_planting_is_deterministic_for_a_seed(make_wiki: MakeWiki, tmp_path: Pat
     wiki = make_wiki(FILES)
 
     for name, seed in (("first", 7), ("again", 7), ("other", 8)):
-        run(wiki, tmp_path / name, seed=seed)
+        run(wiki, tmp_path / name, seeds=(seed,))
 
     assert answer_key(tmp_path / "first") == answer_key(tmp_path / "again")
     assert answer_key(tmp_path / "first") != answer_key(tmp_path / "other")
+
+
+def test_several_seeds_share_one_judging_of_the_clean_copy(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(FILES)
+    out, llm = tmp_path / "out", SentenceLLM()
+
+    results = run(wiki, out, llm, seeds=(7, 8))
+
+    extracted = [article_in(prompt) for prompt in llm.prompts if "<article>\n" in prompt]
+    assert len(extracted) == 6  # two linked Articles in each of three copies
+    assert sum(text.strip() == ALPHA.strip() for text in extracted) == 1
+    assert results["seeds"] == [7, 8]
+    [scored] = results["runs"]
+    assert scored["clean"]["claims"] == 10
+    assert scored["scores"]["swapped_literal"]["planted"] == 4
+    for copy in ("clean", "seed-7/corrupted", "seed-8/corrupted"):
+        assert (out / "hybrid" / copy / "report.md").is_file()
+
+
+def test_several_seeds_plant_what_each_plants_alone(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+
+    def without_ids(out: Path) -> list[dict[str, Any]]:
+        return [{**fault, "id": None} for fault in answer_key(out)]
+
+    run(wiki, tmp_path / "7", seeds=(7,))
+    run(wiki, tmp_path / "8", seeds=(8,))
+    run(wiki, tmp_path / "both", seeds=(7, 8))
+
+    assert without_ids(tmp_path / "both") == [
+        *without_ids(tmp_path / "7"),
+        *without_ids(tmp_path / "8"),
+    ]
+    ids = [fault["id"] for fault in answer_key(tmp_path / "both")]
+    assert ids == list(range(1, len(ids) + 1))
+
+
+def test_a_finding_catches_only_a_fault_of_its_own_seed(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    """Seeds 7 and 8 both invent claims in the same Articles; the judge rejects one of them."""
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry", seeds=(7, 8))
+    target = planted(tmp_path / "dry", "invented_claim")[0]
+
+    results = run(wiki, tmp_path / "out", SentenceLLM(wrong=(target["planted"],)), seeds=(7, 8))
+
+    caught = [
+        outcome["fault"]
+        for outcome in results["runs"][0]["faults"]
+        if "unsupported_claim" in outcome["caught_by"]
+    ]
+    assert caught == [target]
+
+
+def test_records_the_outcome_of_every_planted_fault(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+
+    [scored] = run(make_wiki(FILES), out, seeds=(7, 8))["runs"]
+
+    outcomes = scored["faults"]
+    assert [outcome["fault"] for outcome in outcomes] == answer_key(out)
+    assert {outcome["fault"]["seed"] for outcome in outcomes} == {7, 8}
+    for outcome in outcomes:
+        assert bool(outcome["caught_by"]) == (outcome["lost_at"] is None)
+    missed = [fault for score in scored["scores"].values() for fault in score["missed"]]
+    assert sorted(missed) == [
+        outcome["fault"]["id"] for outcome in outcomes if not outcome["caught_by"]
+    ]
+
+
+def one_fault(make_wiki: MakeWiki, tmp_path: Path, sentence: str, fault_type: str) -> Any:
+    """A Wiki of one sentence, and the fault of this type that is planted in it."""
+    wiki = make_wiki(
+        {
+            "wiki/a.md": f"# A\n\n> Raw: [o](../raw/o.md)\n\n{sentence}\n",
+            "raw/o.md": f"# O\n\n{sentence}\n",
+        }
+    )
+    run(wiki, tmp_path / "dry")
+    [fault] = planted(tmp_path / "dry", fault_type)
+    return wiki, fault
+
+
+SWAPPED = ("Call `wait(4200)` to pause the press.", "swapped_literal")
+"""In inline code, which the literal check skips."""
+SWAPPED_DATE = ("Call `since(2025-06-14)` to sort the press.", "swapped_literal")
+INVENTED = ("Pass a name.", "invented_claim")
+NOT_ADDED = ("The press is green and weighs much.", "negated_claim")
+NOT_REMOVED = ("The belts are not waterproof and weigh little.", "negated_claim")
+
+
+@pytest.mark.parametrize(
+    ("planting", "extracted", "lost_at"),
+    [
+        (SWAPPED, [], "no_claim"),
+        (INVENTED, [], "no_claim"),
+        (NOT_ADDED, [], "no_claim"),
+        (SWAPPED, [("The press can be paused.", "pause the press")], "detail_left_out"),
+        (NOT_ADDED, [("The press weighs much.", "weighs much")], "detail_left_out"),
+        (NOT_REMOVED, [("The belts weigh little.", "weigh little")], "detail_left_out"),
+        (NOT_REMOVED, [("The belts are not waterproof.", "SENTENCE")], "detail_left_out"),
+        (SWAPPED, [("SENTENCE", "SENTENCE")], "judge_accepted"),
+        (INVENTED, [("SENTENCE", "SENTENCE")], "judge_accepted"),
+        (NOT_ADDED, [("The press isn't green.", "The press")], "judge_accepted"),
+        (NOT_REMOVED, [("The belts are waterproof.", "SENTENCE")], "judge_accepted"),
+        # Maybe the planted date in other words.
+        (SWAPPED_DATE, [("The press is sorted from a day in 2025.", "SENTENCE")], "unclear"),
+        # The quote covers the missing "not", but the Claim is about something else in it.
+        (NOT_REMOVED, [("The belts weigh little.", "SENTENCE")], "unclear"),
+        # No such quote in the Article, so the Claim may or may not be from the sentence.
+        (NOT_ADDED, [("The press is green.", "It is all green.")], "unclear"),
+        # "Not green" in other words, which only an LLM could tell.
+        (NOT_ADDED, [("The press fails to be green.", "The press")], "unclear"),
+        (INVENTED, [("Someone did something.", "a name. SENTENCE")], "unclear"),
+    ],
+)
+def test_tells_where_a_missed_fault_was_lost(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    planting: tuple[str, str],
+    extracted: list[tuple[str, str]],
+    lost_at: str,
+) -> None:
+    wiki, fault = one_fault(make_wiki, tmp_path, *planting)
+    sentence = fault["sentence"]
+    claims = [
+        (claim.replace("SENTENCE", sentence), quote.replace("SENTENCE", sentence))
+        for claim, quote in extracted
+    ]
+
+    results = run(wiki, tmp_path / "out", SentenceLLM(extracted={sentence: claims}))
+
+    [outcome] = [each for each in results["runs"][0]["faults"] if each["fault"] == fault]
+    assert (outcome["caught_by"], outcome["lost_at"]) == ([], lost_at)
+
+
+@pytest.mark.parametrize("seeds", [(), (7, 7)])
+def test_refuses_no_seed_and_repeated_seeds(
+    make_wiki: MakeWiki, tmp_path: Path, seeds: tuple[int, ...]
+) -> None:
+    with pytest.raises(CheckError, match="seed"):
+        run(make_wiki(FILES), tmp_path / "out", seeds=seeds)
 
 
 def test_scores_a_known_subset_of_caught_faults_exactly(
@@ -358,7 +511,7 @@ def test_a_statement_stays_apart_from_the_next_dispute_once_its_block_is_removed
             wiki,
             providers=providers_with(SentenceLLM()),
             output_dir=out,
-            seed=seed,
+            seeds=(seed,),
             faults_per_type=1,
         )
         [scored] = read(out / "bench.json")["runs"]
@@ -465,9 +618,10 @@ def command(
     *options: str,
     ask: Callable[[str], bool] | None = None,
     baseline: Baseline | None = None,
+    llm: SentenceLLM | None = None,
 ) -> tuple[int, list[str], SentenceLLM]:
     models: list[str] = []
-    llm = SentenceLLM()
+    llm = llm or SentenceLLM()
 
     def make_providers(model: str) -> Providers:
         models.append(model)
@@ -503,6 +657,29 @@ def test_command_prints_a_row_per_fault_type_and_judges_with_the_given_model(
     assert len(read(out / "bench.json")["runs"]) == 2
     assert len(re.findall(r"^\s*removed Disputed block +2 +2 +100% +100%", printed, re.M)) == 2
     assert str(out / "bench.json") in printed
+
+
+def test_command_counts_the_misses_by_where_they_were_lost(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Over both seeds: one invention is skipped, and the judge accepts the other three and all
+    four negations."""
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry", seeds=(7, 8))
+    skipped = planted(tmp_path / "dry", "invented_claim")[0]["sentence"]
+
+    llm = SentenceLLM(extracted={skipped: []})
+    command(wiki, tmp_path / "out", "--yes", "--seed", "7,8", llm=llm)
+
+    printed = capsys.readouterr().out
+    assert re.search(r"^ *invented claim +4 +0 +0%", printed, re.M)
+    assert re.findall(r"^  Missed faults: .*|^    \d+ .*", printed, re.M) == [
+        "  Missed faults: 8",
+        "    1 no Claim taken from the sentence",
+        "    0 planted detail left out of the Claim",
+        "    7 Claim accepted by the judge",
+        "    0 unclear",
+    ]
 
 
 def test_command_dry_run_makes_no_llm_call_and_writes_nothing(
@@ -543,6 +720,24 @@ def test_the_estimate_covers_every_retrieval_mode(make_wiki: MakeWiki, tmp_path:
         )
 
     assert estimates[1].articles == 2 * estimates[0].articles
+
+
+def test_the_estimate_covers_every_seed(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command(make_wiki(FILES), tmp_path / "out", "--dry-run", "--seed", "7,8,9")
+
+    # Two linked Articles in each of three corrupted copies and the clean one.
+    assert "Articles:  8" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["", "1,", "one", "1,1"])
+def test_command_refuses_a_bad_list_of_seeds(
+    make_wiki: MakeWiki, tmp_path: Path, value: str
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        command(make_wiki(FILES), tmp_path / "out", "--seed", value)
+    assert stopped.value.code == 2
 
 
 def test_the_estimate_expects_claims_that_compare_whole_raw_sources(
@@ -620,6 +815,19 @@ def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Pat
         "flagged_sentences": 1,
         "false_alarm_rate": 0.125,
     }
+
+
+def test_a_baseline_is_scored_on_every_seed(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    run(wiki, tmp_path / "dry", seeds=(7, 8))
+    target = planted(tmp_path / "dry", "invented_claim")[-1]
+
+    baseline = FakeBaseline(low=(target["planted"],))
+    [scored] = run(wiki, tmp_path / "out", seeds=(7, 8), baseline=baseline)["runs"]
+
+    score = scored["baseline"]["scores"]["invented_claim"]
+    assert (target["seed"], score["planted"], score["caught"]) == (8, 4, 1)
+    assert len(baseline.contexts) == 12 + 12 + 8  # sentences of both corrupted copies, then clean
 
 
 def test_a_baseline_gets_the_passages_of_the_retrieval_mode(

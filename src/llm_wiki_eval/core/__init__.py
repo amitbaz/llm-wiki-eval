@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
 
@@ -24,6 +24,8 @@ __all__ = [
     "LLMUsage",
     "Location",
     "MisattributedClaim",
+    "NotJudgedArticle",
+    "NotJudgedReason",
     "Providers",
     "RetrievalMode",
     "RunUsage",
@@ -200,6 +202,29 @@ class ArticleResult(FrozenModel):
     """The share of the Article's Claims its linked Raw Sources support; None with no Claims."""
     claims: tuple[JudgedClaim, ...]
 
+    @computed_field
+    @property
+    def supported_claims(self) -> int:
+        return sum(claim.supported for claim in self.claims)
+
+    @computed_field
+    @property
+    def judged_claims(self) -> int:
+        return len(self.claims)
+
+
+class NotJudgedReason(StrEnum):
+    NO_RAW_LINK = "no_raw_link"
+    NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
+    """It has Raw Links, but none leads to a Raw Source that exists."""
+
+
+class NotJudgedArticle(FrozenModel):
+    """An Article the run was asked to judge but could not."""
+
+    path: str
+    reason: NotJudgedReason
+
 
 class LLMUsage(FrozenModel):
     """What a run's LLM calls took, as measured."""
@@ -241,6 +266,10 @@ class FindingsDocument(FrozenModel):
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
     """Faithfulness results, one per judged Article."""
+    articles_not_judged: tuple[NotJudgedArticle, ...] = ()
+    """Without those the user left out; empty when no LLM was to judge any."""
+    articles_left_out: int = 0
+    """How many Articles the user's own selection kept from being judged."""
     raw_sources: dict[str, str] = Field(default_factory=dict[str, str])
     """The text of each Raw Source judged against as a whole, by path from the Wiki root, stored
     once however many Verdicts refer to it."""

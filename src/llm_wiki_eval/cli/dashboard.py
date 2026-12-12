@@ -34,6 +34,7 @@ from llm_wiki_eval.cli.wording import (
     describe_findings,
     describe_labels,
     describe_llm_calls,
+    describe_misses,
     dollars,
     duration_text,
     elapsed,
@@ -474,7 +475,14 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             Text(f"Retrieval: {run.retrieval.value.replace('_', ' ')}", style="bold"),
             _fault_table(run, with_bar=with_bar),
             Text(),
-            *(Text(line) for line in (*describe_clean_copy(run), *describe_llm_calls(run))),
+            *(
+                Text(line)
+                for line in (
+                    *describe_misses(run),
+                    *describe_clean_copy(run),
+                    *describe_llm_calls(run),
+                )
+            ),
         ]
     if results.labels:
         parts += [Text(), Text(describe_labels(results.labels))]
@@ -487,7 +495,9 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             facts=[
                 ("Runs", str(len(results.runs))),
                 ("Faults per type", str(results.faults_per_type)),
-                ("Seed", str(results.seed)),
+                ("Seed", str(results.seeds[0]))
+                if len(results.seeds) == 1
+                else ("Seeds", str(len(results.seeds))),
             ],
             needs=needs,
         )

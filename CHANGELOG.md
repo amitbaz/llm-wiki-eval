@@ -6,11 +6,25 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Added
+
+- `bench --seed` accepts several seeds, such as `--seed 1,2,3`. Each plants its own faults, and the
+  unmodified copy is judged only once ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- `bench` shows where each missed fault was lost: no Claim was taken from the sentence, the Claim left
+  out the planted detail, or the judge accepted the Claim. `bench.json` lists the outcome of every
+  Planted Fault ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
+- `eval` now says what it did not check. `report.md` and `findings.json` list the Articles that were
+  not judged, with the reason, and show how many Claims were judged and supported beside each
+  Faithfulness Score. The report also says that Omissions are not measured
+  ([#60](https://github.com/amitbaz/llm-wiki-eval/issues/60)).
+
 ### Changed
 
+- **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
+  them, replace `seed` with `seeds`, a list
+  ([#64](https://github.com/amitbaz/llm-wiki-eval/issues/64)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
-
 - Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval` and
   `bench` cost less. The prompt for Comparative Claims puts the Raw Sources before the Claim for this,
   which can change Verdicts. `usage` in `findings.json` and `bench.json` has two new fields,

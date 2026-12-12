@@ -8,6 +8,7 @@ from llm_wiki_eval.core import (
     FindingsDocument,
     JointVerdict,
     MisattributedClaim,
+    NotJudgedReason,
     RetrievalMode,
     SourceVerdict,
     StructuralDefect,
@@ -24,6 +25,11 @@ _VERDICT_NAMES = {
     Verdict.SUPPORTED: "Supported",
     Verdict.CONTRADICTED: "Contradicted",
     Verdict.NOT_FOUND: "Not Found",
+}
+
+_NOT_JUDGED_REASONS = {
+    NotJudgedReason.NO_RAW_LINK: "It has no Raw Link.",
+    NotJudgedReason.NO_EXISTING_RAW_SOURCE: "None of its Raw Links leads to a Raw Source.",
 }
 
 
@@ -157,6 +163,16 @@ def _score(score: float | None) -> str:
     return "n/a (no Claims)" if score is None else f"{score:.0%}"
 
 
+def _coverage(document: FindingsDocument) -> str:
+    lines = [
+        f"- Articles judged: {len(document.articles)}",
+        f"- Articles not judged: {len(document.articles_not_judged)}",
+    ]
+    if document.articles_left_out:
+        lines.append(f"- Left out by --articles or --max-articles: {document.articles_left_out}")
+    return "\n".join(lines)
+
+
 def render_markdown(document: FindingsDocument) -> str:
     count = len(document.findings)
     header = [f"Wiki: `{document.wiki}`"]
@@ -174,6 +190,9 @@ def render_markdown(document: FindingsDocument) -> str:
             f"cost {cost}, {usage.duration_seconds:.0f} s"
         )
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
+    judging = document.model is not None
+    if judging:
+        blocks.append(_coverage(document))
     if not count:
         blocks.append("No findings.")
     else:
@@ -189,7 +208,8 @@ def render_markdown(document: FindingsDocument) -> str:
             ),
         )
         rows = [
-            f"| {article.path} | {_score(article.faithfulness_score)} | {len(article.claims)} |"
+            f"| {article.path} | {_score(article.faithfulness_score)} "
+            f"| {article.supported_claims} | {article.judged_claims} |"
             for article in worst_first
         ]
         blocks.append("## Faithfulness Score per Article")
@@ -197,7 +217,27 @@ def render_markdown(document: FindingsDocument) -> str:
             "Share of each Article's Claims that its linked Raw Sources support, worst first."
         )
         blocks.append(
-            "\n".join(["| Article | Faithfulness Score | Claims |", "| --- | --- | --- |", *rows])
+            "\n".join(
+                [
+                    "| Article | Faithfulness Score | Supported Claims | Judged Claims |",
+                    "| --- | --- | --- | --- |",
+                    *rows,
+                ]
+            )
+        )
+    if document.articles_not_judged:
+        rows = [
+            f"| {article.path} | {_NOT_JUDGED_REASONS[article.reason]} |"
+            for article in document.articles_not_judged
+        ]
+        blocks.append("## Articles not judged")
+        blocks.append("These Articles have no Faithfulness Score, and may hold mistakes.")
+        blocks.append("\n".join(["| Article | Reason |", "| --- | --- |", *rows]))
+    if judging:
+        blocks.append("## Not measured")
+        blocks.append(
+            "Omissions are not measured: this report does not say what a Raw Source holds that no "
+            "Article carries."
         )
     if count:
         blocks.append("## Findings")

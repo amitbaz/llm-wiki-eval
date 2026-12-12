@@ -113,7 +113,7 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
     short = [
         FAULT_NAMES[fault_type]
         for fault_type, score in results.runs[0].scores.items()
-        if score.planted < results.faults_per_type
+        if score.planted < results.faults_per_type * len(results.seeds)
     ]
     if short:
         print(
@@ -206,6 +206,14 @@ def _positive(value: str) -> int:
     return number
 
 
+def _seeds(value: str) -> tuple[int, ...]:
+    """Argparse reports the ValueError of a part that is not a number."""
+    seeds = tuple(int(seed) for seed in value.split(","))
+    if len(set(seeds)) < len(seeds):
+        raise argparse.ArgumentTypeError(f"each seed only once, not {value}")
+    return seeds
+
+
 def _parser() -> Parser:
     parser = Parser(
         prog="llm-wiki-eval",
@@ -262,7 +270,12 @@ def _parser() -> Parser:
         help="Planted Faults of each type, fewer if the Wiki has no room (default: %(default)s)",
     )
     bench_command.add_argument(
-        "--seed", type=int, default=0, help="chooses the Planted Faults (default: %(default)s)"
+        "--seed",
+        type=_seeds,
+        default="0",
+        metavar="N[,N...]",
+        help="chooses the Planted Faults. Several, such as 1,2,3, plant faults in a copy each and "
+        "share one clean copy (default: %(default)s)",
     )
     bench_command.add_argument(
         "--labels",
@@ -378,7 +391,7 @@ def main(
                     providers=providers,
                     output_dir=args.output,
                     layout=layout,
-                    seed=args.seed,
+                    seeds=args.seed,
                     faults_per_type=args.faults_per_type,
                     retrieval=_BENCH_MODES[args.retrieval],
                     labels_file=args.labels,

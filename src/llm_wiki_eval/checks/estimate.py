@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
 from llm_wiki_eval.checks.claims import EXTRACT_PROMPT_CHARS
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import LLMCall, NotJudgedArticle, NotJudgedReason
 from llm_wiki_eval.judge import COMPARE_PROMPT_CHARS, JUDGE_PROMPT_CHARS
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
 from llm_wiki_eval.wiki.document import blocks, parse_document
@@ -72,6 +72,14 @@ def linked_raw_sources(article: Article, wiki: Wiki) -> tuple[str, ...]:
     return tuple(dict.fromkeys(paths))
 
 
+def _matching(wiki: Wiki, selection: ArticleSelection) -> list[Article]:
+    return [
+        article
+        for article in wiki.articles
+        if selection.pattern is None or fnmatchcase(article.path, selection.pattern)
+    ]
+
+
 def articles_to_judge(
     wiki: Wiki, selection: ArticleSelection = ALL_ARTICLES
 ) -> list[tuple[Article, tuple[str, ...]]]:
@@ -81,11 +89,29 @@ def articles_to_judge(
     """
     judged = [
         (article, linked)
-        for article in wiki.articles
-        if selection.pattern is None or fnmatchcase(article.path, selection.pattern)
+        for article in _matching(wiki, selection)
         if (linked := linked_raw_sources(article, wiki))
     ]
     return judged if selection.limit is None else judged[: selection.limit]
+
+
+def articles_without_raw_source(
+    wiki: Wiki, selection: ArticleSelection = ALL_ARTICLES
+) -> list[NotJudgedArticle]:
+    """The Articles matching the selection's pattern that link to no existing Raw Source.
+
+    The selection's limit does not apply: it counts only Articles that can be judged.
+    """
+    return [
+        NotJudgedArticle(
+            path=article.path,
+            reason=NotJudgedReason.NO_EXISTING_RAW_SOURCE
+            if article.raw_links
+            else NotJudgedReason.NO_RAW_LINK,
+        )
+        for article in _matching(wiki, selection)
+        if not linked_raw_sources(article, wiki)
+    ]
 
 
 def _claim_units(block: str) -> int:
