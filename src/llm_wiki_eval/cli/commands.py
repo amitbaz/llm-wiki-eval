@@ -11,6 +11,7 @@ from llm_wiki_eval.bench import (
     BaselineRun,
     BenchResults,
     BenchRun,
+    ContradictionsDocument,
     InvalidLabelsError,
     JudgeCase,
     JudgeResults,
@@ -22,6 +23,7 @@ from llm_wiki_eval.bench import (
     judge_cases,
     labeled_cases,
     plant,
+    read_contradictions,
     read_labels,
     render_judge_results,
     run_baseline,
@@ -152,6 +154,19 @@ def validate_labels(
     """
     _require_wiki(wiki_root, layout)
     return read_labels(labels_file, _read(wiki_root, layout))
+
+
+def validate_contradictions(
+    wiki_root: Path, contradictions_file: Path, *, layout: Layout = DEFAULT_LAYOUT
+) -> ContradictionsDocument:
+    """Check a Wiki's contradictions to plant: their schema, that every quote is verbatim, and that
+    each has a place to go.
+
+    Raises InvalidContradictionsError with every problem found. Entries no human has verified yet
+    are valid.
+    """
+    _require_wiki(wiki_root, layout)
+    return read_contradictions(contradictions_file, _read(wiki_root, layout))
 
 
 def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:

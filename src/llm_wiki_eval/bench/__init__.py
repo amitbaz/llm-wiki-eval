@@ -7,7 +7,14 @@ from llm_wiki_eval.bench.baseline import (
     expected_baseline_calls,
     run_baseline,
 )
+from llm_wiki_eval.bench.contradictions import (
+    ContradictionsDocument,
+    InvalidContradictionsError,
+    read_contradictions,
+    unverified_contradictions,
+)
 from llm_wiki_eval.bench.copy import copy_wiki
+from llm_wiki_eval.bench.entries import InvalidEntriesError
 from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.judge_report import (
     JUDGE_REPORT,
@@ -53,11 +60,14 @@ __all__ = [
     "BenchResults",
     "BenchRun",
     "CleanScore",
+    "ContradictionsDocument",
     "Corruption",
     "Detection",
     "FaultOutcome",
     "FaultScore",
     "FaultType",
+    "InvalidContradictionsError",
+    "InvalidEntriesError",
     "InvalidLabelsError",
     "JudgeCase",
     "JudgeResults",
@@ -73,6 +83,7 @@ __all__ = [
     "labeled_cases",
     "plant",
     "ragas_baseline",
+    "read_contradictions",
     "read_labels",
     "render_judge_results",
     "run_baseline",
@@ -80,5 +91,6 @@ __all__ = [
     "score_baseline",
     "score_clean",
     "score_judge",
+    "unverified_contradictions",
     "unverified_labels",
 ]

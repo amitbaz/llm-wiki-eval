@@ -9,7 +9,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from llm_wiki_eval.bench.labels import Evidence, LabelsDocument
+from llm_wiki_eval.bench.entries import Evidence
+from llm_wiki_eval.bench.labels import LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     Progress,

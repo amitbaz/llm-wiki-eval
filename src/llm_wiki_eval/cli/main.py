@@ -10,9 +10,10 @@ from llm_wiki_eval.bench import (
     JUDGE_REPORT,
     Baseline,
     BenchResults,
-    InvalidLabelsError,
+    InvalidEntriesError,
     JudgeResults,
     ragas_baseline,
+    unverified_contradictions,
     unverified_labels,
 )
 from llm_wiki_eval.checks import ArticleSelection, Estimate
@@ -25,6 +26,7 @@ from llm_wiki_eval.cli.commands import (
     check,
     evaluate,
     judge_labels,
+    validate_contradictions,
     validate_labels,
 )
 from llm_wiki_eval.cli.dashboard import (
@@ -319,6 +321,21 @@ def _parser() -> Parser:
         help="JSON file of Labeled Claims; refused unless each is valid and verified by a human",
     )
     _add_judging_arguments(judge_command)
+    contradictions_command = commands.add_parser(
+        "contradictions", help="work with the contradictions `bench` plants"
+    )
+    contradictions_actions = contradictions_command.add_subparsers(
+        dest="action", required=True, metavar="action"
+    )
+    validate_contradictions_command = contradictions_actions.add_parser(
+        "validate",
+        help="check the schema of a contradictions file, that every quote is verbatim and that "
+        "each statement has a place to go",
+    )
+    _add_wiki_location_arguments(validate_contradictions_command)
+    validate_contradictions_command.add_argument(
+        "contradictions_file", type=Path, help="JSON file of contradictions to plant"
+    )
     cache_actions = cache_command.add_subparsers(dest="action", required=True, metavar="action")
     cache_actions.add_parser("clear", help="remove the files llm-wiki-eval keeps in the cache")
     return parser
@@ -335,24 +352,40 @@ def _clear_cache() -> int:
     return 0
 
 
-def _validate_labels(wiki_root: Path, labels_file: Path, layout: Layout) -> int:
+def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int:
+    """Checks a file of entries of this kind with `read`, which returns how many it holds and how
+    many of them no human has verified."""
     try:
-        document = validate_labels(wiki_root, labels_file, layout=layout)
-    except InvalidLabelsError as error:
+        count, waiting = read()
+    except InvalidEntriesError as error:
         if console := terminal(sys.stderr):
-            show_error(console, "\n".join(error.problems), title=f"{labels_file} is not valid")
+            show_error(console, "\n".join(error.problems), title=f"{file} is not valid")
         else:
-            print(f"{labels_file} is not valid:", file=sys.stderr)
+            print(f"{file} is not valid:", file=sys.stderr)
             for problem in error.problems:
                 print(f"  {problem}", file=sys.stderr)
         return 1
     except (CheckError, OSError) as error:
         _print_error(str(error))
         return 2
-    count = len(document.labels)
-    waiting = len(unverified_labels(document))
-    print(f"{count} label{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
+    print(f"{count} {kind}{'' if count == 1 else 's'} valid, {waiting} not verified by a human")
     return 0
+
+
+def _validate_labels(wiki_root: Path, file: Path, layout: Layout) -> int:
+    def read() -> tuple[int, int]:
+        document = validate_labels(wiki_root, file, layout=layout)
+        return len(document.labels), len(unverified_labels(document))
+
+    return _validate(file, "label", read)
+
+
+def _validate_contradictions(wiki_root: Path, file: Path, layout: Layout) -> int:
+    def read() -> tuple[int, int]:
+        document = validate_contradictions(wiki_root, file, layout=layout)
+        return len(document.contradictions), len(unverified_contradictions(document))
+
+    return _validate(file, "contradiction", read)
 
 
 def _not_judged(*, dry_run: bool) -> int:
@@ -372,7 +405,7 @@ def main(
 ) -> int:
     """Return the exit status. Findings do not change it: the report is the interface.
 
-    `labels validate` exits 1 when the labels are not valid.
+    `labels validate` and `contradictions validate` exit 1 when the file is not valid.
     `eval`, `bench` and `labels judge` exit 1 when the estimate is not confirmed, and 0
     after a dry run.
     """
@@ -383,6 +416,8 @@ def main(
     layout = Layout(wiki_dir=args.wiki_dir, raw_dir=args.raw_dir)
     if args.command == "labels" and args.action == "validate":
         return _validate_labels(args.wiki_root, args.labels_file, layout)
+    if args.command == "contradictions":
+        return _validate_contradictions(args.wiki_root, args.contradictions_file, layout)
 
     name = "labels judge" if args.command == "labels" else args.command
     title = f"{name} {args.wiki_root}"
