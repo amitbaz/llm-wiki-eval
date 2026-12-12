@@ -1,7 +1,7 @@
 # Benchmark the evaluator
 
 `bench` plants known faults in a copy of a Wiki, evaluates the copy, and counts how many faults were
-caught. Use it to decide how far to trust the evaluator, or to compare models and retrieval modes.
+caught. Use it to see what the evaluator catches, or to compare models and retrieval modes.
 Your Wiki is not changed.
 
 It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`. Each
@@ -32,9 +32,11 @@ It shows a table per retrieval mode, with the recall and precision of each Plant
 [where the missed faults were lost](../how-it-works.md#where-a-miss-was-lost) and how many Claims
 were flagged on the unmodified copy.
 
-- **Recall** is the share of the planted faults that were caught.
-- **Precision** is the share of the reported Findings that were about a planted fault.
+- **Recall** is the share of the planted faults that were caught. Low recall means missed mistakes.
+- **Precision** is the share of the reported Findings that were about a planted fault. Low precision means
+  false alarms.
 
+[Strengths and limits](../strengths-and-limits.md#two-words-recall-and-precision) has an example of both.
 Read [how the scores are counted](../how-it-works.md#how-the-benchmark-is-scored) before you compare
 numbers: problems the Wiki already has lower its precision.
 
@@ -81,7 +83,7 @@ uv run llm-wiki-eval bench sample --seed 1,2,3
 ```
 
 If the Wiki has room for fewer, `bench` plants what fits and prints a note. The sample wiki has room for
-60 of each type, not counting contradictions, so `--faults-per-type 50` plants 150 faults.
+at least 60 of each type, not counting contradictions, so `--faults-per-type 50` plants 150 faults.
 
 ## Plant contradictions
 
@@ -105,7 +107,7 @@ blended contradictions as `n/a`.
    uv run python .agents/skills/label-claims/scripts/review_labels.py open path/to/wiki-project contradictions.json
    ```
 
-   Check that the two quotes really disagree about the statement, and that it doesn't say which source
+   Check that the two quotes disagree about the statement, and that it doesn't say which source
    it comes from: "The V1 guide imports X" is true even when V2 differs. Verify before you run `bench`,
    so that its results can't influence your choice.
 
@@ -147,7 +149,7 @@ in quite the same way: see
 Planted Faults test the whole evaluator. Labeled Claims test the judge by itself, on Claims whose right
 Verdict a human has verified. To make a labels file, see [Label Claims](label-claims.md).
 
-1. Run only this comparison, which is much quicker than a benchmark. It shows an estimate and asks
+1. Run only this comparison, which judges nothing but the labeled Claims. It shows an estimate and asks
    before it starts:
 
    ```sh
@@ -183,4 +185,5 @@ To add the comparison with your labels to a benchmark, pass the file to `bench`:
 uv run llm-wiki-eval bench sample --labels sample/labels.json
 ```
 
-Both refuse the file, before any LLM call, unless every label is valid and verified by a human.
+`bench` and `labels judge` refuse the file, before any LLM call, unless every label is valid and verified
+by a human.

@@ -10,8 +10,8 @@ avoid paying twice after an interruption.
 uv run llm-wiki-eval eval path/to/wiki-project --dry-run
 ```
 
-This makes no LLM call and needs no API key. For the sample wiki it prints
-this, in a panel if you run it in a terminal:
+This makes no LLM call and needs no API key. For the sample wiki it prints this, in a panel if you run it
+in a terminal:
 
 ```text
 Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
@@ -25,14 +25,16 @@ Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction)
 Dry run: no LLM call made.
 ```
 
-The Claim count is a guess made from the text, and is meant to err high. The extra calls for Claims
-that are Not Found are not counted, and the share of
-[Comparative Claims](../how-it-works.md#claims-that-compare-sources), which have longer prompts, is
-also a guess. So a run can still cost more than the estimate. One run on the sample wiki,
-when it had 6 Articles, found 214 Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes, one
-call at a time.
-That was before [prompts were cached](../how-it-works.md#what-is-cached). The estimate for those 6
-Articles is now $0.16, and would be $0.24 without the cache.
+**Expect to pay more than it says.** The [last recorded run](../results/README.md#the-new-extraction) on the
+sample wiki cost $0.98 instead of $0.73, because it found 1279 Claims instead of 957. The Claim count is
+a guess made from the text, and so is the share of
+[Comparative Claims](../how-it-works.md#claims-that-compare-sources), which have longer prompts. The extra
+calls for Claims that are Not Found are not counted.
+
+An older run, when the sample wiki had 6 Articles, found 214 Claims, made 414 LLM calls, cost $0.21 and
+took about 11 minutes, one call at a time. That was before
+[prompts were cached](../how-it-works.md#what-is-cached). The estimate for those 6 Articles is now $0.16,
+and would be $0.24 without the cache.
 [How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
 
 ## Judge fewer Articles
@@ -73,13 +75,13 @@ each Article, pass `--extraction-model`:
 uv run llm-wiki-eval eval path/to/wiki-project --extraction-model claude-sonnet-5-5 --dry-run
 ```
 
-Extraction takes one or two LLM calls per Article, and judging at least one per Claim, so a stronger
+Extraction usually takes one or two LLM calls per Article, and judging at least one per Claim, so a stronger
 model costs much less for extraction than for both. The estimate and the recorded cost count each
 model's calls at its own price.
 
-In the [recorded runs](../results/README.md#the-new-extraction) on the sample, extracting with Claude Sonnet
-cost $0.058 per Article instead of $0.030. It caught 155 of 159 Planted Faults instead of 152, which is not
-larger than chance, so Haiku stays the default.
+In the [recorded runs](../results/README.md#the-new-extraction) on the sample, `eval` cost $0.058 per
+Article with Claude Sonnet extracting, instead of $0.030. It caught 155 of 159 Planted Faults instead of
+152. That gain is not larger than chance, so Haiku stays the default.
 
 ## Run without the question
 
@@ -102,8 +104,8 @@ uv run llm-wiki-eval eval path/to/wiki-project --concurrency 16
 This changes neither the results nor the cost. The estimated duration allows for it.
 
 When Anthropic answers that you are over your rate limit, or that it is overloaded, the call is made
-again after the time Anthropic asks for. The run stops only when that goes on for minutes. If it often
-does, pass a lower number. `--concurrency 1` makes one call at a time, in the order of the Articles.
+again after the time Anthropic asks for. The run stops only when that goes on for minutes. If that keeps
+happening, pass a lower number. `--concurrency 1` makes one call at a time, in the order of the Articles.
 
 ## Resume an interrupted run
 
@@ -111,11 +113,11 @@ If a run stops early (a lost connection, Ctrl-C, a crash), run the same command 
 were already judged are kept, and only the rest are judged. The estimate still covers the whole run,
 so less is left than it says.
 
-A cut-off, refused or unreadable LLM answer, or a question too long for the LLM, does not stop the run. The Article or Claim is listed in
-the report as not judged, and resuming does not ask about it again. To ask again, run `eval` again once
-it has finished.
+A cut-off, refused or unreadable LLM answer, or a question too long for the LLM, does not stop the run.
+The report lists the Article or Claim as not judged, and resuming does not ask about it again. To ask
+again, run `eval` again once it has finished.
 
-This works for `bench` and `labels judge` too. A finished run is never reused: running the same command
+Resuming works for `bench` and `labels judge` too. A finished run is never reused: running the same command
 again judges everything again, so two runs of one Benchmark are independent.
 
 `eval` starts over instead of resuming if any of these changed:
@@ -131,7 +133,9 @@ other option that changes what is judged, or the `--output` folder changed. The 
 resumes in the same way, sentence by sentence, unless its version changed.
 
 Every answer is saved as it arrives, so only calls that were still waiting for one are made again, and may
-be paid for twice. Ragas is the exception: the sentence that was cut short is scored again. You can resume with another `--concurrency`. The recorded usage, cost and time include the work finished before the interruption.
+be paid for twice. Ragas is the exception: the sentence that was cut short is scored again. You can resume
+with another `--concurrency`. The recorded usage, cost and time include the work finished before the
+interruption.
 
 To start over on purpose, run `llm-wiki-eval cache clear` first. This also removes the rest of the
 [cache](../reference.md#cache).

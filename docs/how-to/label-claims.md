@@ -1,7 +1,8 @@
 # Label Claims
 
-A labels file holds Claims from your Wiki with the right Verdict for each. A coding agent proposes
-the labels and you verify every one, so the evaluator is not only graded against another model.
+A labels file holds Claims from your Wiki with the right Verdict for each, so you can
+[test the judge](benchmark.md#compare-the-judge-with-your-labeled-claims) on them. A coding agent proposes
+the labels and you verify every one, so the judge is not only graded against another model.
 
 You need a coding agent that can use the skills in this repository, such as Claude Code, and a
 browser for the review.
@@ -18,6 +19,8 @@ Choose a stronger model than the one that judges your Claims. The agent proposes
 each with a Verdict, a reason and exact quotes from the Raw Sources.
 
 ## Check the file
+
+Check that the labels follow the rules and that their quotes are exact:
 
 ```sh
 uv run llm-wiki-eval labels validate path/to/wiki-project labels.json
@@ -40,6 +43,8 @@ open it yourself:
 ```sh
 uv run python .agents/skills/label-claims/scripts/review_labels.py open path/to/wiki-project labels.json
 ```
+
+Then, on the page:
 
 1. Approve each label, with a comment if you like, or reject it with a reason.
 2. Click **Submit review**.

@@ -1,8 +1,8 @@
 # How it works
 
 This page explains how the evaluator reaches a Verdict, what it can get wrong, and how the Benchmark
-scores it. For options and file formats, see the [reference](reference.md). To decide how far to rely on
-it, see [Strengths and limits](strengths-and-limits.md).
+scores it. For options and file formats, see the [reference](reference.md). For what it does well and what
+to check by hand, see [Strengths and limits](strengths-and-limits.md).
 
 ## Two kinds of checks
 
@@ -69,23 +69,27 @@ the first ones, the first ones are kept. What is still lost is listed in the rep
 the line of its sentence.
 
 **A sentence that is not listed may still have lost something.** A condition, a name or a number written
-as a word is not looked for. A sentence that the LLM said has nothing to check has no Lost Details, but is
-listed apart if it holds one of the three. The
-comparison allows for rewording, such as "isn't" for "is not" or "lacks" for "does not have", so it can
-also miss a negation that was lost.
+as a word is not looked for. The comparison also allows for rewording, such as "isn't" for "is not" or
+"lacks" for "does not have", so it can miss a negation that was lost. A sentence that the LLM said has
+nothing to check has no Lost Details, but is listed apart if it holds one of the three.
 
 ### When the LLM gives no usable answer
 
 An answer can be cut off at 16,000 tokens, which include the LLM's thinking. Then the same question is
 asked once more with room for up to 128,000 tokens, or 64,000 for a model without a price on record.
-This happens to long Articles, for which extracting Claims can so take three or four calls instead of two.
+This happens to long Articles, so extracting their Claims can take three or four calls instead of two.
 
-If that answer is cut off too, an answer is refused or unreadable, or a question is too long for the LLM,
-there is no usable answer. The same question would probably fare the same, so it is not asked again, also not when an interrupted
-run is resumed. If it happens in the first call that extracts Claims, the Article is not judged. In the
-second call, the sentences left out stay unchecked, and the others keep their first Claims. If it
-happens at any step of judging a Claim, that Claim is not judged. The report lists both with the reason,
-and the rest of the Wiki is judged as usual.
+There is no usable answer if that one is cut off too, if an answer is refused or unreadable, or if a
+question is too long for the LLM. The same question would probably fare the same, so it is not asked
+again, not even when an interrupted run is resumed. What happens next depends on the question:
+
+- **The first call that extracts Claims**: the Article is not judged.
+- **The second call that extracts Claims**: the sentences left out stay unchecked, and the others keep
+  their first Claims.
+- **Any step of judging a Claim**: that Claim is not judged.
+
+The report lists Articles and Claims that were not judged with the reason, and the rest of the Wiki is
+judged as usual.
 
 ### Claims that compare sources
 
@@ -99,9 +103,9 @@ Contradiction or a Misattributed Claim.
 
 This judge has a prompt of its own, not DeepEval's
 ([ADR 0005](adr/0005-own-prompt-for-comparative-claims.md)), and also reads the Article's paragraph
-around the Claim. It always sees the whole Raw Sources, also in the default mode. "V2 no longer
-mentions the template" can't be judged from passages: a passage that is missing may only not have
-been found.
+around the Claim. It always sees the whole Raw Sources, even in the default mode. "V2 no longer
+mentions the template" can't be judged from passages: the search may have failed to find the one that
+mentions it.
 
 When the Article links to one Raw Source, a Comparative Claim is judged against it like any other. If
 it is Not Found, it is reported as an Unsupported Claim without a search of the other Raw Sources:
@@ -135,7 +139,7 @@ Two searches propose chunks. Keyword search (BM25) finds exact terms, such as pa
 meaning (embeddings) finds paraphrases. The best result of each is always included, and Reciprocal
 Rank Fusion, which combines the two rankings, picks the rest.
 
-A Raw Source is judged whole when it has 3 chunks or fewer, or when no chunk shares a word with the
+The judge sees a whole Raw Source when it has 3 chunks or fewer, or when no chunk shares a word with the
 Claim. Otherwise a failed search would look like an Unsupported Claim.
 
 The search through unlinked Raw Sources picks them by keyword alone, so that a large Wiki doesn't have
@@ -149,9 +153,9 @@ Comparative Claims judged against several Raw Sources together skip all of this 
 Passages are the default, but they were not shown to be better. We skipped the paid run that would have
 compared the two with today's extraction
 ([#76](https://github.com/amitbaz/llm-wiki-eval/issues/76)), because it could hardly have shown a
-difference. With passages, the [last recorded run](results/README.md#the-new-extraction) on the sample missed only
-7 of 159 Planted Faults, in 6 Articles. Whole Raw Sources could reach p ≤ 0.05 only by gaining in all 6
-and losing nowhere.
+difference. With passages, the [last recorded run](results/README.md#the-new-extraction) on the sample
+missed only 7 of 159 Planted Faults, in 6 Articles. Whole Raw Sources could have shown a gain
+[larger than chance](#comparing-two-benchmarks) (p ≤ 0.05) only by gaining in all 6 and losing nowhere.
 
 [ADR 0003](adr/0003-sqlite-not-vector-db.md) explains why the index is a local SQLite file.
 
@@ -181,16 +185,21 @@ Claims of a labels file.
 
 A text can only be read from the cache once the first answer about it has begun. So when several LLM
 calls are made at once, the first call with a text goes alone, and the others with that text wait for
-its answer. No saving is lost, only a second or so per text, which calls about other texts fill. Texts under 512 tokens are too short for the cache.
+its answer. No saving is lost, only a second or so per text, which calls about other texts fill. Texts
+under 512 tokens are too short for the cache.
 
 ## Why the estimate is rough
 
 The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
-sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It also
-allows for the numbers, and for a second call per Article about a fifth of its sentences, though that is
-only made when some were left out or lost a detail. It assumes 2.3 characters per token, as in that run,
-as many calls at once as `--concurrency` allows, and the 3 largest chunks of each Raw Source. It expects
-whole Raw Sources to be read from the cache, but not passages, although some Claims do share one.
+sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It
+also assumes:
+
+- the sentence numbers in the prompt, and a second call per Article about a fifth of its sentences, though
+  that is only made when some were left out or lost a detail
+- 2.3 characters per token, as in that run
+- as many calls at once as `--concurrency` allows
+- the 3 largest chunks of each Raw Source
+- whole Raw Sources read from the cache, but not passages, although some Claims do share one
 
 Expect to pay more than it says. Since extraction accounts for every sentence, it gives more Claims: 1279
 in the [last recorded run](results/README.md#the-new-extraction) on the 33-Article sample, where the
@@ -236,11 +245,14 @@ Code can't write a contradiction, so `bench` takes them from the
 ([ADR 0010](adr/0010-planted-contradictions-from-a-verified-file.md)). Without one, none is planted and
 this type is shown as `n/a`.
 
-**Recall** is the share of the faults caught.
+[Strengths and limits](strengths-and-limits.md#two-words-recall-and-precision) explains the two scores with
+a spell checker as the example. Here they are counted so:
 
-**Precision** is the share of the Findings in that row that are on a fault of that type. Findings on
-another type's fault are left out, and the rest are false alarms. Two things make it look worse than
-it is:
+- **Recall** is the share of the faults caught.
+- **Precision** is the share of the Findings in that row that are on a fault of that type. Findings on
+  another type's fault are left out, and the rest are false alarms.
+
+Two things make precision look worse than it is:
 
 - An Unsupported Claim doesn't say which kind of fault it found, so a false one counts against all
   three types it could have reported.
@@ -279,6 +291,8 @@ real one, up or down. This is called a sign-flip test. All combinations are coun
 so the same files always give the same value. At 0.05 or less, the difference is called larger than
 chance.
 
+When you read the answer, keep in mind:
+
 - With fewer than 6 changed Articles, no difference can pass. More seeds don't help with that; more
   Articles do.
 - "Not larger than chance" doesn't mean that the versions are equally good, only that these results
@@ -294,7 +308,7 @@ chance.
 
 Ragas gives one score per answer and doesn't say where the problem is. So each sentence that can hold
 a fault is scored as an answer of its own, against the passages the retrieval mode finds for it. A
-score below 1.0 flags the sentence.
+score below 1.0 flags the sentence. The flags are counted like this:
 
 - A flagged sentence that overlaps a swapped literal, invented claim or negated claim catches it.
 - Blended contradictions are shown as `n/a`, because Ragas can't report that sources disagree. A

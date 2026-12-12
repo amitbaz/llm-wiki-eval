@@ -41,14 +41,14 @@ It draws a panel with the result, and prints below it:
 9 findings. Report: llm-wiki-eval-report/report.md
 ```
 
-Every link to a Raw Source works. The 9 Findings are dates, a number and quotes that are not in the
+Every link to a Raw Source works. The 9 Findings are dates, numbers and quotes that are not in the
 sources letter for letter, such as a date written `2024-09-18` where the source spells out the month.
 [The sample wiki README](../sample/README.md#what-check-reports) explains each one. They stay, because
 an LLM wrote these Articles and nobody corrected them.
 
 ## 3. Break it
 
-Make two mistakes that an LLM could make when it compiles a wiki.
+Make two mistakes that an LLM could make when it compiles a wiki:
 
 1. Open `/tmp/my-wiki/wiki/surveyjs/react-getting-started.md`. On line 26, change `v1.9.100` to
    `v1.9.200`.
@@ -147,8 +147,7 @@ here):
   - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of objects, but those objects are not entirely flat. Each object can contain a nested 'data' array (present when isNode is true) with its own name, title, value, displayValue, isNode, and data entries. A more accurate statement is that results are returned as an array of objects with nested details for multi-value questions.
 ```
 
-This is a real mistake in the Article. `check` could not find it, because no number, date or quote is
-wrong.
+This is a real mistake in the Article. `check` can't find it, because no number, date or quote is wrong.
 
 A Finding in another Article, `storing-survey-results.md`, was a false alarm:
 
@@ -172,7 +171,7 @@ rm -r /tmp/my-wiki /tmp/my-wiki-eval llm-wiki-eval-report
 
 - Check your own wiki: `uv run llm-wiki-eval check path/to/wiki-project`
 - [Control the cost of an eval](how-to/control-eval-cost.md) before you judge a whole wiki
-- [Strengths and limits](strengths-and-limits.md) says how far to rely on a report, and what to check by hand
+- [Strengths and limits](strengths-and-limits.md) shows what the tool does well, and what to check by hand
 - [How it works](how-it-works.md) explains how a Claim is judged
 - [Recorded results](results/README.md) shows what a full run reported, and which Findings were false alarms
 - The [reference](reference.md#findings) lists every kind of Finding
