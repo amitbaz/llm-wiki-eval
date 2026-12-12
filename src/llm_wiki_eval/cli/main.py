@@ -53,6 +53,7 @@ from llm_wiki_eval.cli.providers import (
 )
 from llm_wiki_eval.cli.wording import (
     FAULT_NAMES,
+    HOW_TO_RESUME,
     PrintedProgress,
     describe_actual,
     describe_bench_run,
@@ -577,11 +578,8 @@ def main(
             document = check(args.wiki_root, output_dir=args.output, layout=layout)
     except (CheckError, OSError, JudgeError, ProviderError, anthropic.AnthropicError) as error:
         _print_error(str(error))
-        if args.command == "eval" and not isinstance(error, (CheckError, OSError)):
-            print(
-                "Claims judged so far are saved. Run the same command again to resume.",
-                file=sys.stderr,
-            )
+        if args.command != "check" and not isinstance(error, (CheckError, OSError)):
+            print(HOW_TO_RESUME, file=sys.stderr)
         return 2
     if document is None:
         return _not_judged(dry_run=args.dry_run)

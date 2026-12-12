@@ -2,11 +2,12 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Protocol
 
 from llm_wiki_eval.bench.sentences import sentences
-from llm_wiki_eval.checks import Progress, articles_to_judge
-from llm_wiki_eval.core import BrokenAnswerError, LLMCall
+from llm_wiki_eval.checks import Checkpoints, Progress, articles_to_judge
+from llm_wiki_eval.core import LLM, LLMCall
 from llm_wiki_eval.retrieval import Retriever
 from llm_wiki_eval.wiki import RawSource, Wiki
 
@@ -17,6 +18,11 @@ class Baseline(Protocol):
     @property
     def name(self) -> str:
         """As shown to the user and recorded in `bench.json`."""
+        ...
+
+    @property
+    def version(self) -> str:
+        """A run does not resume from one with another version, whose prompts may differ."""
         ...
 
     def faithfulness(self, question: str, answer: str, contexts: Sequence[str]) -> float | None:
@@ -42,19 +48,33 @@ class FlaggedSentence:
 class BaselineResult:
     sentences: int
     flagged: tuple[FlaggedSentence, ...]
+    calls: tuple[LLMCall, ...]
+    """The LLM calls behind it, including those made before an interruption."""
 
 
 def run_baseline(
-    baseline: Baseline, wiki: Wiki, retriever: Retriever, progress: Progress
+    baseline: Baseline,
+    llm: LLM,
+    wiki: Wiki,
+    retriever: Retriever,
+    progress: Progress,
+    checkpoints: Checkpoints,
 ) -> BaselineResult:
     """Scores every sentence of the judged Articles that a fault can be in, each as one answer.
 
     Such a metric gives one score for an answer and does not say where the problem is, so only an
     answer of one sentence can be matched to a Planted Fault. Its contexts are the passages the
-    evaluator would retrieve for a Claim of the same words.
+    evaluator would retrieve for a Claim of the same words. `baseline` must ask `llm`. Each score is
+    saved in `checkpoints`, which must be for this Wiki and retriever only.
     """
+
+    def score(question: str, text: str, linked: tuple[str, ...]) -> float | None:
+        contexts = [passage.text for passage in retriever.retrieve(text, linked)]
+        return baseline.faithfulness(question, text, contexts)
+
     count = 0
     flagged: list[FlaggedSentence] = []
+    calls: list[LLMCall] = []
     to_judge = articles_to_judge(wiki)
     for number, (article, linked) in enumerate(to_judge, start=1):
         progress.article_started(article.path, number, len(to_judge))
@@ -62,14 +82,13 @@ def run_baseline(
         for sentence in sentences(article):
             count += 1
             text = article.text[sentence.start : sentence.end]
-            contexts = [passage.text for passage in retriever.retrieve(text, linked)]
-            try:
-                score = baseline.faithfulness(question, text, contexts)
-            except BrokenAnswerError:
-                score = None
-            if score is not None and score < 1:
+            step = checkpoints.step(
+                llm, f"{article.path}@{sentence.start}", partial(score, question, text, linked)
+            )
+            calls.extend(step.calls)
+            if step.result is not None and step.result < 1:
                 flagged.append(FlaggedSentence(article.path, (sentence.start, sentence.end)))
-    return BaselineResult(sentences=count, flagged=tuple(flagged))
+    return BaselineResult(sentences=count, flagged=tuple(flagged), calls=tuple(calls))
 
 
 def expected_baseline_calls(

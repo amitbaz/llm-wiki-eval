@@ -30,6 +30,8 @@ INTERRUPTED_RUN = (
     "than the estimate says."
 )
 
+HOW_TO_RESUME = "Claims judged so far are saved. Run the same command again to resume."
+
 ARTICLE_NOT_JUDGED = "Not judged: broken LLM answer"
 
 

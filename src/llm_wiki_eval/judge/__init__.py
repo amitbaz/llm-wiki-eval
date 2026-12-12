@@ -16,6 +16,7 @@ os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
 # DeepEval otherwise loads `.env` files from the working directory into the environment.
 os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
 
+from importlib.metadata import version
 from typing import Any
 
 from deepeval.metrics import FaithfulnessMetric  # pyright: ignore[reportMissingTypeStubs]
@@ -23,7 +24,11 @@ from deepeval.models import DeepEvalBaseLLM  # pyright: ignore[reportMissingType
 from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLM, BrokenAnswerError, NotJudgedReason, Verdict
-from llm_wiki_eval.judge.comparison import COMPARE_PROMPT_CHARS, ComparisonJudge
+from llm_wiki_eval.judge.comparison import (
+    COMPARE_PROMPT_CHARS,
+    ComparisonJudge,
+    comparison_prompts,
+)
 from llm_wiki_eval.judge.judgment import Judgment
 
 __all__ = [
@@ -33,6 +38,7 @@ __all__ = [
     "Judge",
     "JudgeError",
     "Judgment",
+    "judge_prompts",
 ]
 
 _VERDICTS = {
@@ -47,6 +53,12 @@ tests/test_cost_guard.py fails if a DeepEval upgrade moves it by more than a ten
 """
 _SUPPORTED_REASON = "The passage supports the Claim."
 """DeepEval asks for no reason when a Claim is supported; a Verdict always carries one."""
+
+
+def judge_prompts() -> tuple[str, ...]:
+    """What decides the wording of every judge prompt; DeepEval's own comes with its version. A run
+    does not resume from one that used others."""
+    return f"deepeval {version('deepeval')}", *comparison_prompts()
 
 
 class JudgeError(Exception):

@@ -1,6 +1,7 @@
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
@@ -39,12 +40,15 @@ from llm_wiki_eval.checks import (
     SILENT,
     ArticleSelection,
     Check,
+    Checkpoints,
     Estimate,
     FaithfulnessCheck,
     Progress,
     StructuralCheck,
     articles_to_judge,
     estimate,
+    evaluation_key,
+    open_checkpoints,
     run_key,
 )
 from llm_wiki_eval.cli.providers import Models, cost_usd
@@ -215,10 +219,16 @@ def judge_labels(
 
     The Claims are judged as they are labeled, against whole Raw Sources; nothing is extracted or
     searched for. Writes `judge-results.json` and `judge-results.md`. The labels are
-    refused, and `confirm` is given the estimate, as in `bench`.
+    refused, and `confirm` is given the estimate, as in `bench`. An interrupted run is gone on with
+    as in `bench`.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+    cache = default_cache_dir()
+    _refuse_cache_inside_wiki(cache, wiki_root, layout)
+    run = run_key(providers, "labels judge", str(output_dir.resolve()), cases)
+    if checkpoint_file(cache, run).exists():
+        progress.interrupted_run_found()
     expected = Estimate(
         articles=len({case.claim.location.path for case in cases}),
         claims=len(cases),
@@ -226,23 +236,35 @@ def judge_labels(
     )
     if confirm is not None and not confirm(expected):
         return None
-    judging("Labeled Claims")
-    results = JudgeResults(
-        wiki=str(wiki_root),
-        model=providers.llm.name,
-        labels=_judge_cases(cases, providers.llm, progress),
-    )
-    write_json(results, output_dir / "judge-results.json")
-    write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
+    with _resumable(cache, run) as checkpoints:
+        judging("Labeled Claims")
+        results = JudgeResults(
+            wiki=str(wiki_root),
+            model=providers.llm.name,
+            labels=_judge_cases(cases, providers.llm, progress, checkpoints.part("labels")),
+        )
+        write_json(results, output_dir / "judge-results.json")
+        write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
     return results
 
 
-def _judge_cases(cases: Sequence[JudgeCase], llm: LLM, progress: Progress) -> JudgeScore:
-    calls_before = len(llm.calls_made)
+@contextmanager
+def _resumable(cache_dir: Path, run: str) -> Generator[Checkpoints]:
+    """The checkpoints an interrupted run left, or new ones. Once this run has ended without an
+    error they are removed, so the next one starts over."""
+    with open_checkpoints(prepare_checkpoints(cache_dir, run)) as checkpoints:
+        yield checkpoints
+    discard_checkpoints(cache_dir, run)
+
+
+def _judge_cases(
+    cases: Sequence[JudgeCase], llm: LLM, progress: Progress, checkpoints: Checkpoints
+) -> JudgeScore:
+    """`checkpoints` must be a part of the run for these cases only."""
     started = time.monotonic()
-    judged = judge_cases(llm, cases, progress)
-    calls = llm.calls_made[calls_before:]
-    usage = _usage(calls, cost_usd(calls, llm.name), time.monotonic() - started)
+    judged, calls = judge_cases(llm, cases, progress, checkpoints)
+    duration = checkpoints.earlier_seconds + time.monotonic() - started
+    usage = _usage(calls, cost_usd(calls, llm.name), duration)
     return score_judge(cases, judged, usage)
 
 
@@ -270,24 +292,24 @@ def evaluate(
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
-    run = run_key(wiki, selection, providers, retrieval)
+    run = evaluation_key(wiki, selection, providers, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
     if confirm is not None and not confirm(_estimate(wiki, retrieval, selection)):
         return None
-    document = _judge(
-        wiki,
-        name=str(wiki_root),
-        providers=providers,
-        progress=progress,
-        retrieval=retrieval,
-        cache_dir=cache,
-        embeddings_dir=cache,
-        selection=selection,
-        checkpoints=prepare_checkpoints(cache, run),
-    )
-    write_report(document, output_dir)
-    discard_checkpoints(cache, run)
+    with _resumable(cache, run) as checkpoints:
+        document = _judge(
+            wiki,
+            name=str(wiki_root),
+            providers=providers,
+            progress=progress,
+            retrieval=retrieval,
+            cache_dir=cache,
+            embeddings_dir=cache,
+            selection=selection,
+            checkpoints=checkpoints,
+        )
+        write_report(document, output_dir)
     return document
 
 
@@ -337,12 +359,12 @@ def _judge(
     cache_dir: Path,
     embeddings_dir: Path,
     selection: ArticleSelection,
-    checkpoints: Path | None = None,
+    checkpoints: Checkpoints,
 ) -> FindingsDocument:
     """The results of judging a Wiki, recorded under `name`. Writes only to the two caches; see
     `_retriever`.
 
-    Goes on from the `checkpoints` file and saves to it; without one, the run cannot be resumed.
+    Goes on from `checkpoints` and saves to them; they must be for this Wiki and retrieval only.
     """
 
     def retriever(judged: Wiki) -> Retriever:
@@ -359,7 +381,7 @@ def _judge(
     models = Models(judge=providers.llm.name, extraction=providers.extractor.name)
     started = time.monotonic()
     result = FaithfulnessCheck(providers, retriever).evaluate(
-        wiki, progress, selection, checkpoints
+        wiki, checkpoints, progress, selection
     )
     duration = result.earlier_seconds + time.monotonic() - started
     calls = result.extraction_calls + result.judging_calls
@@ -414,10 +436,11 @@ def _run_baseline(
     judging: Callable[[str], None],
     retrieval: RetrievalMode,
     cache_dir: Path,
+    checkpoints: Checkpoints,
 ) -> BaselineRun:
     """Scores every copy with the baseline, whose LLM calls go through `providers.llm`."""
     llm = providers.llm
-    calls_before = len(llm.calls_made)
+    parts: list[Checkpoints] = []
     started = time.monotonic()
 
     def result(copy: str, copied: Wiki) -> BaselineResult:
@@ -431,14 +454,16 @@ def _run_baseline(
             embeddings_dir=default_cache_dir(),
             selection=ALL_ARTICLES,
         )
-        return run_baseline(baseline, copied, retriever, progress)
+        parts.append(part := checkpoints.part(copy))
+        return run_baseline(baseline, llm, copied, retriever, progress, part)
 
     on_corrupted = {
         seed: result(_copy_name(seed, key.seeds), copied) for seed, copied in corrupted.items()
     }
     on_clean = result(_CLEAN_COPY, clean)
-    calls = llm.calls_made[calls_before:]
-    usage = _usage(calls, cost_usd(calls, llm.name), time.monotonic() - started)
+    calls = tuple(call for each in (*on_corrupted.values(), on_clean) for call in each.calls)
+    duration = sum(part.earlier_seconds for part in parts) + time.monotonic() - started
+    usage = _usage(calls, cost_usd(calls, llm.name), duration)
     return score_baseline(baseline.name, key, on_corrupted, on_clean, usage)
 
 
@@ -487,6 +512,8 @@ def bench(
     once however many seeds there are.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
+    The same run, started again after an interruption, goes on from its checkpoints, as in
+    `evaluate`. Another `output_dir` makes it another run, so that two can go on side by side.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -497,7 +524,8 @@ def bench(
     if not seeds or len(set(seeds)) < len(seeds):
         raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
-    _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
+    cache = default_cache_dir()
+    _refuse_cache_inside_wiki(cache, wiki_root, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
     contradictions = (
         _verified_contradictions(contradictions_file, wiki).contradictions
@@ -516,7 +544,26 @@ def bench(
             f"nowhere to plant a fault in {wiki_root}: no Article that links to a Raw Source has "
             "a sentence to change"
         )
-    with tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary:
+    run = run_key(
+        providers,
+        "bench",
+        str(wiki_root.resolve()),
+        str(output_dir.resolve()),
+        [(article.path, article.text) for article in wiki.articles],
+        [(raw.path, raw.text) for raw in wiki.raw_sources],
+        [(seed, sorted(changed.items())) for seed, changed in corruption.articles.items()],
+        corruption.key,
+        faults_per_type,
+        list(retrieval),
+        cases,
+        (baseline.name, baseline.version) if baseline else None,
+    )
+    if checkpoint_file(cache, run).exists():
+        progress.interrupted_run_found()
+    with (
+        tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary,
+        ExitStack() as resumable,
+    ):
 
         def copied_to(folder: str, changed: Mapping[str, str]) -> Wiki:
             root = Path(temporary) / folder
@@ -552,11 +599,13 @@ def bench(
             if not confirm(expected):
                 return None
 
+        checkpoints = resumable.enter_context(_resumable(cache, run))
+
         # First, since it is quick: a problem with the judge shows before the long part.
         labels: JudgeScore | None = None
         if cases:
             judging("Labeled Claims")
-            labels = _judge_cases(cases, providers.llm, progress)
+            labels = _judge_cases(cases, providers.llm, progress, checkpoints.part("labels"))
             tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
             write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
@@ -572,8 +621,9 @@ def bench(
                 progress=progress,
                 retrieval=mode,
                 cache_dir=Path(temporary) / "cache",
-                embeddings_dir=default_cache_dir(),
+                embeddings_dir=cache,
                 selection=ALL_ARTICLES,
+                checkpoints=checkpoints.part(f"{mode.value}/{folder}"),
             )
             findings = (*structural.run(copied), *document.findings)
             document = document.model_copy(update={"findings": findings})
@@ -627,6 +677,7 @@ def bench(
                             judging=judging,
                             retrieval=each.retrieval,
                             cache_dir=Path(temporary) / "cache",
+                            checkpoints=checkpoints.part(f"baseline {each.retrieval.value}"),
                         )
                     }
                 )

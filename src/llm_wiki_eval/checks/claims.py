@@ -61,6 +61,11 @@ EXTRACT_PROMPT_CHARS = len(_EXTRACT_PROMPT.format(article=""))
 """The extraction prompt without the Article, for cost estimates."""
 
 
+def claim_prompts() -> tuple[str, ...]:
+    """Every prompt of this module. A run does not resume from one that used others."""
+    return _EXTRACT_PROMPT, _REQUOTE_PROMPT, _REFORMULATE_PROMPT
+
+
 class _ExtractedClaim(BaseModel):
     claim: str
     article_quote: str
