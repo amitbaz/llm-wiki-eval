@@ -124,6 +124,10 @@ repeated prompt start, and DeepEval's prompt puts the source before the Claim. F
 tokens, I estimate that judging the sample against whole sources would fall from about $0.65-0.71 to
 **about $0.20-0.23**, close to today's $0.21 with chunks.
 
+*Later:* prompts are now cached, but the new paid comparison was skipped and chunks stay the default.
+That doesn't show that chunks are better: with only 7 of 159 Planted Faults missed on the sample, the run
+could hardly have shown a difference ([how passages are found](../how-it-works.md#how-passages-are-found)).
+
 ### 4.4 The Faithfulness Score looks more exact than it is (proven)
 
 It is supported Claims divided by extracted Claims (`faithfulness.py:49`). It hides:

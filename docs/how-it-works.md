@@ -144,6 +144,14 @@ Comparative Claims judged against several Raw Sources together skip all of this 
 [see them whole](#claims-that-compare-sources).
 
 `--full-context` skips it for every Claim and shows the judge each whole Raw Source.
+
+Passages are the default, but they were not shown to be better. We skipped the paid run that would have
+compared the two with today's extraction
+([#76](https://github.com/amitbaz/llm-wiki-eval/issues/76)), because it could hardly have shown a
+difference. With passages, the [last recorded run](results/README.md#the-new-extraction) on the sample missed only
+7 of 159 Planted Faults, in 6 Articles. Whole Raw Sources could reach p ≤ 0.05 only by gaining in all 6
+and losing nowhere.
+
 [ADR 0003](adr/0003-sqlite-not-vector-db.md) explains why the index is a local SQLite file.
 
 ## What leaves your machine
