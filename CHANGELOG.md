@@ -59,8 +59,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 ### Changed
 
 - The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
-  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.73. The
-  published results are from the 6-Article version
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.73
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench` no longer plants faults by deleting `Status: Disputed` blocks, which often
   left only true statements. In the output files the fault type `removed_disputed_block` is replaced
