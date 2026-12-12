@@ -16,7 +16,7 @@ from test_bench import FILES, SentenceLLM
 
 from llm_wiki_eval.bench import ragas_baseline
 from llm_wiki_eval.cli import main
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason
 
 pytest.importorskip("ragas", reason="needs the baselines extra")
 
@@ -119,3 +119,14 @@ def test_bench_adds_ragas_when_it_is_installed(
     assert baseline["name"] == "Ragas"
     assert all(score["recall"] == 1.0 for score in baseline["scores"].values())
     assert baseline["clean"]["false_alarm_rate"] == 1.0
+
+
+def test_a_broken_answer_comes_back_as_such() -> None:
+    """So that `bench` can tell it from an error that should stop the run."""
+
+    class BrokenLLM(StubLLM):
+        def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+            raise BrokenAnswerError(NotJudgedReason.REFUSED_ANSWER)
+
+    with pytest.raises(BrokenAnswerError):
+        faithfulness(BrokenLLM({}))

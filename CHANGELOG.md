@@ -39,6 +39,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 - The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
   against the whole text of all linked Raw Sources. For the sample wiki it says about $0.17 instead of
   $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
+- A cut-off, refused or unreadable LLM answer no longer stops `eval`, `bench` or `labels judge`. The
+  Article or Claim is shown as not judged, with the reason, and is left out of the scores. Resuming
+  does not ask the same question again ([#61](https://github.com/amitbaz/llm-wiki-eval/issues/61)).
 
 ## 0.1.0 - 2026-12-12
 
