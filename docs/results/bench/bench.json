@@ -13,49 +13,47 @@
           "caught": 6,
           "recall": 0.6,
           "matching_findings": 8,
-          "false_alarms": 11,
-          "precision": 0.4211,
+          "false_alarms": 4,
+          "precision": 0.6667,
           "caught_by": {
             "literal_not_in_raw": 2,
             "unsupported_claim": 6
           },
           "missed": [
             9,
+            14,
             15,
-            17,
-            24
+            17
           ]
         },
         "invented_claim": {
           "planted": 10,
-          "caught": 8,
-          "recall": 0.8,
-          "matching_findings": 8,
-          "false_alarms": 11,
-          "precision": 0.4211,
+          "caught": 10,
+          "recall": 1.0,
+          "matching_findings": 10,
+          "false_alarms": 4,
+          "precision": 0.7143,
           "caught_by": {
-            "unsupported_claim": 8
+            "unsupported_claim": 10
           },
-          "missed": [
-            27,
-            28
-          ]
+          "missed": []
         },
         "negated_claim": {
           "planted": 10,
-          "caught": 6,
-          "recall": 0.6,
-          "matching_findings": 6,
-          "false_alarms": 11,
-          "precision": 0.3529,
+          "caught": 5,
+          "recall": 0.5,
+          "matching_findings": 5,
+          "false_alarms": 4,
+          "precision": 0.5556,
           "caught_by": {
-            "unsupported_claim": 6
+            "unsupported_claim": 5
           },
           "missed": [
             1,
+            19,
             21,
             25,
-            30
+            36
           ]
         },
         "removed_disputed_block": {
@@ -63,8 +61,8 @@
           "caught": 0,
           "recall": 0.0,
           "matching_findings": 0,
-          "false_alarms": 1,
-          "precision": 0.0,
+          "false_alarms": 0,
+          "precision": null,
           "caught_by": {},
           "missed": [
             18,
@@ -81,36 +79,36 @@
       },
       "clean": {
         "false_alarms": {
-          "unsupported_claim": 13
+          "blended_contradiction": 1,
+          "unsupported_claim": 4
         },
-        "claims": 180,
-        "flagged_claims": 13,
-        "false_alarm_rate": 0.0722
+        "claims": 210,
+        "flagged_claims": 5,
+        "false_alarm_rate": 0.0238
       },
       "usage": {
-        "llm_calls": 825,
-        "input_tokens": 1755396,
-        "output_tokens": 138672,
-        "cost_usd": 0.2448756,
-        "duration_seconds": 1285.541,
-        "claims": 334
+        "llm_calls": 938,
+        "input_tokens": 3254695,
+        "output_tokens": 173694,
+        "cost_usd": 0.4123165,
+        "duration_seconds": 1496.19,
+        "claims": 431
       },
       "baseline": {
         "name": "Ragas",
         "scores": {
           "swapped_literal": {
             "planted": 10,
-            "caught": 8,
-            "recall": 0.8,
-            "matching_findings": 8,
-            "false_alarms": 43,
-            "precision": 0.1569,
+            "caught": 9,
+            "recall": 0.9,
+            "matching_findings": 9,
+            "false_alarms": 45,
+            "precision": 0.1667,
             "caught_by": {
-              "low_faithfulness": 8
+              "low_faithfulness": 9
             },
             "missed": [
-              9,
-              15
+              9
             ]
           },
           "invented_claim": {
@@ -118,8 +116,8 @@
             "caught": 10,
             "recall": 1.0,
             "matching_findings": 10,
-            "false_alarms": 43,
-            "precision": 0.1887,
+            "false_alarms": 45,
+            "precision": 0.1818,
             "caught_by": {
               "low_faithfulness": 10
             },
@@ -130,8 +128,8 @@
             "caught": 9,
             "recall": 0.9,
             "matching_findings": 9,
-            "false_alarms": 43,
-            "precision": 0.1731,
+            "false_alarms": 45,
+            "precision": 0.1667,
             "caught_by": {
               "low_faithfulness": 9
             },
@@ -142,15 +140,15 @@
         },
         "clean": {
           "sentences": 150,
-          "flagged_sentences": 45,
-          "false_alarm_rate": 0.3
+          "flagged_sentences": 41,
+          "false_alarm_rate": 0.2733
         },
         "usage": {
-          "llm_calls": 672,
-          "input_tokens": 1715328,
-          "output_tokens": 157583,
-          "cost_usd": 0.2503243,
-          "duration_seconds": 1246.896
+          "llm_calls": 671,
+          "input_tokens": 1711659,
+          "output_tokens": 162247,
+          "cost_usd": 0.2522894,
+          "duration_seconds": 1200.821
         }
       }
     },
@@ -159,50 +157,44 @@
       "scores": {
         "swapped_literal": {
           "planted": 10,
-          "caught": 6,
-          "recall": 0.6,
-          "matching_findings": 8,
-          "false_alarms": 12,
-          "precision": 0.4,
+          "caught": 7,
+          "recall": 0.7,
+          "matching_findings": 9,
+          "false_alarms": 3,
+          "precision": 0.75,
           "caught_by": {
             "literal_not_in_raw": 2,
-            "unsupported_claim": 6
+            "unsupported_claim": 7
           },
           "missed": [
             9,
             15,
-            17,
-            24
+            17
           ]
         },
         "invented_claim": {
           "planted": 10,
-          "caught": 7,
-          "recall": 0.7,
-          "matching_findings": 7,
-          "false_alarms": 12,
-          "precision": 0.3684,
+          "caught": 10,
+          "recall": 1.0,
+          "matching_findings": 10,
+          "false_alarms": 3,
+          "precision": 0.7692,
           "caught_by": {
-            "unsupported_claim": 7
+            "unsupported_claim": 10
           },
-          "missed": [
-            27,
-            28,
-            31
-          ]
+          "missed": []
         },
         "negated_claim": {
           "planted": 10,
-          "caught": 7,
-          "recall": 0.7,
-          "matching_findings": 7,
-          "false_alarms": 12,
-          "precision": 0.3684,
+          "caught": 8,
+          "recall": 0.8,
+          "matching_findings": 8,
+          "false_alarms": 3,
+          "precision": 0.7273,
           "caught_by": {
-            "unsupported_claim": 7
+            "unsupported_claim": 8
           },
           "missed": [
-            1,
             21,
             25
           ]
@@ -230,19 +222,20 @@
       },
       "clean": {
         "false_alarms": {
-          "unsupported_claim": 13
+          "blended_contradiction": 1,
+          "unsupported_claim": 4
         },
-        "claims": 186,
-        "flagged_claims": 13,
-        "false_alarm_rate": 0.0699
+        "claims": 223,
+        "flagged_claims": 5,
+        "false_alarm_rate": 0.0224
       },
       "usage": {
-        "llm_calls": 824,
-        "input_tokens": 10647128,
-        "output_tokens": 146704,
-        "cost_usd": 1.1380648,
-        "duration_seconds": 1352.991,
-        "claims": 356
+        "llm_calls": 858,
+        "input_tokens": 12684599,
+        "output_tokens": 163362,
+        "cost_usd": 1.3501409,
+        "duration_seconds": 1424.147,
+        "claims": 425
       },
       "baseline": {
         "name": "Ragas",
@@ -252,8 +245,8 @@
             "caught": 9,
             "recall": 0.9,
             "matching_findings": 9,
-            "false_alarms": 31,
-            "precision": 0.225,
+            "false_alarms": 33,
+            "precision": 0.2143,
             "caught_by": {
               "low_faithfulness": 9
             },
@@ -266,8 +259,8 @@
             "caught": 10,
             "recall": 1.0,
             "matching_findings": 10,
-            "false_alarms": 31,
-            "precision": 0.2439,
+            "false_alarms": 33,
+            "precision": 0.2326,
             "caught_by": {
               "low_faithfulness": 10
             },
@@ -275,30 +268,28 @@
           },
           "negated_claim": {
             "planted": 10,
-            "caught": 9,
-            "recall": 0.9,
-            "matching_findings": 9,
-            "false_alarms": 31,
-            "precision": 0.225,
+            "caught": 10,
+            "recall": 1.0,
+            "matching_findings": 10,
+            "false_alarms": 33,
+            "precision": 0.2326,
             "caught_by": {
-              "low_faithfulness": 9
+              "low_faithfulness": 10
             },
-            "missed": [
-              1
-            ]
+            "missed": []
           }
         },
         "clean": {
           "sentences": 150,
-          "flagged_sentences": 36,
-          "false_alarm_rate": 0.24
+          "flagged_sentences": 27,
+          "false_alarm_rate": 0.18
         },
         "usage": {
           "llm_calls": 670,
-          "input_tokens": 11157129,
-          "output_tokens": 149604,
-          "cost_usd": 1.1905149000000002,
-          "duration_seconds": 1204.27
+          "input_tokens": 11156993,
+          "output_tokens": 145448,
+          "cost_usd": 1.1884233000000002,
+          "duration_seconds": 1180.392
         }
       }
     }
