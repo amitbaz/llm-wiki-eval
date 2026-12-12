@@ -50,8 +50,8 @@ def replay() -> None:
     recorded = ROOT / "docs/results/sample-report/findings.json"
     document = FindingsDocument.model_validate_json(recorded.read_text(encoding="utf-8"))
     assert console and document.usage and document.model
-    # The estimate in docs/how-to/control-eval-cost.md: 725K input and 52K output tokens.
-    estimate = Estimate(articles=6, claims=303, calls=(LLMCall(1185, 85),) * 612)
+    # The estimate in docs/how-to/control-eval-cost.md: 727K input and 52K output tokens.
+    estimate = Estimate(articles=6, claims=303, calls=(LLMCall(1188, 85),) * 612)
 
     def say(text: str, seconds: float) -> None:
         print(text, end="", flush=True)

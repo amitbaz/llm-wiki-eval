@@ -131,27 +131,28 @@ Open `/tmp/my-wiki-eval/report.md`. An LLM wrote the Verdicts, so your Findings 
 from the ones here, which come from a run on the whole sample wiki.
 
 The Article's **Faithfulness Score** is the share of its Claims that its linked Raw Sources support.
-In that run it was 90%, from 29 Claims.
+In that run it was 96%, from 28 Claims.
 
-One of the Findings was this (its Raw Source passages are left out here):
+It had one Finding (the Raw Source passages, and the same Verdict from the V2 docs, are left out
+here):
 
 ```markdown
 - **Unsupported Claim (Contradicted)** (line 9): Full survey results are available as a flat array through getPlainData().
   - Article text: "or as a flat array through `getPlainData()`"
-  - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of JavaScript objects, not a flat list of values. Each object can contain a nested 'data' array with details about multiple values (present when 'isNode' is true), so the results are not fully flat. A more accurate statement is that getPlainData() returns an array of objects, some of which contain nested data arrays.
+  - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of objects, but those objects are not entirely flat. Each object can contain a nested 'data' array (present when isNode is true) with its own name, title, value, displayValue, isNode, and data entries. A more accurate statement is that results are returned as an array of objects with nested details for multi-value questions.
 ```
 
 This is a real mistake in the Article. `check` could not find it, because no number, date or quote is
 wrong.
 
-Another Finding was a false alarm:
+A Finding in another Article, `storing-survey-results.md`, was a false alarm:
 
 ```markdown
-- **Blended Contradiction** (line 34): The docs' example iterates over survey.data.
+- **Unsupported Claim (Not Found)** (line 13): The V2 docs give only your own database as a storage option.
 ```
 
-The judge found the loop in the V1 docs, and said the V2 docs don't have it. They do, but the search
-had not picked that passage, so the judge never saw it.
+The V2 docs name your own database and no other option, so the Claim is true. The judge answered Not
+Found because the docs never say that it is the *only* option.
 
 So treat each Finding as a place to look. Read the reason and the Raw evidence below it, then decide
 whether to change the Article.

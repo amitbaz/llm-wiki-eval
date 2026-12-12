@@ -6,6 +6,11 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ## Unreleased
 
+### Changed
+
+- Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
+  new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
+
 ## 0.1.0 - 2026-12-12
 
 First release.
