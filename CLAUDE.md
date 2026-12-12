@@ -16,9 +16,12 @@
 ## Changes and releases
 
 - Before opening a PR, follow "Open a pull request" in `CONTRIBUTING.md`, including its changelog line. If users won't notice the change, add the `skip-changelog` label to the PR and say so in its description.
+- Before a paid `bench` run, follow "Measure a change with a paid run" in `CONTRIBUTING.md`.
 - To release, follow "Release a version" in `CONTRIBUTING.md`. Draft the changelog section from the commits since the last tag, or all commits if there is no tag. If the `release-skills` skill is available, use it only for that draft and the version proposal; `CONTRIBUTING.md` overrides its other steps. Ask before pushing a tag or publishing a release.
 
 ## Agent skills
+
+Make every change to a skill in `.agents/skills/` through the `skill-creator` skill, including its test runs and the maintainer's review. A subagent reports the change it needs to its orchestrator instead.
 
 ### Issue tracker
 
