@@ -137,7 +137,10 @@ def test_the_command_says_what_was_not_judged(
     llm = an_llm({("# Alpha",): CUT_OFF, (RED, SOURCE): REFUSED})
 
     status = main(
-        ["eval", str(a_wiki(make_wiki)), "-o", str(tmp_path / "out"), "--yes"],
+        [
+            *("eval", str(a_wiki(make_wiki)), "-o", str(tmp_path / "out"), "--yes"),
+            *("--concurrency", "1"),
+        ],
         make_providers=lambda _: providers_with(llm),
     )
 

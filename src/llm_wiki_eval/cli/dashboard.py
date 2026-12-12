@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from os.path import commonpath
 from pathlib import Path
+from threading import RLock
 from types import TracebackType
 from typing import Self, TextIO
 
@@ -33,6 +34,7 @@ from llm_wiki_eval.cli.providers import Models, duration_seconds
 from llm_wiki_eval.cli.wording import (
     FAULT_NAMES,
     INTERRUPTED_RUN,
+    STOPPING,
     cost_text,
     describe_clean_copy,
     describe_findings,
@@ -180,9 +182,9 @@ def _mark(row: _Row, result: ArticleResult) -> Text:
 _ARTICLE_NUMBERS = ("Score", "Claims", "Findings")
 
 
-def _article_table(rows: Sequence[_Row], width: int, *, judging: bool) -> Table:
-    """One line per Article, under the folder they share. `judging` tells that the last one is not
-    done."""
+def _article_table(rows: Sequence[_Row], width: int, *, judging: int = 0) -> Table:
+    """One line per Article, under the folder they share. `judging` tells how many of the last ones
+    are not done."""
     folder = Path(commonpath([Path(row.path).parent for row in rows])).as_posix()
     shared = "" if folder == "." else f"{folder}/"
     numbers = sum(map(len, _ARTICLE_NUMBERS))
@@ -202,7 +204,7 @@ def _article_table(rows: Sequence[_Row], width: int, *, judging: bool) -> Table:
         table.add_column(name, justify="right", no_wrap=True)
     for number, row in enumerate(rows, start=1):
         path = _keep_end(row.path.removeprefix(shared), path_width)
-        if judging and number == len(rows):
+        if number > len(rows) - judging:
             waiting = Text("judging", style="dim")
             cells = [Text(">", style="bold"), Text(path, style="bold")]
             table.add_row(*cells, *([waiting] if with_bar else []))
@@ -224,6 +226,10 @@ def _article_table(rows: Sequence[_Row], width: int, *, judging: bool) -> Table:
     return table
 
 
+_MOST_JUDGING = 4
+"""Articles shown as being judged. With many LLM calls at once there can be more than fit."""
+
+
 class LiveProgress:
     """The dashboard of a run under way. It is drawn from the first indexing or Article on, and is
     gone once the run ends, when the results take its place."""
@@ -232,12 +238,17 @@ class LiveProgress:
         self._console = console
         self._title = title
         self._copy: str | None = None
-        self._rows: list[_Row] = []
-        self._judging = False
+        self._changing = RLock()
+        """Guards what follows, which the threads of the run change and the display reads."""
+        self._done: list[_Row] = []
+        self._judging: list[str] = []
+        """The Articles started and not done."""
         self._total = 0
         self._status = ""
         self._started = time.monotonic()
         self._live: Live | None = None
+        self._closed = False
+        """Whether the run has ended; a thread it did not wait for may still tell of an Article."""
 
     def __enter__(self) -> Self:
         return self
@@ -248,6 +259,8 @@ class LiveProgress:
         error: BaseException | None,
         trace: TracebackType | None,
     ) -> None:
+        with self._changing:
+            self._closed = True
         if self._live:
             self._live.stop()
 
@@ -256,7 +269,8 @@ class LiveProgress:
 
     def judging(self, copy: str) -> None:
         """Told by `bench` which copy is judged next."""
-        self._copy, self._rows, self._judging, self._total = copy, [], False, 0
+        with self._changing:
+            self._copy, self._done, self._judging, self._total = copy, [], [], 0
         self._show("")
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
@@ -269,48 +283,69 @@ class LiveProgress:
         self._show(f"Indexed {raw_sources_text(raw_sources)} ({indexed} new or changed)")
 
     def article_started(self, path: str, number: int, total: int) -> None:
-        self._rows = [*self._rows, _Row(path)]
-        self._judging, self._total = True, total
+        with self._changing:
+            self._judging.append(path)
+            self._total = total
         self._show("")
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None:
-        self._rows = [*self._rows[:-1], _Row(result.path, result, finding_count)]
-        self._judging = False
-        self._show("")
+        self._finish(_Row(result.path, result, finding_count))
 
     def article_not_judged(self, article: NotJudgedArticle) -> None:
-        self._rows = [*self._rows[:-1], _Row(article.path, not_judged=True)]
-        self._judging = False
+        self._finish(_Row(article.path, not_judged=True))
+
+    def article_done(self, path: str) -> None:
+        self._finish(_Row(path))
+
+    def stopping(self) -> None:
+        self._show(STOPPING)
+
+    def _finish(self, row: _Row) -> None:
+        with self._changing:
+            self._judging.remove(row.path)
+            self._done.append(row)
         self._show("")
 
     def _show(self, status: str) -> None:
-        self._status = status
-        if self._live is None:
-            self._started = time.monotonic()
-            self._live = Live(
-                console=self._console,
-                get_renderable=self._draw,
-                refresh_per_second=8,
-                transient=True,
-            )
-            self._live.start()
-        self._live.refresh()
+        with self._changing:
+            if self._closed:
+                return
+            self._status = status
+            live = self._live
+            if live is None:
+                self._started = time.monotonic()
+                self._live = live = Live(
+                    console=self._console,
+                    get_renderable=self._draw,
+                    refresh_per_second=8,
+                    transient=True,
+                )
+        # Not while holding the lock, which drawing needs too. Starting twice does nothing.
+        live.start()
+        live.refresh()
 
     def _draw(self) -> RenderableType:
-        rows, judging = self._rows, self._judging
+        with self._changing:
+            finished, started = [*self._done], [*self._judging]
         now = time.monotonic()
-        done = len(rows) - judging
+        done = len(finished)
         width = main_width(self._console)
 
         # Borders, the column names, the count, the progress, and a line left for the cursor; then
         # the totals, which a narrow terminal shows above the Articles.
         room = max(1, self._console.height - (7 if _has_side(self._console, _MAIN_WIDTH) else 10))
-        hidden = max(0, len(rows) - room)
+        judging = started[:_MOST_JUDGING]
+        if len(started) > len(judging):
+            room -= 1
+        hidden = max(0, len(finished) + len(judging) - max(1, room))
+        rows = [*finished[hidden:], *map(_Row, judging)]
         parts: list[RenderableType] = []
         if rows:
-            parts.append(_article_table(rows[hidden:], width, judging=judging))
+            parts.append(_article_table(rows, width, judging=len(judging)))
+            if len(started) > len(judging):
+                parts.append(Text(f"  {len(started) - len(judging)} more judging", style="dim"))
             if hidden:
-                parts.append(Text(f"  {hidden} more done", style="dim"))
+                parts.append(Text(f"  {min(hidden, done)} more done", style="dim"))
         if self._status or not rows:
             parts.append(Text(self._status or "Starting", style="dim", overflow="ellipsis"))
         if self._total:
@@ -327,7 +362,7 @@ class LiveProgress:
             )
             parts.append(progress)
 
-        results = [row for row in rows if row.result]
+        results = [row for row in finished if row.result]
         facts: Facts = [
             ("Articles", f"{done}/{self._total}" if self._total else "0"),
             ("Claims", str(sum(len(row.result.claims) for row in results if row.result))),
@@ -411,7 +446,7 @@ def show_evaluation(
     room = max(5, console.height - 18)
     parts: list[RenderableType] = []
     if rows:
-        parts.append(_article_table(rows[:room], main_width(console), judging=False))
+        parts.append(_article_table(rows[:room], main_width(console)))
         if len(rows) > room:
             parts.append(Text(f"  {len(rows) - room} more in the report", style="dim"))
         parts.append(Text())
@@ -431,7 +466,7 @@ def show_evaluation(
         (
             "Duration",
             elapsed(usage.duration_seconds),
-            duration_text(duration_seconds(estimate.calls)),
+            duration_text(duration_seconds(estimate)),
         ),
     ):
         took.add_row(*row)

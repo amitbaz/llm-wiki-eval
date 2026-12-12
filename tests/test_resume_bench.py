@@ -11,6 +11,7 @@ from test_bench import FILES, SentenceLLM, read
 
 from llm_wiki_eval.checks import claims
 from llm_wiki_eval.cli import main
+from llm_wiki_eval.cli.main import DEFAULT_CONCURRENCY
 from llm_wiki_eval.cli.providers import ProviderError
 from llm_wiki_eval.core import Providers
 from llm_wiki_eval.judge import comparison
@@ -118,8 +119,8 @@ def test_a_resumed_run_gives_the_results_of_an_uninterrupted_one(
 
     assert RESUMES in capsys.readouterr().err
     assert bench.outputs == expected
-    # At most the first call of a Claim against two Raw Sources is made again.
-    assert whole.calls <= first.calls + resumed.calls <= whole.calls + 1
+    # At most the first call of each Claim against two Raw Sources in progress is made again.
+    assert whole.calls <= first.calls + resumed.calls <= whole.calls + DEFAULT_CONCURRENCY
     assert tree_hash(bench.wiki) == before
 
 

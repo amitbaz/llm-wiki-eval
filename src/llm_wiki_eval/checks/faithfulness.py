@@ -2,8 +2,11 @@
 Claims judged against Raw Sources."""
 
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from threading import Lock
 from typing import Protocol
 
 from llm_wiki_eval.checks.checkpoints import Checkpoints, open_checkpoints
@@ -13,7 +16,8 @@ from llm_wiki_eval.checks.estimate import (
     articles_to_judge,
     articles_without_raw_source,
 )
-from llm_wiki_eval.checks.flow import ClaimFlow, ExtractionFlow
+from llm_wiki_eval.checks.flow import ClaimFlow, ClaimOutcome, Extraction, ExtractionFlow
+from llm_wiki_eval.checks.workers import Workers
 from llm_wiki_eval.core import (
     ArticleResult,
     Claim,
@@ -60,7 +64,10 @@ def _score(claims: list[JudgedClaim]) -> float | None:
 
 
 class Progress(IndexProgress, Protocol):
-    """Told about indexing and each Article as it is judged, for runs long enough to need it."""
+    """Told about indexing and each Article as it is judged, for runs long enough to need it.
+
+    Several threads may tell it things at the same time, and several Articles may be started before
+    the first is judged."""
 
     def interrupted_run_found(self) -> None:
         """Told before the estimate: this run was interrupted before, and will resume."""
@@ -72,6 +79,14 @@ class Progress(IndexProgress, Protocol):
 
     def article_not_judged(self, article: NotJudgedArticle) -> None:
         """Told instead of `article_judged` when a broken LLM answer left nothing to judge."""
+        ...
+
+    def article_done(self, path: str) -> None:
+        """Told instead of `article_judged` by work that gives no result for each Article."""
+        ...
+
+    def stopping(self) -> None:
+        """The run has to stop, and waits a little for the LLM calls in progress."""
         ...
 
 
@@ -97,9 +112,57 @@ class _Silent:
     def article_not_judged(self, article: NotJudgedArticle) -> None:
         pass
 
+    def article_done(self, path: str) -> None:
+        pass
+
+    def stopping(self) -> None:
+        pass
+
 
 SILENT: Progress = _Silent()
 """Progress nobody is told about."""
+
+
+class _JudgedArticle:
+    """Collects what judging the Claims of an Article gives, in whatever order they are judged."""
+
+    def __init__(self, path: str, claims: int, progress: Progress) -> None:
+        self._path = path
+        self._claims = claims
+        self._progress = progress
+        self._outcomes: dict[int, ClaimOutcome] = {}
+        self._adding = Lock()
+
+    def add(self, position: int, outcome: ClaimOutcome) -> None:
+        """Tells `progress` of the Article once it has the outcome of every Claim."""
+        with self._adding:
+            self._outcomes[position] = outcome
+            complete = len(self._outcomes) == self._claims
+        if complete:
+            self.tell()
+
+    def tell(self) -> None:
+        self._progress.article_judged(self.result, len(self.findings))
+
+    @property
+    def outcomes(self) -> list[ClaimOutcome]:
+        """In the order of the Claims in the Article."""
+        return [self._outcomes[position] for position in sorted(self._outcomes)]
+
+    @property
+    def result(self) -> ArticleResult:
+        results = [outcome.result for outcome in self.outcomes]
+        judged = [each for each in results if isinstance(each, JudgedClaim)]
+        return ArticleResult(
+            path=self._path,
+            faithfulness_score=_score(judged),
+            claims=tuple(judged),
+            claims_not_judged=tuple(each for each in results if isinstance(each, NotJudgedClaim)),
+        )
+
+    @property
+    def findings(self) -> list[Finding]:
+        return [outcome.finding for outcome in self.outcomes if outcome.finding]
 
 
 class FaithfulnessCheck:
@@ -126,58 +189,77 @@ class FaithfulnessCheck:
         checkpoints: Checkpoints,
         progress: Progress = SILENT,
         selection: ArticleSelection = ALL_ARTICLES,
+        concurrency: int = 1,
     ) -> FaithfulnessResult:
         """Each judged Article's Claims and score, and the Findings among them.
+
+        Makes at most `concurrency` LLM calls at once, for Claims of any Article. Judging an Article
+        starts once its Claims and those of the Articles before it are extracted: which texts are
+        worth caching, and so the cost, then does not depend on which answer comes first.
 
         Finished steps are saved in `checkpoints` and not run again when it already holds them, so
         it must be this run's own; see `evaluation_key`.
         """
         to_judge = articles_to_judge(wiki, selection)
-        extraction = ExtractionFlow(
-            self._extractor, [article for article, _ in to_judge], checkpoints
-        )
         raw_texts = {raw.path: raw.text for raw in wiki.raw_sources}
-        flow = ClaimFlow(self._llm, self._retriever(wiki), raw_texts, checkpoints)
         extraction_calls: list[LLMCall] = []
-        judging_calls: list[LLMCall] = []
-        articles: list[ArticleResult] = []
+        judging: list[_JudgedArticle] = []
         not_judged = articles_without_raw_source(wiki, selection)
-        findings: list[Finding] = []
-        for number, (article, linked) in enumerate(to_judge, start=1):
-            progress.article_started(article.path, number, len(to_judge))
-            extracted = extraction.run(article)
-            extraction_calls.extend(extracted.calls)
-            if extracted.not_judged:
-                skipped = NotJudgedArticle(path=article.path, reason=extracted.not_judged)
-                progress.article_not_judged(skipped)
-                not_judged.append(skipped)
-                continue
-            by_position = {
-                position: flow.run(
-                    claim := extracted.claims[position],
+        with Workers(concurrency, progress.stopping) as workers:
+            extraction = ExtractionFlow(
+                workers.limited(self._extractor), [article for article, _ in to_judge], checkpoints
+            )
+            flow = ClaimFlow(
+                workers.limited(self._llm), self._retriever(wiki), raw_texts, checkpoints
+            )
+
+            def extract(numbered: tuple[int, Article]) -> Extraction:
+                number, article = numbered
+                progress.article_started(article.path, number, len(to_judge))
+                return extraction.run(article)
+
+            def judge(
+                judged: _JudgedArticle,
+                article: Article,
+                linked: tuple[str, ...],
+                position: int,
+                claim: Claim,
+            ) -> None:
+                outcome = flow.run(
+                    claim,
                     linked,
                     number=position + 1,
                     disputed=_disputed(article, claim),
                     article_passage=_passage(article, claim),
                 )
-                for position in flow.judging_order(extracted.claims, linked)
-            }
-            outcomes = [by_position[position] for position in sorted(by_position)]
-            judging_calls.extend(call for outcome in outcomes for call in outcome.calls)
-            results = [outcome.result for outcome in outcomes]
-            judged = [each for each in results if isinstance(each, JudgedClaim)]
-            found = [outcome.finding for outcome in outcomes if outcome.finding]
-            result = ArticleResult(
-                path=article.path,
-                faithfulness_score=_score(judged),
-                claims=tuple(judged),
-                claims_not_judged=tuple(
-                    each for each in results if isinstance(each, NotJudgedClaim)
-                ),
-            )
-            progress.article_judged(result, len(found))
-            articles.append(result)
-            findings.extend(found)
+                judged.add(position, outcome)
+
+            started: list[Future[None]] = []
+            extractions = workers.map(extract, enumerate((each for each, _ in to_judge), start=1))
+            for (article, linked), extracted in zip(to_judge, extractions, strict=True):
+                extraction_calls.extend(extracted.calls)
+                if extracted.not_judged:
+                    skipped = NotJudgedArticle(path=article.path, reason=extracted.not_judged)
+                    progress.article_not_judged(skipped)
+                    not_judged.append(skipped)
+                    continue
+                claims = extracted.claims
+                judging.append(judged := _JudgedArticle(article.path, len(claims), progress))
+                if not claims:
+                    judged.tell()
+                started.extend(
+                    workers.start(
+                        partial(judge, judged, article, linked, position, claims[position])
+                    )
+                    for position in flow.judging_order(article.path, claims, linked)
+                )
+            for each in started:
+                workers.result(each)
+        articles = [each.result for each in judging]
+        findings = [finding for each in judging for finding in each.findings]
+        judging_calls = [
+            call for each in judging for outcome in each.outcomes for call in outcome.calls
+        ]
         judged_claims = [claim for article in articles for claim in article.claims]
         verdicts = [
             *(verdict for claim in judged_claims for verdict in claim.verdicts),

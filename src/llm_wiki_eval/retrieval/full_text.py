@@ -1,5 +1,6 @@
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 
 from llm_wiki_eval.retrieval.base import IndexProgress, Passage
 from llm_wiki_eval.retrieval.chunks import chunk
@@ -19,9 +20,15 @@ class FullTextRetriever:
         self._root = wiki.root
         self._cache_dir = cache_dir
         self._progress = progress
+        self._indexing = Lock()
+
+    @property
+    def _keywords(self) -> KeywordIndex:
+        with self._indexing:
+            return self._index
 
     @cached_property
-    def _keywords(self) -> KeywordIndex:
+    def _index(self) -> KeywordIndex:
         chunked = {path: chunk(text) for path, text in self._texts.items()}
         index = KeywordIndex(self._texts, chunked, index_file(self._cache_dir, self._root))
         self._progress.indexing_started(len(self._texts), self._cache_dir)

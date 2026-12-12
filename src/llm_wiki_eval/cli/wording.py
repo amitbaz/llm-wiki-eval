@@ -4,6 +4,7 @@ import sys
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from threading import Lock
 from types import TracebackType
 from typing import Self
 
@@ -32,6 +33,8 @@ INTERRUPTED_RUN = (
 )
 
 HOW_TO_RESUME = "Claims judged so far are saved. Run the same command again to resume."
+
+STOPPING = "Stopping: waiting a few seconds for LLM calls in progress. Ctrl-C again stops now."
 
 ARTICLE_NOT_JUDGED = "Not judged: broken LLM answer"
 
@@ -84,7 +87,7 @@ def describe_actual(usage: RunUsage, articles: int, estimate: Estimate, models: 
             f"(estimated {tokens(estimate.input_tokens)}, {tokens(estimate.output_tokens)})",
             f"  Cost:      {dollars(usage.cost_usd)} (estimated {cost_text(estimate, models)})",
             f"  Duration:  {elapsed(usage.duration_seconds)} "
-            f"(estimated {duration_text(duration_seconds(estimate.calls))})",
+            f"(estimated {duration_text(duration_seconds(estimate))})",
         ]
     )
 
@@ -107,7 +110,7 @@ def describe_estimate(estimate: Estimate, models: Models) -> str:
             f"  LLM calls: about {len(estimate.calls)} ({_estimated_input(estimate)}, "
             f"{tokens(estimate.output_tokens)} output tokens)",
             f"  Cost:      {cost_text(estimate, models)}",
-            f"  Duration:  {duration_text(duration_seconds(estimate.calls))}",
+            f"  Duration:  {duration_text(duration_seconds(estimate))}",
             "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
             f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
             f"  Assumed: {COMPARATIVE_SHARE:.0%} of the Claims in an Article with two or more "
@@ -136,7 +139,7 @@ def describe_judge_estimate(estimate: Estimate, models: Models, given: dict[str,
         "LLM calls": f"{len(estimate.calls)} ({_estimated_input(estimate)}, "
         f"{tokens(estimate.output_tokens)} output tokens)",
         "Cost": cost_text(estimate, models),
-        "Duration": duration_text(duration_seconds(estimate.calls)),
+        "Duration": duration_text(duration_seconds(estimate)),
     }
     width = max(map(len, values)) + 2
     return "\n".join(
@@ -153,7 +156,16 @@ def raw_sources_text(count: int) -> str:
 
 class PrintedProgress:
     """Lines on stderr: a run to resume, one per Article as it starts and one when it is judged, and
-    indexing: before the first Article, or in full-context mode when a search first needs it."""
+    indexing: before the first Article, or in full-context mode when a search first needs it.
+
+    The line of a judged Article names it, unless it is right below the one that does."""
+
+    def __init__(self) -> None:
+        self._printing = Lock()
+        self._above: str | None = None
+        """The Article that the last line says was started, if it does."""
+        self._judged = 0
+        self._total = 0
 
     def __enter__(self) -> Self:
         return self
@@ -166,50 +178,58 @@ class PrintedProgress:
     ) -> None:
         pass
 
+    def _print(self, line: str) -> None:
+        with self._printing:
+            self._above = None
+            print(line, file=sys.stderr, flush=True)
+
     def judging(self, copy: str) -> None:
         """Told by `bench` which copy is judged next."""
-        print(f"Judging the {copy}", file=sys.stderr, flush=True)
+        self._judged = 0
+        self._print(f"Judging the {copy}")
 
     def interrupted_run_found(self) -> None:
-        print(INTERRUPTED_RUN, file=sys.stderr, flush=True)
+        self._print(INTERRUPTED_RUN)
+
+    def stopping(self) -> None:
+        self._print(STOPPING)
 
     def indexing_started(self, raw_sources: int, cache_dir: Path) -> None:
-        print(
-            f"Indexing {raw_sources_text(raw_sources)} in {cache_dir}...",
-            file=sys.stderr,
-            flush=True,
-        )
+        self._print(f"Indexing {raw_sources_text(raw_sources)} in {cache_dir}...")
 
     def embedding_started(self, chunks: int) -> None:
-        print(
-            f"Embedding {chunks} new chunk{'' if chunks == 1 else 's'} on this machine...",
-            file=sys.stderr,
-            flush=True,
-        )
+        self._print(f"Embedding {_counted(chunks, 'new chunk')} on this machine...")
 
     def indexing_done(self, raw_sources: int, indexed: int) -> None:
-        print(
-            f"Indexed {raw_sources_text(raw_sources)} ({indexed} new or changed)",
-            file=sys.stderr,
-            flush=True,
-        )
+        self._print(f"Indexed {raw_sources_text(raw_sources)} ({indexed} new or changed)")
 
     def article_started(self, path: str, number: int, total: int) -> None:
-        print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
+        with self._printing:
+            self._above, self._total = path, total
+            print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None:
         unjudged = f"{result.unjudged_claims} not judged, " if result.unjudged_claims else ""
         score = result.faithfulness_score
-        print(
-            f"      {_counted(result.judged_claims, 'Claim')}, {unjudged}"
+        self._print_result(
+            result.path,
+            f"{_counted(result.judged_claims, 'Claim')}, {unjudged}"
             f"{_counted(finding_count, 'Finding')}, "
             f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
-            file=sys.stderr,
-            flush=True,
         )
 
     def article_not_judged(self, article: NotJudgedArticle) -> None:
-        print(f"      {ARTICLE_NOT_JUDGED}", file=sys.stderr, flush=True)
+        self._print_result(article.path, ARTICLE_NOT_JUDGED)
+
+    def article_done(self, path: str) -> None:
+        pass
+
+    def _print_result(self, path: str, result: str) -> None:
+        with self._printing:
+            self._judged += 1
+            named = "" if self._above == path else f"{path} done ({self._judged}/{self._total}): "
+            self._above = None
+            print(f"      {named}{result}", file=sys.stderr, flush=True)
 
 
 FAULT_NAMES = {

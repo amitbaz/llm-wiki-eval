@@ -339,7 +339,8 @@ def test_labels_that_share_sources_are_judged_one_after_another_and_cached(
     llm = FakeLLM()
     second_comparison = label(STEAM, "contradicted", (ONE, ELECTRIC), comparative=True)
 
-    judge(COMPARATIVE_LABEL, SUPPORTED_LABEL, second_comparison, NOT_FOUND_LABEL, llm=llm)
+    labels = (COMPARATIVE_LABEL, SUPPORTED_LABEL, second_comparison, NOT_FOUND_LABEL)
+    judge(*labels, llm=llm, options=("--yes", "--concurrency", "1"))
 
     first, second, *plain = llm.prompts
     assert (SAME in first, STEAM in second) == (True, True)
@@ -349,10 +350,10 @@ def test_labels_that_share_sources_are_judged_one_after_another_and_cached(
         *(False, True),
         *(False, False, True, True),
     ]
-    labels = judge.results["labels"]
-    assert labels["usage"]["cache_read_tokens"] > 0
+    results = judge.results["labels"]
+    assert results["usage"]["cache_read_tokens"] > 0
     # Reported in the order of the labels file, with the Verdicts of the right Claims.
-    assert [found["claim"]["text"] for found in labels["disagreements"]] == [STEAM, LID]
+    assert [found["claim"]["text"] for found in results["disagreements"]] == [STEAM, LID]
     assert "of it cached" in capsys.readouterr().out.split("Labeled Claims")[1]
 
 

@@ -2,7 +2,7 @@ import tempfile
 import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from llm_wiki_eval.bench import (
@@ -226,6 +226,7 @@ def judge_labels(
     layout: Layout = DEFAULT_LAYOUT,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
+    concurrency: int = 1,
     confirm: Callable[[JudgeEstimate], bool] | None = None,
 ) -> JudgeResults | None:
     """Measure the judge alone: compare its Verdict with that of each Labeled Claim of a Wiki, of
@@ -234,7 +235,8 @@ def judge_labels(
     The Claims are judged as they are given, against whole Raw Sources; nothing is extracted or
     searched for. Writes `judge-results.json` and `judge-results.md`. Either file is refused unless
     all of it is valid, and the labels unless verified by a human. `confirm` is given the estimate,
-    as in `bench`. An interrupted run is gone on with as in `bench`.
+    as in `bench`. An interrupted run is gone on with as in `bench`, and `concurrency` is as in
+    `evaluate`.
     """
     if (wiki_root is None) != (labels_file is None):
         raise CheckError("give a Wiki and its labels file together")
@@ -256,6 +258,7 @@ def judge_labels(
         articles=len({case.claim.location.path for case in labeled}),
         claims=len(cases),
         judging_calls=expected_judge_calls(cases),
+        concurrency=concurrency,
         labeled_claims=len(labeled),
         ragtruth_sentences=len(sentences),
     )
@@ -268,7 +271,7 @@ def judge_labels(
             if not cases:
                 return None
             judging(name)
-            return _judge_cases(cases, providers.llm, progress, checkpoints.part(name))
+            return _judge_cases(cases, providers.llm, progress, checkpoints.part(name), concurrency)
 
         results = JudgeResults(
             model=providers.llm.name,
@@ -304,11 +307,15 @@ def _resumable(cache_dir: Path, run: str) -> Generator[Checkpoints]:
 
 
 def _judge_cases(
-    cases: Sequence[JudgeCase], llm: LLM, progress: Progress, checkpoints: Checkpoints
+    cases: Sequence[JudgeCase],
+    llm: LLM,
+    progress: Progress,
+    checkpoints: Checkpoints,
+    concurrency: int,
 ) -> JudgeScore:
     """`checkpoints` must be a part of the run for these cases only."""
     started = time.monotonic()
-    judged, calls = judge_cases(llm, cases, progress, checkpoints)
+    judged, calls = judge_cases(llm, cases, progress, checkpoints, concurrency)
     duration = checkpoints.earlier_seconds + time.monotonic() - started
     usage = _usage(calls, cost_usd(calls, llm.name), duration)
     return score_judge(cases, judged, usage)
@@ -324,6 +331,7 @@ def evaluate(
     retrieval: RetrievalMode = RetrievalMode.HYBRID,
     cache_dir: Path | None = None,
     selection: ArticleSelection = ALL_ARTICLES,
+    concurrency: int = 1,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> FindingsDocument | None:
     """Judge the Claims of each Article against its linked Raw Sources, and those Not Found there
@@ -334,6 +342,8 @@ def evaluate(
     again after an interruption, goes on from them.
     Before any LLM call, and before indexing, `confirm` is given the run's estimate; when it
     declines, nothing is judged or written and the result is None.
+    At most `concurrency` LLM calls are made at once. It changes how long the run takes, not its
+    results, so an interrupted run can go on with another number.
     """
     wiki = _load(wiki_root, output_dir, layout)
     cache = cache_dir or default_cache_dir()
@@ -341,7 +351,9 @@ def evaluate(
     run = evaluation_key(wiki, selection, providers, retrieval)
     if checkpoint_file(cache, run).exists():
         progress.interrupted_run_found()
-    if confirm is not None and not confirm(_estimate(wiki, retrieval, selection)):
+    if confirm is not None and not confirm(
+        replace(_estimate(wiki, retrieval, selection), concurrency=concurrency)
+    ):
         return None
     with _resumable(cache, run) as checkpoints:
         document = _judge(
@@ -354,6 +366,7 @@ def evaluate(
             embeddings_dir=cache,
             selection=selection,
             checkpoints=checkpoints,
+            concurrency=concurrency,
         )
         write_report(document, output_dir)
     return document
@@ -406,6 +419,7 @@ def _judge(
     embeddings_dir: Path,
     selection: ArticleSelection,
     checkpoints: Checkpoints,
+    concurrency: int,
 ) -> FindingsDocument:
     """The results of judging a Wiki, recorded under `name`. Writes only to the two caches; see
     `_retriever`.
@@ -427,7 +441,7 @@ def _judge(
     models = Models(judge=providers.llm.name, extraction=providers.extractor.name)
     started = time.monotonic()
     result = FaithfulnessCheck(providers, retriever).evaluate(
-        wiki, checkpoints, progress, selection
+        wiki, checkpoints, progress, selection, concurrency
     )
     duration = result.earlier_seconds + time.monotonic() - started
     calls = result.extraction_calls + result.judging_calls
@@ -483,6 +497,7 @@ def _run_baseline(
     retrieval: RetrievalMode,
     cache_dir: Path,
     checkpoints: Checkpoints,
+    concurrency: int,
 ) -> BaselineRun:
     """Scores every copy with the baseline, whose LLM calls go through `providers.llm`."""
     llm = providers.llm
@@ -501,7 +516,7 @@ def _run_baseline(
             selection=ALL_ARTICLES,
         )
         parts.append(part := checkpoints.part(copy))
-        return run_baseline(baseline, llm, copied, retriever, progress, part)
+        return run_baseline(baseline, llm, copied, retriever, progress, part, concurrency)
 
     on_corrupted = {
         seed: result(_copy_name(seed, key.seeds), copied) for seed, copied in corrupted.items()
@@ -541,6 +556,7 @@ def bench(
     baseline: Baseline | None = None,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
+    concurrency: int = 1,
     confirm: Callable[[Estimate], bool] | None = None,
 ) -> BenchResults | None:
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
@@ -560,6 +576,7 @@ def bench(
     once the evaluator's own scores are written.
     The same run, started again after an interruption, goes on from its checkpoints, as in
     `evaluate`. Another `output_dir` makes it another run, so that two can go on side by side.
+    `concurrency` is as in `evaluate`; the copies are judged one after another.
     """
     for folder in (layout.wiki_dir, layout.raw_dir):
         if folder.is_absolute() or ".." in folder.parts:
@@ -641,6 +658,7 @@ def bench(
                     for call in expected_baseline_calls(baseline, copied, _passage_chars(mode))
                 )
                 + expected_judge_calls(cases),
+                concurrency=concurrency,
             )
             if not confirm(expected):
                 return None
@@ -651,7 +669,9 @@ def bench(
         labels: JudgeScore | None = None
         if cases:
             judging("Labeled Claims")
-            labels = _judge_cases(cases, providers.llm, progress, checkpoints.part("labels"))
+            labels = _judge_cases(
+                cases, providers.llm, progress, checkpoints.part("labels"), concurrency
+            )
             tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
             write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
@@ -670,6 +690,7 @@ def bench(
                 embeddings_dir=cache,
                 selection=ALL_ARTICLES,
                 checkpoints=checkpoints.part(f"{mode.value}/{folder}"),
+                concurrency=concurrency,
             )
             findings = (*structural.run(copied), *document.findings)
             document = document.model_copy(update={"findings": findings})
@@ -724,6 +745,7 @@ def bench(
                             retrieval=each.retrieval,
                             cache_dir=Path(temporary) / "cache",
                             checkpoints=checkpoints.part(f"baseline {each.retrieval.value}"),
+                            concurrency=concurrency,
                         )
                     }
                 )

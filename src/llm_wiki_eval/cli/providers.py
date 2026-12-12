@@ -1,15 +1,20 @@
 """The real providers bundle. Tests inject their own at the entry point instead."""
 
 import os
+import random
+import threading
+import time
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import anthropic
-from anthropic.types import TextBlockParam
+from anthropic.types import Message, TextBlockParam
 from pydantic import BaseModel, ValidationError
 
-from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason, Providers
+from llm_wiki_eval.checks import Estimate
+from llm_wiki_eval.core import BrokenAnswerError, CallLog, LLMCall, NotJudgedReason, Providers
 from llm_wiki_eval.retrieval import default_cache_dir, prepare_models
 
 if TYPE_CHECKING:
@@ -99,13 +104,49 @@ class Models:
         return None if extracted is None or judged is None else extracted + judged
 
 
-def duration_seconds(calls: tuple[LLMCall, ...]) -> float:
-    """Calls are made one after another."""
-    return sum(SECONDS_PER_CALL + call.output_tokens / OUTPUT_TOKENS_PER_SECOND for call in calls)
+def duration_seconds(estimate: Estimate) -> float:
+    """As many calls as allowed are taken to be made at once. Claims are judged once they are
+    extracted, and neither can take less time than its longest call."""
+    total = 0.0
+    for calls in (estimate.extraction_calls, estimate.judging_calls):
+        seconds = [
+            SECONDS_PER_CALL + call.output_tokens / OUTPUT_TOKENS_PER_SECOND for call in calls
+        ]
+        total += max(sum(seconds) / estimate.concurrency, max(seconds, default=0))
+    return total
 
 
 class ProviderError(Exception):
     """A provider cannot be used at all, so the run cannot go on."""
+
+
+_BUSY_WAITS = (1, 2, 4, 8, 15, 30, 45, 60, 60, 60)
+"""Seconds to wait before each retry while the API is overloaded or over the account's rate limit,
+unless it says how long. Both pass in minutes; after about five, the run stops."""
+_ERROR_WAITS = (0.5, 1)
+"""The same after a lost connection or an error of the API, which are not likely to pass."""
+_LONGEST_WAIT = 300
+"""Not worth it to wait for longer, even if the API says so."""
+
+
+def _wait_before_retry(error: anthropic.APIError, failures: int) -> float | None:
+    """The seconds to wait after this many failures of one call; None to give up."""
+    asked: float | None = None
+    waits: tuple[float, ...] = _ERROR_WAITS
+    if isinstance(error, anthropic.APIStatusError):
+        status, headers = error.status_code, error.response.headers
+        if status in (429, 529):
+            waits = _BUSY_WAITS
+        elif status < 500 and status not in (408, 409):
+            return None
+        if headers.get("x-should-retry") == "false":
+            return None
+        with suppress(ValueError):
+            asked = float(headers.get("retry-after", ""))
+    if failures > len(waits) or (asked or 0) > _LONGEST_WAIT:
+        return None
+    # A little more or less, so that calls that failed together do not come back together.
+    return asked or waits[failures - 1] * random.uniform(0.8, 1.2)
 
 
 _BROKEN_BY = {
@@ -136,32 +177,26 @@ class AnthropicLLM:
         self._model = model
         self._client = client
         """Made at the first call unless given, so a dry run needs no API key."""
-        self._calls: list[LLMCall] = []
+        self._making_client = threading.Lock()
+        self._log = CallLog()
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
-        return tuple(self._calls)
+        return tuple(self._log.calls)
 
     @property
     def name(self) -> str:
         return self._model
 
     def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
-        if self._client is None:
-            self._client = anthropic.Anthropic()
-        # Not `messages.parse`: on a cut-off answer it raises before the tokens can be counted.
-        message = self._client.messages.create(
-            model=self._model,
-            max_tokens=_MAX_TOKENS,
-            messages=[{"role": "user", "content": _content(prompt, shared)}],
-            output_config={
-                "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
-            },
-        )
+        with self._making_client:
+            # One for all threads, which share its connections.
+            client = self._client = self._client or anthropic.Anthropic()
+        message = self._ask(client, prompt, schema, shared)
         usage = message.usage
         written = usage.cache_creation_input_tokens or 0
         read = usage.cache_read_input_tokens or 0
-        self._calls.append(
+        self._log.calls.append(
             LLMCall(
                 # The API's own count leaves out what was written or read.
                 input_tokens=usage.input_tokens + written + read,
@@ -178,6 +213,33 @@ class AnthropicLLM:
         except ValidationError as error:
             raise BrokenAnswerError(NotJudgedReason.UNREADABLE_ANSWER) from error
 
+    def _ask(
+        self, client: anthropic.Anthropic, prompt: str, schema: type[BaseModel], shared: str
+    ) -> Message:
+        """Retries here and not in the client, which gives up on a busy API within seconds."""
+        # Not `messages.parse`: on a cut-off answer it raises before the tokens can be counted.
+        create = client.with_options(max_retries=0).messages.create
+        failures = 0
+        while True:
+            try:
+                return create(
+                    model=self._model,
+                    max_tokens=_MAX_TOKENS,
+                    messages=[{"role": "user", "content": _content(prompt, shared)}],
+                    output_config={
+                        "format": {
+                            "type": "json_schema",
+                            "schema": anthropic.transform_schema(schema),
+                        }
+                    },
+                )
+            except anthropic.APIError as error:
+                failures += 1
+                wait = _wait_before_retry(error, failures)
+                if wait is None:
+                    raise
+                time.sleep(wait)
+
 
 class LocalEmbedder:
     """A small embedding model run on the CPU. Only its files are downloaded, once; no text leaves
@@ -188,11 +250,14 @@ class LocalEmbedder:
     def __init__(self) -> None:
         self._model: TextEmbedding | None = None
         """Loaded at the first use, so a run that embeds nothing needs no model."""
+        self._embedding = threading.Lock()
+        """It is loaded once, and already uses every core for one text."""
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        if self._model is None:
-            self._model = self._load()
-        return [vector.tolist() for vector in self._model.embed(list(texts))]
+        with self._embedding:
+            if self._model is None:
+                self._model = self._load()
+            return [vector.tolist() for vector in self._model.embed(list(texts))]
 
     def _load(self) -> "TextEmbedding":
         # Before Hugging Face's library is imported, which reads it once.

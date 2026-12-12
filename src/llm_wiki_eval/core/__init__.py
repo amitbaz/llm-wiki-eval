@@ -5,13 +5,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
-from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
+from llm_wiki_eval.core.providers import LLM, CallLog, Embedder, LLMCall, Providers
 
 __all__ = [
     "LLM",
     "ArticleResult",
     "BlendedContradiction",
     "BrokenAnswerError",
+    "CallLog",
     "Claim",
     "DefectKind",
     "Embedder",

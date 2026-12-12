@@ -147,8 +147,10 @@ class ClaimFlow:
         self._retriever = retriever
         self._raw_texts = raw_texts
         self._checkpoints = checkpoints
-        self._shared: set[CallTexts] = set()
-        """What more than one Claim is judged against; see `judging_order`."""
+        self._shared: dict[str, frozenset[CallTexts]] = {}
+        """For each Article, by path, what more than one Claim of it or of the Articles before it is
+        judged against; see `judging_order`."""
+        self._shared_so_far: frozenset[CallTexts] = frozenset()
         graph = StateGraph(ClaimState)
         graph.add_node("compare", self._compare_node)  # pyright: ignore[reportUnknownMemberType]
         graph.add_node("retrieve", self._retrieve_node)  # pyright: ignore[reportUnknownMemberType]
@@ -169,14 +171,21 @@ class ClaimFlow:
         graph.add_edge("unsupported", END)
         self._graph = graph.compile(checkpointer=checkpoints.saver)  # pyright: ignore[reportUnknownMemberType]
 
-    def judging_order(self, claims: Sequence[Claim], linked: tuple[str, ...]) -> list[int]:
-        """The positions of an Article's Claims in the order to run them in.
+    def judging_order(
+        self, path: str, claims: Sequence[Claim], linked: tuple[str, ...]
+    ) -> list[int]:
+        """The positions of the Claims of the Article at `path` in the order to run them in.
 
-        What several of them are judged against is from then on marked as shared, to be cached.
+        What several of them are judged against is marked as shared, to be cached, for this Article
+        and those this is asked for after it.
         """
         judged_against = [self._judged_against(claim, linked) for claim in claims]
-        self._shared |= shared_texts(judged_against)
+        self._shared_so_far |= shared_texts(judged_against)
+        self._shared[path] = self._shared_so_far
         return judging_order(judged_against)
+
+    def _is_shared(self, claim: Claim, texts: CallTexts) -> bool:
+        return texts in self._shared[claim.location.path]
 
     def _judged_against(self, claim: Claim, linked: tuple[str, ...]) -> list[CallTexts]:
         """The texts of the Claim's first judge calls, each with all the texts of that call."""
@@ -225,7 +234,7 @@ class ClaimFlow:
                 state["claim"],
                 state["article_passage"],
                 texts,
-                shared=tuple(texts.values()) in self._shared,
+                shared=self._is_shared(state["claim"], tuple(texts.values())),
             )
             joint = JointVerdict(
                 raw_sources=linked, verdict=judgment.verdict, reason=judgment.reason
@@ -269,7 +278,7 @@ class ClaimFlow:
 
     def _verdict(self, claim: Claim, passage: Passage) -> SourceVerdict:
         judgment = self._judge.judge(
-            claim.text, passage.text, shared=(passage.text,) in self._shared
+            claim.text, passage.text, shared=self._is_shared(claim, (passage.text,))
         )
         return SourceVerdict(
             raw_source=passage.raw_source,

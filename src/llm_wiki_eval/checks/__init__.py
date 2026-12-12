@@ -3,6 +3,7 @@
 from llm_wiki_eval.checks.base import Check
 from llm_wiki_eval.checks.checkpoints import (
     Checkpoints,
+    Step,
     evaluation_key,
     open_checkpoints,
     run_key,
@@ -27,6 +28,7 @@ from llm_wiki_eval.checks.faithfulness import (
 )
 from llm_wiki_eval.checks.sharing import CallTexts, judging_order, shared_texts
 from llm_wiki_eval.checks.structural import StructuralCheck
+from llm_wiki_eval.checks.workers import Workers
 
 __all__ = [
     "ALL_ARTICLES",
@@ -41,7 +43,9 @@ __all__ = [
     "FaithfulnessCheck",
     "FaithfulnessResult",
     "Progress",
+    "Step",
     "StructuralCheck",
+    "Workers",
     "articles_to_judge",
     "estimate",
     "evaluation_key",
