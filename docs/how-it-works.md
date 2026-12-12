@@ -75,12 +75,12 @@ An answer can be cut off at 16,000 tokens, which include the LLM's thinking. The
 asked once more with room for up to 128,000 tokens, or 64,000 for a model without a price on record.
 This happens to long Articles, for which extracting Claims can so take three or four calls instead of two.
 
-If that answer is cut off too, or an answer is refused or unreadable, there is no usable answer. The same
-question would probably get the same one, so it is not asked again, also not when an interrupted run is
-resumed. If it happens in the first call that extracts Claims, the Article is not judged. In the second call, the
-sentences left out stay unchecked, and the others keep their first Claims. If it happens at any step of
-judging a Claim, that Claim is not judged. The report lists both with the reason, and the rest of the
-Wiki is judged as usual.
+If that answer is cut off too, or an answer is refused or unreadable, there is no usable answer. The
+same question would probably get the same one, so it is not asked again, also not when an interrupted
+run is resumed. If it happens in the first call that extracts Claims, the Article is not judged. In the
+second call, the sentences left out stay unchecked, and the others keep their first Claims. If it
+happens at any step of judging a Claim, that Claim is not judged. The report lists both with the reason,
+and the rest of the Wiki is judged as usual.
 
 ### Claims that compare sources
 
