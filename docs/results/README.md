@@ -62,8 +62,8 @@ quote is wrong.
 ### The false alarms
 
 **"Only" is not in the text.** "The V2 docs give only your own database as a storage option" is true:
-the V2 document names no other option. The judge answered Not Found, because the document never says
-that it is the only one. It was reported as an Unsupported Claim.
+the V2 docs name no other option. The judge answered Not Found, because they never say that it is the
+only one. It was reported as an Unsupported Claim.
 
 **The Claim is about one version.** "The V1 guide lists a SurveyJS + React Quickstart Template" is true
 of V1. It was also judged against the V2 guide, which has no such template, so it was reported as a
@@ -74,9 +74,8 @@ They are [judged against both Raw Sources together](../how-it-works.md#claims-th
 
 ### How the Findings were checked
 
-A human had verified the Claims behind two of the three Findings in `sample/labels.json`: the real
-mistake, and the storage option in slightly different words. Claude compared the third with the Raw
-Sources; no human has verified it.
+The labels in `sample/labels.json`, all verified by a human, cover all three Findings: the real mistake
+in the same words, and the two false alarms in slightly different ones.
 
 ## The benchmark run
 
@@ -115,7 +114,8 @@ This is `full-context` mode.
 
 **Ragas catches more, and the evaluator raises fewer false alarms.** Ragas caught 28 of the 30 faults
 it can report in `hybrid` mode, and the evaluator caught 21. But 45 sentences Ragas flagged on the
-copy with faults were false alarms, against 4 Findings from the evaluator.
+copy with faults were false alarms, against 4 Findings from the evaluator. One of those 4 is
+the real mistake above.
 
 **The default mode costs a third as much, and caught fewer faults.** The evaluator caught 21 faults in
 `hybrid` mode and 25 in `full-context` mode. Most of the gap is in negated claims. With 10 faults of
