@@ -161,6 +161,9 @@ _FILLER_WORDS = frozenset(
     ["the", "any", "all", "yet", "been", "have", "has", "only", "and", "its", "that", "this"]
 )
 
+_STANDALONE_NEGATIONS = frozenset(["none", "nothing", "nobody", "nowhere"])
+"""Unlike "not", these can be recognized in a Claim without the word that follows."""
+
 
 def _lost_negations(prose: str, sentence: str, claims: Sequence[str]) -> Iterator[str]:
     """All when no Claim has a negation. When the Claims only have fewer, those whose next word is
@@ -183,9 +186,11 @@ def _lost_negations(prose: str, sentence: str, claims: Sequence[str]) -> Iterato
     if count >= len(negations):
         return
     for match in negations:
-        words = re.findall(r"\w{3,}", sentence[match.end() :].lower())
+        following = _NEGATION_RE.sub("", sentence[match.end() :].lower())
+        words = re.findall(r"\w{3,}", following)
         stem = next((word[:5] for word in words if word not in _FILLER_WORDS), "")
-        if not any(re.search(rf"\b{stem}", claim) for claim in negated):
+        alone = match[0].lower() if match[0].lower() in _STANDALONE_NEGATIONS else stem
+        if not any(re.search(rf"\b(?:{stem}|{alone})", claim) for claim in negated):
             yield match[0]
 
 
