@@ -204,7 +204,7 @@ an earlier run. To keep both reports, pass a different `--output` to one of them
 
 - `report.md`, to read: a count of each Finding, then the Findings by file. For `eval` it also says
   how many Articles were judged, gives the Faithfulness Score and the supported, judged and unjudged
-  Claims of each (worst first), lists the Articles and Claims that were not judged the Unchecked
+  Claims of each (worst first), lists the Articles and Claims that were not judged, the Unchecked
   Sentences and the Lost Details, and says what is not measured
 - `findings.json`, for programs
 
@@ -237,7 +237,8 @@ The last three also apply to Claims. The run goes on after such an answer. A pro
 would have, such as a wrong API key, no credit or a lost connection, stops the run instead.
 
 Each Claim has a `comparative` field: whether it is a Comparative Claim. An Unsupported Claim repeats
-it. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
+it. Its `sentence_quoted_instead` is true when the LLM's quote was not in the Article, so that
+`article_quote` is the whole sentence. A Comparative Claim judged against two or more Raw Sources together has no Verdict per Raw Source,
 but a `joint_verdict`: the `raw_sources` (paths), one `verdict` and its `reason`. For every other Claim
 `joint_verdict` is null.
 

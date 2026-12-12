@@ -56,7 +56,7 @@ _HIDDEN_NEGATION_RE = re.compile(
 """Words that may stand for a "not", though only an LLM could tell."""
 
 
-def _overlap(one: tuple[int, int], other: tuple[int, int]) -> bool:
+def overlap(one: tuple[int, int], other: tuple[int, int]) -> bool:
     return one[0] < other[1] and other[0] < one[1]
 
 
@@ -98,7 +98,7 @@ def _holds_negation(
             within = sentence[0] <= claim.quote[0] and claim.quote[1] <= sentence[1]
             return True if within or on_topic else None
         return None if _HIDDEN_NEGATION_RE.search(claim.text) else False
-    if negated or not _overlap(claim.quote, fault.span):
+    if negated or not overlap(claim.quote, fault.span):
         return False
     return True if on_topic else None
 
@@ -127,6 +127,16 @@ def _holds_fault(
             return _holds_statement(fault, claim.text)
 
 
+def shows_fault(fault: PlantedFault, text: str, claim: str, quote: tuple[int, int]) -> bool:
+    """Whether a Claim whose quote only says which sentence it is from is surely about the fault:
+    all of the sentence was planted, or the Claim holds what was. `text` is the corrupted Article,
+    and `quote` where the quote stands in it."""
+    if fault.span[0] <= quote[0] and quote[1] <= fault.span[1]:
+        return True
+    taken = _Taken(claim, quote, accepted=False)
+    return _holds_fault(fault, taken, text, _sentence_span(fault, text)) is True
+
+
 def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostAt:
     """Where a fault no Finding caught was lost, from the Claims of its Article.
 
@@ -148,7 +158,7 @@ def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostA
         quote = quoted_span(text, claim.location.line, claim.article_quote)
         if quote is None:
             all_located = False
-        elif _overlap(quote, sentence):
+        elif overlap(quote, sentence):
             accepted = judged.supported or (claim.location, claim.text) in supported_elsewhere
             taken.append(_Taken(claim.text, quote, accepted))
 
@@ -159,7 +169,7 @@ def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostA
         quoted_span(text, each.claim.location.line, each.claim.article_quote)
         for each in result.claims_not_judged
     ]
-    if any(quote and _overlap(quote, sentence) for quote in unjudged):
+    if any(quote and overlap(quote, sentence) for quote in unjudged):
         return LostAt.NOT_JUDGED
     # A Claim that was not located may be from this sentence.
     if not all_located or None in unjudged or any(holds is not False for holds, _ in held):

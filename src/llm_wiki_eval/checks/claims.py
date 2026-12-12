@@ -287,7 +287,8 @@ class ClaimExtractor:
         elif (line := line_of(text, quote)) is not None:
             location = Location(path=self._article.path, line=line)
         else:
-            quote, location = self._text(number), self._location(number)
+            claim = _claim(item, self._text(number), self._location(number))
+            return claim.model_copy(update={"sentence_quoted_instead": True})
         return _claim(item, quote, location)
 
     def _unnumbered(self, item: _ExtractedClaim) -> Claim:

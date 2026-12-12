@@ -86,6 +86,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Fixed
 
+- `bench` no longer counts a Planted Fault as caught by a Claim about another part of its sentence when
+  the LLM's quote was not in the Article. `findings.json` marks such Claims with
+  `sentence_quoted_instead` ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 - The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
   against the whole text of all linked Raw Sources
   ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).

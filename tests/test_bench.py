@@ -352,6 +352,48 @@ def test_tells_where_a_missed_fault_was_lost(
     assert (outcome["caught_by"], outcome["lost_at"]) == ([], lost_at)
 
 
+SWAPPED_AND_MORE = ("Call `wait(4200)` to pause the press, which is red.", "swapped_literal")
+
+
+@pytest.mark.parametrize(
+    ("planting", "claim", "caught_by", "lost_at"),
+    [
+        (SWAPPED_AND_MORE, "The press is red.", [], "detail_left_out"),
+        (SWAPPED_AND_MORE, "The press pauses on `wait(PLANTED)`.", ["unsupported_claim"], None),
+        (NOT_REMOVED, "The belts weigh little.", [], "unclear"),
+        # The whole sentence was planted, so every Claim from it is about the fault.
+        (INVENTED, "Someone did something.", ["unsupported_claim"], None),
+    ],
+)
+def test_a_claim_without_a_verbatim_quote_catches_only_a_fault_it_holds(
+    make_wiki: MakeWiki,
+    tmp_path: Path,
+    planting: tuple[str, str],
+    claim: str,
+    caught_by: list[str],
+    lost_at: str | None,
+) -> None:
+    """Its quote is the whole sentence, which says less about where the Claim is from."""
+    wiki, fault = one_fault(make_wiki, tmp_path, *planting)
+    claim = claim.replace("PLANTED", fault["planted"])
+    llm = SentenceLLM(wrong=(claim,), extracted={fault["sentence"]: [(claim, "not in there")]})
+    llm.misquoted = {claim: fault["sentence"]}
+
+    results = run(wiki, tmp_path / "out", llm)
+
+    [scored] = results["runs"]
+    [outcome] = [each for each in scored["faults"] if each["fault"] == fault]
+    assert (outcome["caught_by"], outcome["lost_at"]) == (caught_by, lost_at)
+    score = scored["scores"][fault["type"]]
+    assert (score["matching_findings"], score["false_alarms"]) == (len(caught_by), 0)
+    judged = [
+        each["claim"]
+        for article in read(tmp_path / "out" / "hybrid" / "corrupted" / "findings.json")["articles"]
+        for each in article["claims"]
+    ]
+    assert [each["text"] for each in judged if each["sentence_quoted_instead"]] == [claim]
+
+
 @pytest.mark.parametrize("judging", [False, True], ids=["extraction", "judging"])
 def test_a_fault_in_text_that_was_not_judged_is_not_caught(
     make_wiki: MakeWiki, tmp_path: Path, judging: bool

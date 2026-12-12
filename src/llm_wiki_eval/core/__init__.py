@@ -113,6 +113,9 @@ class Claim(FrozenModel):
     """The line is None when the quote could not be found in the Article."""
     comparative: bool
     """Whether it is a Comparative Claim: about how two or more Raw Sources relate."""
+    sentence_quoted_instead: bool = False
+    """The extractor's quote is not in the Article, so `article_quote` is the whole sentence the
+    Claim was given for. The Claim may be about any part of it."""
 
 
 class JudgedClaim(FrozenModel):

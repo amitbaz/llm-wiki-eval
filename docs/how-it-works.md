@@ -201,7 +201,12 @@ Articles that get judged, at most one per sentence:
 | Blended contradiction | A statement that one linked Raw Source supports and another contradicts is added, from a file a human has verified | Blended Contradiction |
 
 A Finding catches a fault when it is of a type in that row and its Article text overlaps the changed
-words or the added sentence.
+words or the added sentence. When a Claim's quote was not in the Article, its Article text is the
+whole sentence. The Claim must then also hold the changed words; otherwise it is neither a catch nor a
+false alarm, since it may be about another part of the sentence.
+
+A swapped literal found by the literal check counts as caught even when a broken LLM answer left its
+Article not judged: that check calls no LLM, and it did find the fault.
 
 Code can't write a contradiction, so `bench` takes them from the
 [contradictions file](reference.md#contradictions-file)

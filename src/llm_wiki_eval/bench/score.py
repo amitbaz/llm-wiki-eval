@@ -1,7 +1,7 @@
 """Scores Findings against the Answer Key."""
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
@@ -9,7 +9,7 @@ from typing import Literal
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.baseline import BaselineResult
 from llm_wiki_eval.bench.judge_score import JudgeScore
-from llm_wiki_eval.bench.misses import LostAt, lost_at, quoted_span
+from llm_wiki_eval.bench.misses import LostAt, lost_at, overlap, quoted_span, shows_fault
 from llm_wiki_eval.core import (
     BlendedContradiction,
     DefectKind,
@@ -65,7 +65,8 @@ class FaultScore(FrozenModel):
     """Findings of a type that can report this fault, on a fault of this type."""
     false_alarms: int
     """Findings of a type that can report this fault, on text no fault changed or with no line. A
-    Finding on a fault it cannot report is neither a match nor a false alarm. A false
+    Finding on a fault it cannot report is neither a match nor a false alarm, nor is one whose
+    Claim has a whole sentence for a quote and does not hold the fault in it. A false
     Unsupported Claim does not say which fault it took itself for, so it counts against swapped
     literals, invented claims and negated claims alike."""
     precision: float | None
@@ -189,28 +190,25 @@ class _Flag:
     """Of the copy it is about."""
     path: str
     span: tuple[int, int] | None
+    not_shown: frozenset[int] = frozenset()
+    """The ids of faults it may not be about, although its text has them."""
 
 
 def score(
     key: AnswerKey, corrupted: Mapping[int, Wiki], documents: Mapping[int, FindingsDocument]
 ) -> tuple[dict[FaultType, FaultScore], tuple[FaultOutcome, ...]]:
     """Matches each Finding to the faults of a type it can report whose text it overlaps, and
-    traces each fault none matches. The copies and the results of judging them are given by seed."""
+    traces each fault none matches. The copies and the results of judging them are given by seed.
+
+    A Claim whose quote is its whole sentence, for want of a verbatim one, may be about another part
+    of it, so it must also hold the fault."""
     texts = {
         (seed, article.path): article.text
         for seed, wiki in corrupted.items()
         for article in wiki.articles
     }
     flags = [
-        _Flag(
-            detection,
-            seed,
-            finding.location.path,
-            _span(finding, texts.get((seed, finding.location.path), "")),
-        )
-        for seed, document in documents.items()
-        for finding in document.findings
-        if (detection := _detection(finding))
+        flag for seed, document in documents.items() for flag in _flags(key, seed, document, texts)
     ]
     scores, caught_by = _score(key, flags, _DETECTED_BY)
     outcomes = tuple(
@@ -224,6 +222,36 @@ def score(
         for fault in key.faults
     )
     return scores, outcomes
+
+
+def _flags(
+    key: AnswerKey, seed: int, document: FindingsDocument, texts: Mapping[tuple[int, str], str]
+) -> Iterator[_Flag]:
+    unsure = {
+        (judged.claim.location, judged.claim.text)
+        for article in document.articles
+        for judged in article.claims
+        if judged.claim.sentence_quoted_instead
+    }
+    for finding in document.findings:
+        if not (detection := _detection(finding)):
+            continue
+        path = finding.location.path
+        text = texts.get((seed, path), "")
+        span = _span(finding, text)
+        not_shown: frozenset[int] = frozenset()
+        if (
+            span
+            and not isinstance(finding, StructuralDefect)
+            and (finding.location, finding.claim) in unsure
+        ):
+            not_shown = frozenset(
+                fault.id
+                for fault in key.faults
+                if (fault.seed, fault.location.path) == (seed, path)
+                and not shows_fault(fault, text, finding.claim, span)
+            )
+        yield _Flag(detection, seed, path, span, not_shown)
 
 
 def _score(
@@ -245,10 +273,13 @@ def _score(
             for fault in key.faults
             if (fault.seed, fault.location.path) == (flag.seed, flag.path)
             and span is not None
-            and span[0] < fault.span[1]
-            and fault.span[0] < span[1]
+            and overlap(span, fault.span)
         ]
-        hits = [fault for fault in touched if detection in detected_by.get(fault.type, ())]
+        hits = [
+            fault
+            for fault in touched
+            if detection in detected_by.get(fault.type, ()) and fault.id not in flag.not_shown
+        ]
         for fault in hits:
             caught_by[fault.id].add(detection)
         matching.update({fault.type for fault in hits})

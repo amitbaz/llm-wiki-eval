@@ -150,6 +150,7 @@ def test_a_misquoted_claim_is_located_at_the_sentence_it_was_given_for(
             "article_quote": "Every widget is red inside.",
             "location": {"path": "wiki/widgets/colour.md", "line": 7},
             "comparative": False,
+            "sentence_quoted_instead": True,
         }
     ]
     assert llm.calls == 2, "the quote is not asked for again"
@@ -175,6 +176,7 @@ def test_a_misquoted_claim_of_a_table_is_kept_without_a_line(
             "article_quote": "widgets: red inside",
             "location": {"path": "wiki/widgets/colour.md", "line": None},
             "comparative": False,
+            "sentence_quoted_instead": False,
         }
     ]
     [finding] = output(out)["findings"]
