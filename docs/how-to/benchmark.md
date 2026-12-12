@@ -98,10 +98,23 @@ blended contradictions as `n/a`.
    uv run llm-wiki-eval contradictions validate path/to/wiki-project contradictions.json
    ```
 
-3. Verify every entry yourself, then set its `verified_by` to `"human"`. Check that the two quotes
-   really disagree about the statement, and that it doesn't say which source it comes from: "The V1
-   guide imports X" is true even when V2 differs. Verify before you run `bench`, so that its results
-   can't influence your choice.
+3. Verify every entry yourself on a web page, which shows both quotes in their sources and the
+   statement in its Article:
+
+   ```sh
+   uv run python .agents/skills/label-claims/scripts/review_labels.py open path/to/wiki-project contradictions.json
+   ```
+
+   Check that the two quotes really disagree about the statement, and that it doesn't say which source
+   it comes from: "The V1 guide imports X" is true even when V2 differs. Verify before you run `bench`,
+   so that its results can't influence your choice.
+
+   Once you have submitted the review, record it. This marks the approved entries
+   `verified_by: "human"` and lists the rejected ones, to fix or remove:
+
+   ```sh
+   uv run python .agents/skills/label-claims/scripts/review_labels.py apply contradictions.json
+   ```
 
 4. Pass the file to `bench`:
 

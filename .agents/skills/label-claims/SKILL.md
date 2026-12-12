@@ -1,6 +1,6 @@
 ---
 name: label-claims
-description: Propose Labeled Claims for an LLM-compiled wiki - extract about 20 Claims from its Articles, propose a Verdict for each with verbatim evidence from the Raw Sources, write a labels file that `llm-wiki-eval labels validate` accepts, and open a web page where a human approves or rejects each one. Use whenever the user wants to label claims, create or extend a labels file, build ground truth or a gold set for the judge or the benchmark, propose verdicts for a wiki, or review labels or act on a submitted labels review, even if they don't say "Labeled Claims".
+description: Propose Labeled Claims for an LLM-compiled wiki - extract about 20 Claims from its Articles, propose a Verdict for each with verbatim evidence from the Raw Sources, write a labels file that `llm-wiki-eval labels validate` accepts, and open a web page where a human approves or rejects each one. Use whenever the user wants to label claims, create or extend a labels file, build ground truth or a gold set for the judge or the benchmark, propose verdicts for a wiki, or review labels or act on a submitted labels review, even if they don't say "Labeled Claims". Also use it to open or apply the human review of a contradictions file.
 ---
 
 # Label Claims
@@ -13,7 +13,8 @@ Terms in capitals are defined in `GLOSSARY.md` at the root of the `llm-wiki-eval
 commands below from that repo, with absolute paths.
 
 If the labels already exist and the user only wants to review them, go to step 6; if they have
-submitted a review, go to step 7.
+submitted a review, go to step 7. For a contradictions file, go to
+[Review a contradictions file](#review-a-contradictions-file).
 
 ## 1. Settle the inputs
 
@@ -179,3 +180,15 @@ leave it alone unless the comment asks for a change; a label you change needs a 
 Then validate (step 5) and open the page again (step 6). It shows only the labels still waiting, each
 with the reason it was rejected for. Repeat until none are left, and tell the user what you changed.
 `bench --labels <labels file>` refuses the file until every label is verified.
+
+## Review a contradictions file
+
+The same page reviews the statements `bench --contradictions` plants. `docs/reference.md` describes the
+file. Leave `verified_by` at `null`, and do not run `bench` or `eval` on the entries before the human has
+verified them: the results could influence the choice.
+
+1. Validate with `uv run llm-wiki-eval contradictions validate <wiki root> <contradictions file>`.
+2. Run the `open` command of step 6 with the contradictions file in place of the labels file. The page
+   explains what to check.
+3. Once the review is submitted, run the `apply` command of step 7 with the same file. Fix or remove
+   each rejected entry, then validate and open the page again until none are left.

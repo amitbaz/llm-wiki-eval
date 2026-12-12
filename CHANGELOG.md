@@ -8,6 +8,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- The review page of the `label-claims` skill also opens a contradictions file, so you can approve or
+  reject each statement with both quotes in view
+  ([#71](https://github.com/amitbaz/llm-wiki-eval/issues/71)).
 - `eval` and `bench` accept `--extraction-model`, to extract Claims with another model than the one
   that judges them. `--model` still sets both when it is the only one given. The estimate and the
   recorded cost price each model's calls, and `findings.json` and `bench.json` record both models
