@@ -172,6 +172,7 @@ rm -r /tmp/my-wiki /tmp/my-wiki-eval llm-wiki-eval-report
 
 - Check your own wiki: `uv run llm-wiki-eval check path/to/wiki-project`
 - [Control the cost of an eval](how-to/control-eval-cost.md) before you judge a whole wiki
+- [Strengths and limits](strengths-and-limits.md) says how far to rely on a report, and what to check by hand
 - [How it works](how-it-works.md) explains how a Claim is judged
 - [Recorded results](results/README.md) shows what a full run reported, and which Findings were false alarms
 - The [reference](reference.md#findings) lists every kind of Finding

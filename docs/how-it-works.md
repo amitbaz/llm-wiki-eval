@@ -1,7 +1,8 @@
 # How it works
 
 This page explains how the evaluator reaches a Verdict, what it can get wrong, and how the Benchmark
-scores it. For options and file formats, see the [reference](reference.md).
+scores it. For options and file formats, see the [reference](reference.md). To decide how far to rely on
+it, see [Strengths and limits](strengths-and-limits.md).
 
 ## Two kinds of checks
 

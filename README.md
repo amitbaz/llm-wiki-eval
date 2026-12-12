@@ -20,6 +20,20 @@
 tool reports broken links to sources, numbers and quotes the sources don't contain, and claims the
 sources contradict or don't support. It never writes to the wiki.
 
+## Can you rely on it?
+
+**TL;DR: rely on it to find likely problems, then check each one yourself. A clean report doesn't prove
+that the wiki has no mistakes.**
+
+| Good at today | Not good at yet, or nobody knows |
+| --- | --- |
+| Finding planted mistakes: 96% and 97% on two test wikis. Real ones are probably harder | How many of its reports are right. It flags about 1 in 10 statements in unmodified wikis, and nobody has checked those |
+| Judging real LLM mistakes in news and web texts: it caught 85 of 100, and passed 84 of 100 sentences with no marked mistake | Sources that disagree: it found 7 of 9 and 9 of 11 planted cases, too few to be sure |
+| Showing the reason and the source text, so you can check it | Noticing what an article leaves out, a skipped table row or a lost condition |
+| Finding broken source links, and numbers and quotes missing from the sources, for free | Other languages, other models as judge, private or large wikis: not tested |
+
+[Strengths and limits](docs/strengths-and-limits.md) has the evidence, and what to check by hand.
+
 <p align="center">
   <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
 </p>
@@ -78,6 +92,7 @@ Each guide covers one task or topic:
 | To do this | Read |
 | --- | --- |
 | Try the tool on a sample wiki and learn to read its report | [Getting started](docs/getting-started.md) |
+| Decide how far to rely on the tool, and what to check by hand | [Strengths and limits](docs/strengths-and-limits.md) |
 | See how well the evaluator does on the sample wiki, and the judge on real LLM mistakes | [Recorded results](docs/results/README.md) |
 | Limit what an `eval` costs, or resume one | [Control the cost of an eval](docs/how-to/control-eval-cost.md) |
 | Measure how many faults the evaluator catches | [Benchmark the evaluator](docs/how-to/benchmark.md) |

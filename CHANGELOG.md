@@ -55,6 +55,9 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   not judged, with the reason, and show how many Claims were judged and supported beside each
   Faithfulness Score. The report also says that Omissions are not measured
   ([#60](https://github.com/amitbaz/llm-wiki-eval/issues/60)).
+- A new page, [Strengths and limits](docs/strengths-and-limits.md), says what the evaluator is good at,
+  what nobody has measured yet, and what to check by hand. The README has a short version
+  ([#58](https://github.com/amitbaz/llm-wiki-eval/issues/58)).
 
 ### Changed
 

@@ -2,6 +2,7 @@
 
 How well the evaluator finds mistakes, and how far to trust it. All runs are from 2026-12-12, with Claude
 Haiku (`claude-haiku-5-5`), except one that extracts with Claude Sonnet (`claude-sonnet-5-5`).
+[Strengths and limits](../strengths-and-limits.md) says in plain words what the results mean for your Wiki.
 
 - **[The new extraction](#the-new-extraction)** is the newest. The evaluator caught 152 of 159 Planted
   Faults on the sample (96%) and 156 of 161 on the Held-out Wiki (97%), in one run each. These are planted
