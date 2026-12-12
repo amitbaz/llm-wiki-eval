@@ -29,6 +29,7 @@ from llm_wiki_eval.bench.labels import (
     read_labels,
     unverified_labels,
 )
+from llm_wiki_eval.bench.misses import LostAt
 from llm_wiki_eval.bench.ragas import ragas_baseline
 from llm_wiki_eval.bench.score import (
     BaselineRun,
@@ -36,6 +37,7 @@ from llm_wiki_eval.bench.score import (
     BenchRun,
     CleanScore,
     Detection,
+    FaultOutcome,
     FaultScore,
     score,
     score_baseline,
@@ -53,6 +55,7 @@ __all__ = [
     "CleanScore",
     "Corruption",
     "Detection",
+    "FaultOutcome",
     "FaultScore",
     "FaultType",
     "InvalidLabelsError",
@@ -60,6 +63,7 @@ __all__ = [
     "JudgeResults",
     "JudgeScore",
     "LabelsDocument",
+    "LostAt",
     "PlantedFault",
     "copy_wiki",
     "describe_judge_score",

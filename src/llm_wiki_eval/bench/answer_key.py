@@ -15,9 +15,12 @@ class FaultType(StrEnum):
 
 class PlantedFault(FrozenModel):
     id: int
+    """Unique over all seeds of the run."""
+    seed: int
+    """The seed it was planted from. Each seed has its own corrupted copy."""
     type: FaultType
     location: Location
-    """In the corrupted copy."""
+    """In its seed's corrupted copy."""
     span: tuple[int, int]
     """Start and end character of the fault in the corrupted Article: the changed words, or the
     statement a removed Disputed block annotated."""
@@ -32,9 +35,10 @@ class PlantedFault(FrozenModel):
 class AnswerKey(FrozenModel):
     """The contents of `answer-key.json`. Bump `schema_version` on breaking changes."""
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     wiki: str
-    seed: int
+    seeds: tuple[int, ...]
     faults_per_type: int
-    """As asked for; a type has fewer faults when the Wiki has fewer places for it."""
+    """As asked for, for each seed; a type has fewer faults when the Wiki has fewer places for
+    it."""
     faults: tuple[PlantedFault, ...]
