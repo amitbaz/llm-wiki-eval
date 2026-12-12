@@ -48,20 +48,32 @@ class FakeLLM:
     calls: int = 0
     prompts: list[str] = field(default_factory=list[str])
     """Every prompt asked, in order."""
+    shared: list[str] = field(default_factory=list[str])
+    """The start of each that was marked as shared with other calls."""
     fail_after: int | None = None
     """Answers this many calls, then raises `error`."""
     error: Exception = field(default_factory=InterruptedRunError)
 
     @property
     def calls_made(self) -> tuple[LLMCall, ...]:
-        """A token a word of each prompt, and ten for each answer."""
-        return tuple(LLMCall(len(prompt.split()), 10) for prompt in self.prompts)
+        """A token a word of each prompt, and ten for each answer. Like a provider, caches what is
+        marked as shared the first time, and finds it there after that."""
+        cached: set[str] = set()
+        calls: list[LLMCall] = []
+        for prompt, shared in zip(self.prompts, self.shared, strict=True):
+            size = len(shared.split())
+            written, read = (0, size) if shared in cached else (size, 0)
+            calls.append(LLMCall(len(prompt.split()), 10, written, read))
+            cached.add(shared)
+        return tuple(calls)
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
+        assert prompt.startswith(shared)
         if self.fail_after is not None and self.calls >= self.fail_after:
             raise self.error
         self.calls += 1
         self.prompts.append(prompt)
+        self.shared.append(shared)
         for texts, reason in self.broken.items():
             if all(text in prompt for text in texts):
                 raise BrokenAnswerError(reason)

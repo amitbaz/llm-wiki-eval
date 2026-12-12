@@ -162,11 +162,13 @@ def test_a_resumed_run_does_not_repeat_a_question_that_got_a_broken_answer(
         resumed = run(wiki, tmp_path / "resumed", second)
 
         assert not set(first.prompts) & set(second.prompts)
-        del resumed["usage"]["duration_seconds"]
-        assert resumed == {
-            **whole,
-            "usage": {k: v for k, v in whole["usage"].items() if k != "duration_seconds"},
-        }
+        assert without_usage(resumed) == without_usage(whole)
+        assert resumed["usage"]["llm_calls"] == whole["usage"]["llm_calls"]
+
+
+def without_usage(document: dict[str, Any]) -> dict[str, Any]:
+    """What a run took depends on the clock and the provider's prompt cache."""
+    return {name: value for name, value in document.items() if name != "usage"}
 
 
 def api_error(kind: type[anthropic.APIStatusError], status: int, text: str) -> Exception:

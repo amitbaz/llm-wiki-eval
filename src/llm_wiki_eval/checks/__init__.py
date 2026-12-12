@@ -20,6 +20,7 @@ from llm_wiki_eval.checks.faithfulness import (
     FaithfulnessResult,
     Progress,
 )
+from llm_wiki_eval.checks.sharing import CallTexts, judging_order, shared_texts
 from llm_wiki_eval.checks.structural import StructuralCheck
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "SILENT",
     "VERDICT_TOKENS",
     "ArticleSelection",
+    "CallTexts",
     "Check",
     "Estimate",
     "FaithfulnessCheck",
@@ -37,7 +39,9 @@ __all__ = [
     "articles_to_judge",
     "estimate",
     "expected_tokens",
+    "judging_order",
     "line_of",
     "linked_raw_sources",
     "run_key",
+    "shared_texts",
 ]

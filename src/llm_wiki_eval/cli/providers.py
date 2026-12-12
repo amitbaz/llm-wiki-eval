@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import anthropic
+from anthropic.types import TextBlockParam
 from pydantic import BaseModel, ValidationError
 
 from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason, Providers
@@ -27,29 +28,43 @@ class Price:
 
     input: float
     output: float
-    long_input: float | None = None
-    long_output: float | None = None
-    """Prices for a call with more than `LONG_PROMPT_TOKENS` input tokens, where they differ."""
+    cache_write: float
+    """Kept for 5 minutes after the last use."""
+    cache_read: float
+    long: "Price | None" = None
+    """For a call with more than `LONG_PROMPT_TOKENS` input tokens, cached or not, if different."""
 
     def cost(self, call: LLMCall) -> float:
-        long = self.long_input is not None and call.input_tokens > LONG_PROMPT_TOKENS
-        input_price = self.long_input if long and self.long_input is not None else self.input
-        output_price = self.long_output if long and self.long_output is not None else self.output
-        return (call.input_tokens * input_price + call.output_tokens * output_price) / 1_000_000
+        if self.long and call.input_tokens > LONG_PROMPT_TOKENS:
+            return self.long.cost(call)
+        uncached = call.input_tokens - call.cache_write_tokens - call.cache_read_tokens
+        return (
+            uncached * self.input
+            + call.cache_write_tokens * self.cache_write
+            + call.cache_read_tokens * self.cache_read
+            + call.output_tokens * self.output
+        ) / 1_000_000
 
 
 PRICES = {
-    "claude-haiku-5-5": Price(input=0.10, output=0.50, long_input=0.50, long_output=2.50),
-    "claude-sonnet-5-5": Price(input=2, output=10),
-    "claude-opus-5-5": Price(input=4, output=20),
-    "claude-fable-5-2": Price(input=8, output=40),
+    "claude-haiku-5-5": Price(
+        input=0.10,
+        output=0.50,
+        cache_write=0.125,
+        cache_read=0.01,
+        long=Price(input=0.50, output=2.50, cache_write=0.625, cache_read=0.05),
+    ),
+    "claude-sonnet-5-5": Price(input=2, output=10, cache_write=2.50, cache_read=0.10),
+    "claude-opus-5-5": Price(input=4, output=20, cache_write=5, cache_read=0.20),
+    "claude-fable-5-2": Price(input=8, output=40, cache_write=10, cache_read=0.20),
 }
-"""From https://platform.claude.com/docs/en/about-claude/pricing, December 2026."""
+"""From https://platform.claude.com/docs/en/about-claude/pricing and, for the cache,
+https://platform.claude.com/docs/en/build-with-claude/prompt-caching, December 2026."""
 
-SECONDS_PER_CALL = 1.0
+SECONDS_PER_CALL = 0.7
 """Rough time to first token of one call, for duration estimates."""
-OUTPUT_TOKENS_PER_SECOND = 100
-"""Rough output speed, for duration estimates."""
+OUTPUT_TOKENS_PER_SECOND = 200
+"""Rough output speed, for duration estimates. Both fit the recorded runs of Claude Haiku."""
 
 
 def cost_usd(calls: tuple[LLMCall, ...], model: str) -> float | None:
@@ -75,6 +90,17 @@ _BROKEN_BY = {
 """Stop reasons after which there is no whole answer to read."""
 
 
+def _content(prompt: str, shared: str) -> str | list[TextBlockParam]:
+    """The prompt, its shared start marked to be cached. The API ignores the mark on a start too
+    short to cache."""
+    if not shared:
+        return prompt
+    return [
+        {"type": "text", "text": shared, "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": prompt.removeprefix(shared)},
+    ]
+
+
 class AnthropicLLM:
     """A Claude model through the Anthropic API, with structured outputs."""
 
@@ -94,19 +120,30 @@ class AnthropicLLM:
     def name(self) -> str:
         return self._model
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
         if self._client is None:
             self._client = anthropic.Anthropic()
         # Not `messages.parse`: on a cut-off answer it raises before the tokens can be counted.
         message = self._client.messages.create(
             model=self._model,
             max_tokens=_MAX_TOKENS,
-            messages=[{"role": "user", "content": prompt}],
+            messages=[{"role": "user", "content": _content(prompt, shared)}],
             output_config={
                 "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
             },
         )
-        self._calls.append(LLMCall(message.usage.input_tokens, message.usage.output_tokens))
+        usage = message.usage
+        written = usage.cache_creation_input_tokens or 0
+        read = usage.cache_read_input_tokens or 0
+        self._calls.append(
+            LLMCall(
+                # The API's own count leaves out what was written or read.
+                input_tokens=usage.input_tokens + written + read,
+                output_tokens=usage.output_tokens,
+                cache_write_tokens=written,
+                cache_read_tokens=read,
+            )
+        )
         if reason := _BROKEN_BY.get(message.stop_reason or ""):
             raise BrokenAnswerError(reason)
         text = "".join(block.text for block in message.content if block.type == "text")

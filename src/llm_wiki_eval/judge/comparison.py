@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from llm_wiki_eval.core import LLM, Claim, Verdict
 from llm_wiki_eval.judge.judgment import Judgment
 
-_COMPARE_PROMPT = """You check one claim from a wiki article against the sources the article was
+_SOURCES_PROMPT = """You check one claim from a wiki article against the sources the article was
 compiled from. The claim is about how those sources relate to each other, so compare them. You are
 given every source in full.
 
@@ -32,6 +32,10 @@ How to compare:
   subject, or the part the passage is on; differences elsewhere do not count against it.
 - Use only the sources, not what you know from elsewhere.
 
+Sources:
+{sources}
+"""
+_CLAIM_PROMPT = """
 Article: {path}
 The claim was taken from this passage of it, which says what words such as "this part" refer to:
 <passage>
@@ -39,12 +43,12 @@ The claim was taken from this passage of it, which says what words such as "this
 </passage>
 
 Claim: {claim}
-
-Sources:
-{sources}
 """
+"""After the sources, so that the prompts for other Claims start the same."""
 
-COMPARE_PROMPT_CHARS = len(_COMPARE_PROMPT.format(path="", passage="", claim="", sources=""))
+COMPARE_PROMPT_CHARS = len(
+    _SOURCES_PROMPT.format(sources="") + _CLAIM_PROMPT.format(path="", passage="", claim="")
+)
 """The comparison prompt without the Claim, its passage and the Raw Sources, for cost estimates."""
 
 
@@ -60,14 +64,23 @@ class ComparisonJudge:
     def __init__(self, llm: LLM) -> None:
         self._llm = llm
 
-    def judge(self, claim: Claim, article_passage: str, raw_texts: Mapping[str, str]) -> Judgment:
+    def judge(
+        self,
+        claim: Claim,
+        article_passage: str,
+        raw_texts: Mapping[str, str],
+        *,
+        shared: bool = False,
+    ) -> Judgment:
         """`article_passage` is the Article text around the Claim. `raw_texts` gives the whole text
-        of each Raw Source to compare, by path from the Wiki root."""
+        of each Raw Source to compare, by path from the Wiki root. `shared` says that other Claims
+        are judged against the same Raw Sources, so that caching them pays off."""
         sources = "\n\n".join(
             f'<source path="{path}">\n{text}\n</source>' for path, text in raw_texts.items()
         )
-        prompt = _COMPARE_PROMPT.format(
-            path=claim.location.path, passage=article_passage, claim=claim.text, sources=sources
+        start = _SOURCES_PROMPT.format(sources=sources)
+        prompt = start + _CLAIM_PROMPT.format(
+            path=claim.location.path, passage=article_passage, claim=claim.text
         )
-        answer = self._llm.generate(prompt, _Comparison)
+        answer = self._llm.generate(prompt, _Comparison, shared=start if shared else "")
         return Judgment(verdict=answer.verdict, reason=answer.reason)

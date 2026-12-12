@@ -16,10 +16,10 @@ this, in a panel if you run it in a terminal:
 ```text
 Estimate for claude-haiku-5-5 (Claims guessed from sentences, before extraction):
   Articles:  6
-  Claims:    about 303
-  LLM calls: about 564 (1.5M input, 49K output tokens)
-  Cost:      about $0.17
-  Duration:  about 18 minutes
+  Claims:    about 223
+  LLM calls: about 415 (2.0M input, 1.0M of it cached, 75K output tokens)
+  Cost:      about $0.15
+  Duration:  about 11 minutes
   Not counted: for each Claim Not Found in its linked Raw Sources, up to 4 more LLM calls plus one per linked Raw Source.
   Assumed: 15% of the Claims in an Article with two or more linked Raw Sources are Comparative Claims, each taking one LLM call with the whole text of all of them.
 Dry run: no LLM call made.
@@ -29,7 +29,9 @@ The Claim count is a guess made from the text, and is meant to err high. The ext
 that are Not Found are not counted, and the share of
 [Comparative Claims](../how-it-works.md#claims-that-compare-sources), which have longer prompts, is
 also a guess. So a run can still cost more than the estimate. One run on the sample wiki found 214
-Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes.
+Claims, made 414 LLM calls, cost $0.21 and took about 11 minutes. That was before
+[prompts were cached](../how-it-works.md#what-is-cached); without the cache, the estimate would be
+$0.24.
 [How it works](../how-it-works.md#why-the-estimate-is-rough) explains the rest.
 
 ## Judge fewer Articles

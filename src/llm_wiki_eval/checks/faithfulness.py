@@ -156,16 +156,17 @@ class FaithfulnessCheck:
                 progress.article_not_judged(skipped)
                 not_judged.append(skipped)
                 continue
-            outcomes = [
-                flow.run(
-                    claim,
+            by_position = {
+                position: flow.run(
+                    claim := extracted.claims[position],
                     linked,
-                    number=index,
+                    number=position + 1,
                     disputed=_disputed(article, claim),
                     article_passage=_passage(article, claim),
                 )
-                for index, claim in enumerate(extracted.claims, start=1)
-            ]
+                for position in flow.judging_order(extracted.claims, linked)
+            }
+            outcomes = [by_position[position] for position in sorted(by_position)]
             calls.extend(call for outcome in outcomes for call in outcome.calls)
             results = [outcome.result for outcome in outcomes]
             judged = [each for each in results if isinstance(each, JudgedClaim)]

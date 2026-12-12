@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from test_bench import FILES, SentenceLLM
 
 from llm_wiki_eval.bench import ragas_baseline
+from llm_wiki_eval.checks import expected_tokens
 from llm_wiki_eval.cli import main
 from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason
 
@@ -30,7 +31,7 @@ class StubLLM:
     prompts: list[str] = field(default_factory=list[str])
     calls_made: tuple[LLMCall, ...] = ()
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
         self.prompts.append(prompt)
         if len(self.prompts) == 1:
             return schema.model_validate({"statements": list(self.statements)})
@@ -88,13 +89,13 @@ def test_prompt_sizes_are_on_record() -> None:
 
     expected = baseline.expected_calls(answer_chars=1, context_chars=1)
     for prompt, call in zip(llm.prompts, expected, strict=True):
-        assert abs(len(prompt) / 4 - call.input_tokens) <= call.input_tokens / 10
+        assert abs(expected_tokens(len(prompt)) - call.input_tokens) <= call.input_tokens / 10
 
 
 class RagasLLM(SentenceLLM):
     """Takes every answer for one statement, which the contexts do not support."""
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+    def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
         if schema.__name__ == "StatementGeneratorOutput":
             return schema.model_validate({"statements": ["It is so."]})
         if schema.__name__ == "NLIStatementOutput":
@@ -125,7 +126,7 @@ def test_a_broken_answer_comes_back_as_such() -> None:
     """So that `bench` can tell it from an error that should stop the run."""
 
     class BrokenLLM(StubLLM):
-        def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        def generate[T: BaseModel](self, prompt: str, schema: type[T], *, shared: str = "") -> T:
             raise BrokenAnswerError(NotJudgedReason.REFUSED_ANSWER)
 
     with pytest.raises(BrokenAnswerError):
