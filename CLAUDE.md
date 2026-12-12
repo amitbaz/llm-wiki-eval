@@ -20,6 +20,8 @@
 
 ## Agent skills
 
+Make every change to a skill in `.agents/skills/` through the `skill-creator` skill, including its test runs and the maintainer's review. A subagent reports the change it needs to its orchestrator instead.
+
 ### Issue tracker
 
 Issues live in GitHub Issues for `amitbaz/llm-wiki-eval`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.

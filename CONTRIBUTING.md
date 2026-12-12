@@ -42,6 +42,23 @@ To open one:
 Use the terms in [GLOSSARY.md](GLOSSARY.md) in code and docs. Record decisions that are hard to
 reverse in [docs/adr/](docs/adr).
 
+## Measure a change with a paid run
+
+A `bench` run costs dollars and its result is recorded, so find problems before you start it:
+
+1. **Review the code first**, and fix what the review finds. A bug in scoring or resuming that is found
+   later means scoring the finished runs again, or paying for new ones.
+2. **Run `eval` on the longest Article of the sample**, with the models and options you will measure. It
+   costs about $0.10, and long Articles are the first to hit the limit on the length of an LLM answer:
+
+   ```sh
+   wc -c sample/wiki/*/*.md | sort -n | tail -2
+   uv run llm-wiki-eval eval sample --articles 'wiki/surveyjs/expressions.md'
+   ```
+
+   Go on only if the report lists no Article or Claim as not judged.
+3. **Run `bench sample`** with the same models and options.
+
 ## Use the Held-out Wiki
 
 We tune the evaluator on the [sample](sample/README.md), and check finished changes on the
