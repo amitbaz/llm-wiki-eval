@@ -93,9 +93,9 @@ Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
 3. If extraction, search or judging changed since the last release, measure the evaluator again, as
    [below](#measure-a-release).
 4. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
-   `## Unreleased` above it. Update the version in the README's install command, and the notes in the
-   README and `docs/strengths-and-limits.md` that say which release and which commit their numbers
-   describe. If you didn't measure again, they still describe the older commit: say so.
+   `## Unreleased` above it. Update the version in the README's install command. Make the notes in
+   the README and `docs/strengths-and-limits.md` say which release and which commit their numbers
+   describe. If you didn't measure again, that is still the older commit.
 5. Open a pull request and merge it once `checks` passes.
 6. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
    the merged commit and publish the release:

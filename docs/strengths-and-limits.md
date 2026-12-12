@@ -2,7 +2,8 @@
 
 This page shows what `llm-wiki-eval` does well, where its limits are, and what to check by hand. The
 numbers come from the [recorded results](results/README.md), which have the details. They were
-recorded while release 0.2.0 was developed. In that release the tool
+recorded while release 0.2.0 was developed, those on planted mistakes with commit `4db6896`. The code
+changed between that commit and the release. In release 0.2.0 the tool
 [accounts for every sentence](how-it-works.md#every-sentence-is-accounted-for). "The version before" on
 this page is an unreleased commit without that, not release 0.1.0.
 
