@@ -30,7 +30,8 @@ It used the default settings, which judge each Claim against the best-matching p
 | Duration | about 19 minutes | 10 minutes 46 seconds |
 
 It cost twice the estimate, which
-[leaves out some of the work](../how-it-works.md#why-the-estimate-is-rough).
+[leaves out some of the work](../how-it-works.md#why-the-estimate-is-rough). The estimate has since
+been changed to allow for Comparative Claims, and now says about $0.17.
 
 ### Score per Article
 

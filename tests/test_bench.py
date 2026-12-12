@@ -545,6 +545,30 @@ def test_the_estimate_covers_every_retrieval_mode(make_wiki: MakeWiki, tmp_path:
     assert estimates[1].articles == 2 * estimates[0].articles
 
 
+def test_the_estimate_expects_claims_that_compare_whole_raw_sources(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    long_one, long_two = (text + "\n\nThe lid is round." * 1000 for text in (ONE, TWO))
+    wiki = make_wiki({**FILES, "raw/press/one.md": long_one, "raw/press/two.md": long_two})
+    estimates: list[Estimate] = []
+
+    def decline(estimate: Estimate) -> bool:
+        estimates.append(estimate)
+        return False
+
+    bench(
+        wiki,
+        providers=providers_with(FakeLLM()),
+        output_dir=tmp_path / "out",
+        retrieval=(RetrievalMode.HYBRID,),
+        confirm=decline,
+    )
+
+    [estimate] = estimates
+    both_whole = (len(long_one) + len(long_two)) // 4
+    assert any(call.input_tokens > both_whole for call in estimate.calls)
+
+
 def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:

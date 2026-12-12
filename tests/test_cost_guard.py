@@ -63,7 +63,7 @@ def test_dry_run_shows_the_estimate_and_makes_no_llm_call(
     assert "Claims:    about 6" in out
     assert "Cost:      under $0.01" in out
     assert "Duration:  under a minute" in out
-    assert "Not foreseen: a Comparative Claim with two or more linked Raw Sources" in out
+    assert "Assumed: 15% of the Claims" in out
     assert "Dry run" in out
 
 
@@ -152,20 +152,8 @@ def test_max_articles_must_be_positive(make_wiki: MakeWiki) -> None:
         main(["eval", str(make_wiki({})), "--max-articles", "0"])
 
 
-def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path: Path) -> None:
-    wiki = make_wiki(
-        {
-            "wiki/alpha.md": (
-                "# Alpha\n\n> Raw: [w](../raw/here.md); [v](../raw/there.md)\n\n"
-                "## Colour\n\nWidgets are blue. They are round!\n\n"
-                "- Gadgets are red.\n- Gizmos are green.\n\n"
-                "```\ncode is not prose.\n```\n"
-            ),
-            "wiki/beta.md": LINKED.format(title="Beta"),
-            "raw/here.md": RAW,
-            "raw/there.md": RAW,
-        }
-    )
+def estimate_of(wiki: Path, output_dir: Path, pattern: str | None = None) -> Estimate:
+    """The estimate `eval` asks to confirm, which is then declined."""
     seen: list[Estimate] = []
 
     def decline(estimate: Estimate) -> bool:
@@ -175,19 +163,65 @@ def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path
     document = evaluate(
         wiki,
         providers=providers_with(FakeLLM()),
-        output_dir=tmp_path / "out",
-        selection=ArticleSelection(pattern="wiki/alpha.md"),
+        output_dir=output_dir,
+        selection=ArticleSelection(pattern=pattern),
         confirm=decline,
     )
 
-    [estimate] = seen
     assert document is None
+    [estimate] = seen
+    return estimate
+
+
+def test_estimate_counts_articles_claims_and_calls(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(
+        {
+            "wiki/alpha.md": (
+                "# Alpha\n\n> Raw: [w](../raw/here.md)\n\n"
+                "## Colour\n\nWidgets are blue. They are round!\n\n"
+                "- Gadgets are red.\n- Gizmos are green.\n\n"
+                "```\ncode is not prose.\n```\n"
+            ),
+            "wiki/beta.md": LINKED.format(title="Beta"),
+            "raw/here.md": RAW,
+        }
+    )
+
+    estimate = estimate_of(wiki, tmp_path / "out", "wiki/alpha.md")
+
     assert estimate.articles == 1
     # Four sentences or list items, about 1.5 Claims each.
     assert estimate.claims == 6
-    # One extraction, then each Claim judged against each of the two linked Raw Sources.
-    assert len(estimate.calls) == 1 + 6 * 2
-    assert estimate.input_tokens > 6 * 2 * JUDGE_PROMPT_CHARS // 4
+    # One extraction, then each Claim judged against the one linked Raw Source.
+    assert len(estimate.calls) == 1 + 6
+    assert estimate.input_tokens > 6 * JUDGE_PROMPT_CHARS // 4
+
+
+LONG_RAW = "# Long\n\n" + "\n\n".join(f"Widget {n} is blue and round." * 10 for n in range(200))
+
+
+def test_estimate_expects_some_claims_to_compare_two_linked_raw_sources(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    sentences = " ".join(f"Widget {n} is blue." for n in range(20))
+    wiki = make_wiki(
+        {
+            "wiki/alpha.md": (
+                f"# Alpha\n\n> Raw: [w](../raw/here.md); [v](../raw/there.md)\n\n{sentences}\n"
+            ),
+            "raw/here.md": LONG_RAW,
+            "raw/there.md": LONG_RAW,
+        }
+    )
+
+    estimate = estimate_of(wiki, tmp_path / "out")
+
+    assert estimate.claims == 30
+    # One extraction, 15% of the Claims (rounded up) judged once against both Raw Sources, and the
+    # other 25 judged against each.
+    assert len(estimate.calls) == 1 + 5 + 25 * 2
+    both_whole = 2 * len(LONG_RAW) // 4
+    assert sum(call.input_tokens > both_whole for call in estimate.calls) == 5
 
 
 def test_judge_prompt_size_is_on_record() -> None:
