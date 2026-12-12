@@ -154,6 +154,19 @@ The unmodified copy is evaluated too, and everything reported on it is taken for
 Misattributed Claim catches no fault, since it says the Claim is true, but it counts as a false alarm
 there.
 
+### Where a miss was lost
+
+For each missed fault, code compares the changed sentence with the Claims quoted from it: there was no
+Claim, the Claims left out what was planted, or the judge accepted a Claim that holds it. No LLM is
+asked, so some misses are marked as unclear: the Claim may say the same in other words, or its quote
+was not found in the Article. A missed removed block is also unclear if any Claim was taken from its
+statement, since nothing shows which part of it was disputed.
+
+### Several seeds
+
+Each seed plants its faults in a copy of its own, and the scores count the faults and Findings of all
+copies together. The unmodified copy is the same for every seed, so it is judged once.
+
 ### How Ragas is compared
 
 Ragas gives one score per answer and doesn't say where the problem is. So each sentence that can hold

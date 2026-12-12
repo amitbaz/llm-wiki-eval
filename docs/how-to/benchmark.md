@@ -5,7 +5,7 @@ caught. Use it to decide how far to trust the evaluator, or to compare models an
 Your Wiki is not changed.
 
 It judges two copies of the whole Wiki, so it costs at least twice as much as `eval`, and it cannot
-be resumed.
+be resumed. Each extra [seed](#plant-other-faults) adds a copy.
 
 ## Run it
 
@@ -28,7 +28,8 @@ be resumed.
    ```
 
 It shows a table per retrieval mode, with the recall and precision of each Planted Fault type, then
-how many Claims were flagged on the unmodified copy.
+[where the missed faults were lost](../how-it-works.md#where-a-miss-was-lost) and how many Claims
+were flagged on the unmodified copy.
 
 - **Recall** is the share of the planted faults that were caught.
 - **Precision** is the share of the reported Findings that were about a planted fault.
@@ -56,6 +57,13 @@ per type:
 uv run llm-wiki-eval bench sample --seed 1 --faults-per-type 20
 ```
 
+To depend less on one lucky choice, give several seeds. Each plants its own faults in its own copy, and
+the unmodified copy is judged only once:
+
+```sh
+uv run llm-wiki-eval bench sample --seed 1,2,3
+```
+
 If the Wiki has room for fewer, `bench` plants what fits and prints a note.
 
 ## Compare with Ragas
@@ -76,12 +84,34 @@ To remove Ragas again, run `uv sync`. Ragas scores sentences, not Claims, so the
 in quite the same way: see
 [how Ragas is compared](../how-it-works.md#how-ragas-is-compared).
 
-## Record your Labeled Claims
+## Compare the judge with your Labeled Claims
+
+Planted Faults test the whole evaluator. Labeled Claims test the judge by itself, on Claims whose right
+Verdict a human has verified. To make a labels file, see [Label Claims](label-claims.md).
+
+1. Run only this comparison, which is much quicker than a benchmark. It shows an estimate and asks
+   before it starts:
+
+   ```sh
+   uv run llm-wiki-eval labels judge sample sample/labels.json
+   ```
+
+2. Read the two shares together. A judge that always says Supported passes every supported Claim, but
+   catches no unsupported one.
+
+   - **Unsupported Claims caught** are those labeled Contradicted or Not Found that the judge did not
+     call Supported. Calling one Not Found when it is Contradicted, or the reverse, still catches it,
+     and is counted on a line of its own.
+   - **Supported Claims passed** are those labeled Supported that the judge called Supported.
+
+3. Open `./llm-wiki-eval-judge/judge-results.md` to see who was wrong in each disagreement.
+
+Each Claim is judged against whole Raw Sources, so a mistake is the judge's and not the search's.
+
+To add the same comparison to a benchmark, pass the file to `bench`:
 
 ```sh
 uv run llm-wiki-eval bench sample --labels sample/labels.json
 ```
 
-This adds the number of labels of each Verdict to `bench.json`. It does not change the scores. The
-file is refused, before any LLM call, unless every label is valid and verified by a human. To make
-one, see [Label Claims](label-claims.md).
+Both refuse the file, before any LLM call, unless every label is valid and verified by a human.

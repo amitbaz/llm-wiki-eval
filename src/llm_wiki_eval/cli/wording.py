@@ -1,11 +1,12 @@
 """The words and numbers of the command line's output, and its plain-text form."""
 
 import sys
+from collections import Counter
 from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary
+from llm_wiki_eval.bench import BenchRun, FaultType, JudgeScore, LostAt, describe_judge_score
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, FindingsDocument, LLMUsage, NotJudgedArticle, RunUsage
@@ -100,6 +101,19 @@ def describe_not_judged(document: FindingsDocument) -> str | None:
     return f"Not judged: {missing}. The report says why." if missing else None
 
 
+def describe_judge_estimate(estimate: Estimate, model: str) -> str:
+    return "\n".join(
+        [
+            f"Estimate for {model} (each Claim is judged against whole Raw Sources):",
+            f"  Labeled Claims: {estimate.claims}",
+            f"  LLM calls:      {len(estimate.calls)} ({tokens(estimate.input_tokens)} input, "
+            f"{tokens(estimate.output_tokens)} output tokens)",
+            f"  Cost:           {cost_text(estimate, model)}",
+            f"  Duration:       {duration_text(duration_seconds(estimate.calls))}",
+        ]
+    )
+
+
 def raw_sources_text(count: int) -> str:
     return f"{count} Raw Source{'' if count == 1 else 's'}"
 
@@ -173,12 +187,20 @@ FAULT_NAMES = {
 }
 
 
+_LOST_AT_NAMES = {
+    LostAt.NO_CLAIM: "no Claim taken from the sentence",
+    LostAt.DETAIL_LEFT_OUT: "planted detail left out of the Claim",
+    LostAt.JUDGE_ACCEPTED: "Claim accepted by the judge",
+    LostAt.UNCLEAR: "unclear",
+}
+
+
 def percent(ratio: float | None) -> str:
     return "n/a" if ratio is None else f"{ratio:.0%}"
 
 
 def describe_bench_run(run: BenchRun) -> str:
-    """A table of the scores, then the false alarms on the clean copy."""
+    """A table of the scores, then where misses were lost and the false alarms on the clean copy."""
     baseline = run.baseline
     rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
     rows += [
@@ -197,9 +219,20 @@ def describe_bench_run(run: BenchRun) -> str:
         [
             f"Retrieval: {run.retrieval.value.replace('_', ' ')}",
             *rows,
-            *(f"  {line}" for line in describe_clean_copy(run)),
+            *(f"  {line}" for line in (*describe_misses(run), *describe_clean_copy(run))),
         ]
     )
+
+
+def describe_misses(run: BenchRun) -> list[str]:
+    """How many faults the evaluator missed, then how many were lost at each step."""
+    lost = Counter(outcome.lost_at for outcome in run.faults if outcome.lost_at)
+    if not lost:
+        return ["Missed faults: none"]
+    return [
+        f"Missed faults: {lost.total()}",
+        *(f"  {lost[place]} {name}" for place, name in _LOST_AT_NAMES.items()),
+    ]
 
 
 def describe_clean_copy(run: BenchRun) -> list[str]:
@@ -229,11 +262,15 @@ def describe_llm_calls(run: BenchRun) -> list[str]:
     return lines
 
 
-def describe_labels(labels: LabelsSummary) -> str:
+def describe_labels(labels: JudgeScore) -> list[str]:
+    """What the labels hold, then how the judge did on them."""
     verdicts = ", ".join(
         f"{count} {verdict.value.replace('_', ' ')}" for verdict, count in labels.verdicts.items()
     )
-    return f"{labels.claims} human-verified labels: {verdicts}"
+    return [
+        f"{labels.claims} human-verified labels: {verdicts}",
+        *(f"  {line}" for line in describe_judge_score(labels)),
+    ]
 
 
 def describe_findings(count: int, report: Path) -> str:

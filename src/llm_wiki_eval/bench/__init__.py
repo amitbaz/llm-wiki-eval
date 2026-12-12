@@ -9,14 +9,27 @@ from llm_wiki_eval.bench.baseline import (
 )
 from llm_wiki_eval.bench.copy import copy_wiki
 from llm_wiki_eval.bench.inject import Corruption, plant
+from llm_wiki_eval.bench.judge_report import (
+    JUDGE_REPORT,
+    describe_judge_score,
+    render_judge_results,
+)
+from llm_wiki_eval.bench.judge_score import (
+    JudgeCase,
+    JudgeResults,
+    JudgeScore,
+    expected_judge_calls,
+    judge_cases,
+    labeled_cases,
+    score_judge,
+)
 from llm_wiki_eval.bench.labels import (
     InvalidLabelsError,
     LabelsDocument,
-    LabelsSummary,
     read_labels,
-    summarize_labels,
     unverified_labels,
 )
+from llm_wiki_eval.bench.misses import LostAt
 from llm_wiki_eval.bench.ragas import ragas_baseline
 from llm_wiki_eval.bench.score import (
     BaselineRun,
@@ -24,6 +37,7 @@ from llm_wiki_eval.bench.score import (
     BenchRun,
     CleanScore,
     Detection,
+    FaultOutcome,
     FaultScore,
     score,
     score_baseline,
@@ -31,6 +45,7 @@ from llm_wiki_eval.bench.score import (
 )
 
 __all__ = [
+    "JUDGE_REPORT",
     "AnswerKey",
     "Baseline",
     "BaselineResult",
@@ -40,21 +55,30 @@ __all__ = [
     "CleanScore",
     "Corruption",
     "Detection",
+    "FaultOutcome",
     "FaultScore",
     "FaultType",
     "InvalidLabelsError",
+    "JudgeCase",
+    "JudgeResults",
+    "JudgeScore",
     "LabelsDocument",
-    "LabelsSummary",
+    "LostAt",
     "PlantedFault",
     "copy_wiki",
+    "describe_judge_score",
     "expected_baseline_calls",
+    "expected_judge_calls",
+    "judge_cases",
+    "labeled_cases",
     "plant",
     "ragas_baseline",
     "read_labels",
+    "render_judge_results",
     "run_baseline",
     "score",
     "score_baseline",
     "score_clean",
-    "summarize_labels",
+    "score_judge",
     "unverified_labels",
 ]

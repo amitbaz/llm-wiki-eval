@@ -1,0 +1,78 @@
+"""The judge's score in words: a summary, and a report of every disagreement."""
+
+import re
+
+from llm_wiki_eval.bench.judge_score import Disagreement, JudgeResults, JudgeScore
+from llm_wiki_eval.core import Verdict
+
+JUDGE_REPORT = "judge-results.md"
+"""The file name of the report."""
+
+
+def describe_judge_score(score: JudgeScore) -> list[str]:
+    """How often the judge was right, by what the right Verdict was."""
+    return [
+        f"Unsupported Claims caught: {score.unsupported_caught} of {score.unsupported} "
+        f"({_percent(score.caught_share)})",
+        f"Supported Claims passed: {score.supported_passed} of {score.supported} "
+        f"({_percent(score.passed_share)})",
+        f"Caught as the wrong kind: {score.contradicted_as_not_found} Contradicted judged Not "
+        f"Found, {score.not_found_as_contradicted} Not Found judged Contradicted",
+        f"Disagreements: {len(score.disagreements)}",
+    ]
+
+
+def render_judge_results(results: JudgeResults) -> str:
+    """Markdown. The Raw Sources are at the end, each once however many Claims it belongs to."""
+    score = results.labels
+    blocks = [
+        "# Judge test",
+        f"Wiki: `{results.wiki}`\nModel: `{results.model}`",
+        "Each Labeled Claim was given to the judge as it is, against the whole text of the Raw "
+        "Sources its Article links to.",
+        "## Summary",
+        "\n".join(f"- {line}" for line in describe_judge_score(score)),
+    ]
+    if score.disagreements:
+        blocks.append("## Disagreements")
+        for number, each in enumerate(score.disagreements, start=1):
+            blocks += [f"### {number}. {each.claim.text}", _disagreement(each)]
+        blocks.append("## Raw Sources")
+        for path, text in score.raw_sources.items():
+            blocks += [f"### {path}", _fenced(text)]
+    return "\n\n".join(blocks) + "\n"
+
+
+def _disagreement(found: Disagreement) -> str:
+    location = found.claim.location
+    where = f"{location.path}, line {location.line}" if location.line else location.path
+    lines = [
+        f"- Where: {where}",
+        f'- Article text: "{found.claim.article_quote}"',
+        f"- Label: **{_name(found.expected)}**. {found.expected_reason or ''}".rstrip(),
+        *(f'  - `{each.raw_source}`: "{each.quote}"' for each in found.evidence),
+        f"- Judge: **{_name(found.judged)}**",
+        *(
+            f"  - `{each.raw_source}`: **{_name(each.verdict)}**. {each.reason}"
+            for each in found.verdicts
+        ),
+    ]
+    if joint := found.joint_verdict:
+        paths = ", ".join(f"`{path}`" for path in joint.raw_sources)
+        lines.append(f"  - {paths} together: {joint.reason}")
+    return "\n".join(lines)
+
+
+def _fenced(text: str) -> str:
+    """As one code block, whatever fences the text holds."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text.rstrip('\n')}\n{fence}"
+
+
+def _name(verdict: Verdict) -> str:
+    return verdict.value.replace("_", " ").title()
+
+
+def _percent(share: float | None) -> str:
+    return "n/a" if share is None else f"{share:.0%}"

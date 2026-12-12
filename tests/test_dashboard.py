@@ -1,6 +1,7 @@
 """What the CLI draws in a terminal, and that everything else still gets plain text."""
 
 import io
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -341,6 +342,35 @@ def test_bench_shows_every_score_without_wrapping(
     assert "corrupted copy with Fake, hybrid" in terminal.shown_err
     assert widest(terminal.shown) <= width
     assert (LOGO in terminal.shown) == (width >= 100)
+
+
+@pytest.mark.parametrize("width", [60, 80, 120])
+def test_labels_judge_shows_its_estimate_and_scores_without_wrapping(
+    make_wiki: MakeWiki, tmp_path: Path, screen: OpenScreen, width: int
+) -> None:
+    terminal = screen(width=width)
+    wiki = linked_wiki(make_wiki, "alpha")
+    label = {
+        **{"claim": BLUE[0], "article": "wiki/alpha.md", "article_quote": BLUE[1]},
+        **{"comparative": False, "verdict": "supported", "reason": "Stated outright."},
+        "evidence": [{"raw_source": "raw/here.md", "quote": "Widgets are blue."}],
+        "proposed_by": {"model": "some-model-1", "agent": "codex"},
+        "verified_by": "human",
+    }
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"schema_version": 1, "labels": [label]}), encoding="utf-8")
+
+    status = main(
+        ["labels", "judge", str(wiki), str(labels), "-o", str(tmp_path / "out"), "--yes"],
+        make_providers=lambda _: providers_with(FakeLLM()),
+    )
+
+    assert status == 0
+    assert "Estimate for claude-haiku-5-5" in terminal.shown
+    assert "Labeled Claims: 1" in terminal.shown
+    assert "Supported Claims passed: 1 of 1 (100%)" in terminal.shown
+    assert str(tmp_path / "out" / "judge-results.md") in terminal.shown
+    assert "Labeled Claims" in terminal.shown_err
 
 
 # --- Errors and help -----------------------------------------------------------------------------
