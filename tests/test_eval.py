@@ -64,6 +64,8 @@ def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_pat
     assert [(a["path"], a["faithfulness_score"]) for a in output(out)["articles"]] == [
         ("wiki/widgets/colour.md", 0.5)
     ]
+    [article] = output(out)["articles"]
+    assert (article["supported_claims"], article["judged_claims"]) == (1, 2)
 
 
 def test_a_claim_no_linked_raw_source_backs_up_is_unsupported_and_not_found(
@@ -244,7 +246,7 @@ def test_report_shows_each_unsupported_claim_with_its_evidence(
 
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "| Unsupported Claim (Contradicted) | 1 |" in report
-    assert "| wiki/widgets/colour.md | 50% | 2 |" in report
+    assert "| wiki/widgets/colour.md | 50% | 1 | 2 |" in report
     assert (
         "### wiki/widgets/colour.md\n\n"
         "- **Unsupported Claim (Contradicted)** (line 7): Widgets are red inside.\n"

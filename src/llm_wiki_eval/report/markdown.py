@@ -188,7 +188,8 @@ def render_markdown(document: FindingsDocument) -> str:
             ),
         )
         rows = [
-            f"| {article.path} | {_score(article.faithfulness_score)} | {len(article.claims)} |"
+            f"| {article.path} | {_score(article.faithfulness_score)} "
+            f"| {article.supported_claims} | {article.judged_claims} |"
             for article in worst_first
         ]
         blocks.append("## Faithfulness Score per Article")
@@ -196,7 +197,13 @@ def render_markdown(document: FindingsDocument) -> str:
             "Share of each Article's Claims that its linked Raw Sources support, worst first."
         )
         blocks.append(
-            "\n".join(["| Article | Faithfulness Score | Claims |", "| --- | --- | --- |", *rows])
+            "\n".join(
+                [
+                    "| Article | Faithfulness Score | Supported Claims | Judged Claims |",
+                    "| --- | --- | --- | --- |",
+                    *rows,
+                ]
+            )
         )
     if count:
         blocks.append("## Findings")

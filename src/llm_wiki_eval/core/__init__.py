@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from llm_wiki_eval.core.providers import LLM, Embedder, LLMCall, Providers
 
@@ -201,6 +201,16 @@ class ArticleResult(FrozenModel):
     faithfulness_score: float | None
     """The share of the Article's Claims its linked Raw Sources support; None with no Claims."""
     claims: tuple[JudgedClaim, ...]
+
+    @computed_field
+    @property
+    def supported_claims(self) -> int:
+        return sum(claim.supported for claim in self.claims)
+
+    @computed_field
+    @property
+    def judged_claims(self) -> int:
+        return len(self.claims)
 
 
 class NotJudgedReason(StrEnum):
