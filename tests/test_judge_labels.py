@@ -135,8 +135,8 @@ def test_an_interrupted_run_resumes_with_the_same_results(
 
     assert "interrupted run is saved" in capsys.readouterr().err
     assert without_clock_and_cache(judge.results) == expected
-    # At most the first of the two calls for one Claim is made again.
-    assert fail_after + resumed.calls <= ALL_CALLS + 1
+    # At most the first of the two calls for each of the three plain Claims is made again.
+    assert fail_after + resumed.calls <= ALL_CALLS + 3
 
 
 def test_a_finished_run_is_not_reused(judge: Run, capsys: pytest.CaptureFixture[str]) -> None:

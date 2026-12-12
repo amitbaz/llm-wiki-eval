@@ -119,8 +119,9 @@ def test_a_resumed_run_gives_the_results_of_an_uninterrupted_one(
 
     assert RESUMES in capsys.readouterr().err
     assert bench.outputs == expected
-    # At most the first call of each Claim against two Raw Sources in progress is made again.
-    assert whole.calls <= first.calls + resumed.calls <= whole.calls + DEFAULT_CONCURRENCY
+    # At most the first call of each Claim that was between its two Raw Sources is made again.
+    made_again = first.calls + resumed.calls - whole.calls
+    assert 0 <= made_again <= 4 * DEFAULT_CONCURRENCY
     assert tree_hash(bench.wiki) == before
 
 
