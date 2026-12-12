@@ -24,6 +24,8 @@ __all__ = [
     "LLMUsage",
     "Location",
     "MisattributedClaim",
+    "NotJudgedArticle",
+    "NotJudgedReason",
     "Providers",
     "RetrievalMode",
     "RunUsage",
@@ -201,6 +203,19 @@ class ArticleResult(FrozenModel):
     claims: tuple[JudgedClaim, ...]
 
 
+class NotJudgedReason(StrEnum):
+    NO_RAW_LINK = "no_raw_link"
+    NO_EXISTING_RAW_SOURCE = "no_existing_raw_source"
+    """It has Raw Links, but none leads to a Raw Source that exists."""
+
+
+class NotJudgedArticle(FrozenModel):
+    """An Article the run was asked to judge but could not."""
+
+    path: str
+    reason: NotJudgedReason
+
+
 class LLMUsage(FrozenModel):
     """What a run's LLM calls took, as measured."""
 
@@ -237,6 +252,8 @@ class FindingsDocument(FrozenModel):
     findings: tuple[Finding, ...]
     articles: tuple[ArticleResult, ...] = ()
     """Faithfulness results, one per judged Article."""
+    articles_not_judged: tuple[NotJudgedArticle, ...] = ()
+    """Without those the user left out; empty when no LLM was to judge any."""
     raw_sources: dict[str, str] = Field(default_factory=dict[str, str])
     """The text of each Raw Source judged against as a whole, by path from the Wiki root, stored
     once however many Verdicts refer to it."""

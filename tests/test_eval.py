@@ -184,18 +184,33 @@ def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
     )
 
 
-def test_does_not_judge_an_article_that_links_to_no_raw_source(
+UNLINKED = "# Gadgets\n\nGadgets are green.\n"
+
+
+def test_lists_an_article_that_links_to_no_raw_source_as_not_judged(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
-    wiki = make_wiki({"wiki/widgets/colour.md": "# Widgets\n\nWidgets are blue.\n"})
+    wiki = make_wiki(
+        {
+            "wiki/widgets/colour.md": ARTICLE,
+            "wiki/widgets/gadgets.md": UNLINKED,
+            "wiki/widgets/lost.md": "# Lost\n\n> Raw: [gone](../../raw/widgets/gone.md)\n\nText.\n",
+            "raw/widgets/here.md": RAW,
+        }
+    )
     llm = FakeLLM(claims={"# Widgets": [("Widgets are blue.", "Widgets are blue.")]})
     out = tmp_path / "out"
 
     evaluate(wiki, providers=providers_with(llm), output_dir=out)
 
-    assert llm.calls == 0
-    assert output(out)["articles"] == []
-    assert output(out)["articles_checked"] == 0
+    assert not any("Gadgets are green." in prompt for prompt in llm.prompts)
+    document = output(out)
+    assert [article["path"] for article in document["articles"]] == ["wiki/widgets/colour.md"]
+    assert document["articles_checked"] == 1
+    assert document["articles_not_judged"] == [
+        {"path": "wiki/widgets/gadgets.md", "reason": "no_raw_link"},
+        {"path": "wiki/widgets/lost.md", "reason": "no_existing_raw_source"},
+    ]
 
 
 def test_records_the_model_that_judged(make_wiki: MakeWiki, tmp_path: Path) -> None:

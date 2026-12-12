@@ -288,6 +288,7 @@ def _judge(
         usage=usage,
         findings=result.findings,
         articles=result.articles,
+        articles_not_judged=result.not_judged,
         raw_sources=result.raw_sources,
     )
 
