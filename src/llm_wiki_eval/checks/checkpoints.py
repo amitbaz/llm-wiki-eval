@@ -19,6 +19,7 @@ from llm_wiki_eval.core import (
     LLM,
     BlendedContradiction,
     Claim,
+    JointVerdict,
     LLMCall,
     MisattributedClaim,
     Providers,
@@ -29,7 +30,7 @@ from llm_wiki_eval.core import (
 )
 from llm_wiki_eval.wiki import Wiki
 
-CHECKPOINT_VERSION = 2
+CHECKPOINT_VERSION = 3
 """Bump when the flow's steps or the state they save change, so older checkpoints are not read."""
 
 
@@ -48,6 +49,7 @@ class Took:
 _SAVED_TYPES = (
     BlendedContradiction,
     Claim,
+    JointVerdict,
     LLMCall,
     MisattributedClaim,
     SourceVerdict,

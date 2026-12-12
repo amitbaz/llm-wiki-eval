@@ -6,7 +6,7 @@
 - `bench/`: plants known faults in a copy of a Wiki and scores the evaluator against them, beside an optional Ragas baseline
 - `report/`: writes `findings.json` and `report.md`
 - `checks/`: structural, literal and faithfulness checks; run flow, checkpoints, cost estimate
-- `judge/`: judges a Claim against a Raw Source passage; the only module that imports DeepEval
+- `judge/`: judges a Claim against Raw Source passages; the only module that imports DeepEval
 - `retrieval/`: finds relevant Raw Source passages; keyword and vector search, caches
 - `wiki/`: read-only parser for Articles, Raw Links and the index
 - `core/`: shared models and provider interfaces

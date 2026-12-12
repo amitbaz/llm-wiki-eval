@@ -48,6 +48,7 @@ def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_pat
             "location": {"path": "wiki/widgets/colour.md", "line": 7},
             "claim": "Widgets are red inside.",
             "article_quote": "Every widget is red inside.",
+            "comparative": False,
             "verdict": "contradicted",
             "sources": [
                 {
@@ -57,6 +58,7 @@ def test_reports_a_claim_its_raw_source_contradicts(make_wiki: MakeWiki, tmp_pat
                     "passage": None,
                 }
             ],
+            "joint_verdict": None,
         }
     ]
     assert [(a["path"], a["faithfulness_score"]) for a in output(out)["articles"]] == [
@@ -144,6 +146,7 @@ def test_a_misquoted_claim_is_located_by_asking_for_its_quote_again(
             "text": "Widgets are red inside.",
             "article_quote": "Every widget is red inside.",
             "location": {"path": "wiki/widgets/colour.md", "line": 7},
+            "comparative": False,
         }
     ]
 
@@ -170,6 +173,7 @@ def test_a_claim_whose_quote_is_still_not_found_is_kept_without_a_line(
             "text": "Widgets are red inside.",
             "article_quote": "widgets are red inside",
             "location": {"path": "wiki/widgets/colour.md", "line": None},
+            "comparative": False,
         }
     ]
     [finding] = output(out)["findings"]

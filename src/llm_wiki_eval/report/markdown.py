@@ -6,6 +6,7 @@ from llm_wiki_eval.core import (
     DefectKind,
     Finding,
     FindingsDocument,
+    JointVerdict,
     MisattributedClaim,
     RetrievalMode,
     SourceVerdict,
@@ -96,9 +97,12 @@ def _bullet(finding: Finding) -> str:
             where = f" (line {line})" if line else ""
             return f"- **{title}**{where}: {explanation}"
         case UnsupportedClaim():
-            return "\n".join(
-                [*_claim_lines(finding), *(_source_lines(source) for source in finding.sources)]
-            )
+            lines = _claim_lines(finding)
+            if finding.comparative:
+                lines.append("  - Comparative Claim: it is about how Raw Sources relate.")
+            if finding.joint_verdict:
+                lines.append(_joint_line(finding.joint_verdict))
+            return "\n".join([*lines, *(_source_lines(source) for source in finding.sources)])
         case BlendedContradiction():
             sources = (*finding.supported_by, *finding.contradicted_by)
             return "\n".join(
@@ -135,6 +139,14 @@ def _source_lines(source: SourceVerdict, note: str = "") -> str:
     if source.passage is None:
         return f"{verdict}{source.reason} (Judged against the whole Raw Source.)"
     return f"{verdict}{source.reason}\n    Raw evidence:\n\n{_quoted(source.passage, '    ')}\n"
+
+
+def _joint_line(joint: JointVerdict) -> str:
+    paths = ", ".join(f"`{path}`" for path in joint.raw_sources)
+    return (
+        f"  - {paths} together: **{_VERDICT_NAMES[joint.verdict]}**. {joint.reason} "
+        "(Judged against the whole Raw Sources.)"
+    )
 
 
 def _path_of(finding: Finding) -> str:

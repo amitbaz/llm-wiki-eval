@@ -16,6 +16,8 @@ from llm_wiki_eval.core import LLM, LLMCall, Providers
 
 SUPPORTED, CONTRADICTED, NOT_FOUND = "yes", "no", "borderline"
 """The judge's answer for each Verdict, in the vocabulary of the DeepEval prompt it is sent."""
+_COMPARED = {SUPPORTED: "supported", CONTRADICTED: "contradicted", NOT_FOUND: "not_found"}
+"""The same answers in the vocabulary of the prompt for Comparative Claims."""
 
 
 class InterruptedRunError(Exception):
@@ -28,6 +30,8 @@ class FakeLLM:
         default_factory=dict[str, list[tuple[str, str]]]
     )
     """Text found only in one Article -> its (claim, article_quote) pairs."""
+    comparative: tuple[str, ...] = ()
+    """The claims extracted as Comparative Claims."""
     verdicts: dict[tuple[str, str], tuple[str, str]] = field(
         default_factory=dict[tuple[str, str], tuple[str, str]]
     )
@@ -57,6 +61,9 @@ class FakeLLM:
         fields = schema.model_fields
         if "verdicts" in fields:
             return schema.model_validate({"verdicts": [self._verdict(prompt)]})
+        if "verdict" in fields:
+            answer = {"reason": "The Raw Sources show it.", **self._verdict(prompt)}
+            return schema.model_validate({**answer, "verdict": _COMPARED[answer["verdict"]]})
         if "claims" in fields:
             return schema.model_validate({"claims": self._claims(prompt)})
         if "article_quote" in fields:
@@ -66,10 +73,17 @@ class FakeLLM:
             return schema.model_validate({"query": next(found, "")})
         raise AssertionError(f"unexpected request for {schema.__name__}")
 
-    def _claims(self, prompt: str) -> list[dict[str, str]]:
+    def _claims(self, prompt: str) -> list[dict[str, Any]]:
         for marker, pairs in self.claims.items():
             if marker in prompt:
-                return [{"claim": claim, "article_quote": quote} for claim, quote in pairs]
+                return [
+                    {
+                        "claim": claim,
+                        "article_quote": quote,
+                        "comparative": claim in self.comparative,
+                    }
+                    for claim, quote in pairs
+                ]
         return []
 
     def _verdict(self, prompt: str) -> dict[str, Any]:

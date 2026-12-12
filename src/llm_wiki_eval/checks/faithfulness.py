@@ -40,6 +40,12 @@ def _disputed(article: Article, claim: Claim) -> bool:
     return line is not None and article.disputed(line)
 
 
+def _passage(article: Article, claim: Claim) -> str:
+    """The Article text around the Claim: its quote alone when that was not located."""
+    line = claim.location.line
+    return claim.article_quote if line is None else article.block_at(line)
+
+
 def _score(claims: list[JudgedClaim]) -> float | None:
     return sum(claim.supported for claim in claims) / len(claims) if claims else None
 
@@ -83,6 +89,7 @@ SILENT: Progress = _Silent()
 class FaithfulnessCheck:
     """Unsupported Claims, Blended Contradictions and Misattributed Claims: Claims of each Article
     judged against each of its linked Raw Sources, then against others when Not Found there.
+    Comparative Claims are judged against the linked Raw Sources together.
 
     Articles that link to no existing Raw Source are not judged (docs/adr/0004).
     """
@@ -119,7 +126,8 @@ class FaithfulnessCheck:
     ) -> FaithfulnessResult:
         to_judge = articles_to_judge(wiki, selection)
         extraction = ExtractionFlow(self._llm, [article for article, _ in to_judge], checkpoints)
-        flow = ClaimFlow(self._llm, self._retriever(wiki), checkpoints)
+        raw_texts = {raw.path: raw.text for raw in wiki.raw_sources}
+        flow = ClaimFlow(self._llm, self._retriever(wiki), raw_texts, checkpoints)
         calls: list[LLMCall] = []
         articles: list[ArticleResult] = []
         findings: list[Finding] = []
@@ -127,7 +135,13 @@ class FaithfulnessCheck:
             progress.article_started(article.path, number, len(to_judge))
             extracted = extraction.run(article)
             outcomes = [
-                flow.run(claim, linked, number=index, disputed=_disputed(article, claim))
+                flow.run(
+                    claim,
+                    linked,
+                    number=index,
+                    disputed=_disputed(article, claim),
+                    article_passage=_passage(article, claim),
+                )
                 for index, claim in enumerate(extracted.claims, start=1)
             ]
             calls.extend(extracted.calls)
@@ -140,16 +154,19 @@ class FaithfulnessCheck:
             progress.article_judged(result, len(found))
             articles.append(result)
             findings.extend(found)
+        judged_claims = [claim for article in articles for claim in article.claims]
         verdicts = [
-            *(v for article in articles for claim in article.claims for v in claim.verdicts),
+            *(verdict for claim in judged_claims for verdict in claim.verdicts),
             *(each.supported_by for each in findings if isinstance(each, MisattributedClaim)),
         ]
         judged_whole = {verdict.raw_source for verdict in verdicts if verdict.passage is None}
-        texts = {raw.path: raw.text for raw in wiki.raw_sources if raw.path in judged_whole}
+        for claim in judged_claims:
+            if claim.joint_verdict:
+                judged_whole.update(claim.joint_verdict.raw_sources)
         return FaithfulnessResult(
             articles=tuple(articles),
             findings=tuple(findings),
-            raw_sources=texts,
+            raw_sources={path: raw_texts[path] for path in raw_texts if path in judged_whole},
             calls=tuple(calls),
             earlier_seconds=checkpoints.earlier_seconds,
         )

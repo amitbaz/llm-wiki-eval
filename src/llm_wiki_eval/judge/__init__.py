@@ -1,9 +1,12 @@
-"""Judges a Claim against a Raw Source passage. The only module that imports DeepEval.
+"""Judges a Claim against Raw Source passages. The only module that imports DeepEval.
 
 DeepEval's `FaithfulnessMetric` is driven through its private hooks (docs/adr/0002): our Claim and
 passage are set as its `claims` and `truths`, then `_generate_verdicts` asks for its native
 three-way verdict, skipping its own claim and truths extraction. The DeepEval version is pinned;
 tests/test_judge_contract.py fails if an upgrade breaks these hooks.
+
+`ComparisonJudge` judges Comparative Claims against several Raw Sources together, without DeepEval
+(docs/adr/0005).
 """
 
 import os
@@ -13,7 +16,6 @@ os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")
 # DeepEval otherwise loads `.env` files from the working directory into the environment.
 os.environ.setdefault("DEEPEVAL_DISABLE_DOTENV", "1")
 
-from dataclasses import dataclass
 from typing import Any
 
 from deepeval.metrics import FaithfulnessMetric  # pyright: ignore[reportMissingTypeStubs]
@@ -21,8 +23,10 @@ from deepeval.models import DeepEvalBaseLLM  # pyright: ignore[reportMissingType
 from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLM, Verdict
+from llm_wiki_eval.judge.comparison import ComparisonJudge
+from llm_wiki_eval.judge.judgment import Judgment
 
-__all__ = ["JUDGE_PROMPT_CHARS", "Judge", "JudgeError", "Judgment"]
+__all__ = ["JUDGE_PROMPT_CHARS", "ComparisonJudge", "Judge", "JudgeError", "Judgment"]
 
 _VERDICTS = {
     "yes": Verdict.SUPPORTED,
@@ -40,12 +44,6 @@ _SUPPORTED_REASON = "The passage supports the Claim."
 
 class JudgeError(Exception):
     """The judge's answer could not be read as one Verdict."""
-
-
-@dataclass(frozen=True)
-class Judgment:
-    verdict: Verdict
-    reason: str
 
 
 class _DeepEvalModel(DeepEvalBaseLLM):  # pyright: ignore[reportUntypedBaseClass]

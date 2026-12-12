@@ -99,7 +99,7 @@ class SentenceLLM(FakeLLM):
         self.wrong = wrong
         self.disputed = disputed
 
-    def _claims(self, prompt: str) -> list[dict[str, str]]:
+    def _claims(self, prompt: str) -> list[dict[str, Any]]:
         article = article_in(prompt)
         prose = [
             block.removeprefix("- ")
@@ -109,7 +109,10 @@ class SentenceLLM(FakeLLM):
         sentences = [
             sentence for block in prose for sentence in re.split(r"(?<=\.)\s+", block.strip())
         ]
-        return [{"claim": sentence, "article_quote": sentence} for sentence in sentences]
+        return [
+            {"claim": sentence, "article_quote": sentence, "comparative": False}
+            for sentence in sentences
+        ]
 
     def _verdict(self, prompt: str) -> dict[str, Any]:
         if "handle is pine" in prompt:

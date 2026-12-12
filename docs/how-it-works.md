@@ -21,7 +21,7 @@ promise that could be tested, so `check` reports the missing link and `eval` ski
    gives the line number. If the quote can't be found, the LLM is asked once more, and then the Claim
    is kept without a line.
 2. Each Claim is judged against each linked Raw Source separately, as Supported, Contradicted or Not
-   Found.
+   Found. Claims that compare sources are the exception, described below.
 3. The Verdicts together decide what is reported:
 
 | Verdicts of the linked Raw Sources | Result |
@@ -37,9 +37,22 @@ supports.
 ### Claims that compare sources
 
 A Comparative Claim, such as "V1 and V2 describe the same API", is about two or more Raw Sources
-together. Because each Raw Source is judged on its own, neither can support such a Claim alone, so a
-true one is often reported as an Unsupported Claim. If your Articles compare sources, check these
-Findings first: they also lower the Faithfulness Score.
+together, so none of them can support it alone. The LLM marks such Claims when it extracts them.
+
+When the Article links to two or more Raw Sources, a Comparative Claim is judged once, against all of
+them together. It gets one Verdict: Supported gives no Finding, and Contradicted or Not Found gives an
+Unsupported Claim marked as comparative. It gets no second chance, and it is never a Blended
+Contradiction or a Misattributed Claim.
+
+This judge has a prompt of its own, not DeepEval's
+([ADR 0005](adr/0005-own-prompt-for-comparative-claims.md)), and also reads the Article's paragraph
+around the Claim. It always sees the whole Raw Sources, also in the default mode. "V2 no longer
+mentions the template" can't be judged from passages: a passage that is missing may only not have
+been found.
+
+When the Article links to one Raw Source, a Comparative Claim is judged against it like any other. If
+it is Not Found, it is reported as an Unsupported Claim without a search of the other Raw Sources:
+the Article compares with a source it doesn't link to.
 
 ### Disputed statements
 
@@ -75,7 +88,10 @@ Claim. Otherwise a failed search would look like an Unsupported Claim.
 The search through unlinked Raw Sources picks them by keyword alone, so that a large Wiki doesn't have
 to be embedded in full.
 
-`--full-context` skips all of this and shows the judge each whole Raw Source.
+Comparative Claims judged against several Raw Sources together skip all of this and
+[see them whole](#claims-that-compare-sources).
+
+`--full-context` skips it for every Claim and shows the judge each whole Raw Source.
 [ADR 0003](adr/0003-sqlite-not-vector-db.md) explains why the index is a local SQLite file.
 
 ## What leaves your machine
@@ -86,7 +102,8 @@ is for English. It is downloaded from Hugging Face on first use (about 70 MB) an
 `--full-context` doesn't need it.
 
 Claims are judged through DeepEval's `FaithfulnessMetric`
-([ADR 0002](adr/0002-deepeval-judge-via-private-hooks.md)), with its telemetry off.
+([ADR 0002](adr/0002-deepeval-judge-via-private-hooks.md)), with its telemetry off, except for the
+Comparative Claims judged against several Raw Sources together.
 
 ## Why the estimate is rough
 
@@ -99,6 +116,8 @@ It leaves out:
 - the second chance: one call to reword the Claim, up to one per linked Raw Source, and up to 3 for
   the others
 - Claims judged against a whole Raw Source because no chunk shares a word with them
+- Comparative Claims with two or more linked Raw Sources: one call each instead of one per Raw
+  Source, but with the whole text of all of them
 - the time to compute embeddings, which is free but runs at about 20 chunks a second on a laptop
 
 ## How the Benchmark is scored

@@ -116,6 +116,8 @@ Before any LLM call, it prints an estimate and asks:
 │ Duration:  about 2 minutes                                                   │
 │ Not counted: for each Claim Not Found in its linked Raw Sources, up to 4     │
 │ more LLM calls plus one per linked Raw Source.                               │
+│ Not foreseen: a Comparative Claim with two or more linked Raw Sources takes  │
+│ one LLM call, with the whole text of all of them.                            │
 │ Claims guessed from sentences, before extraction.                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Judge these Articles? [y/N]
@@ -145,11 +147,11 @@ wrong.
 Another Finding was a false alarm:
 
 ```markdown
-- **Unsupported Claim (Not Found)** (line 9): The V1 and V2 docs describe the same API.
+- **Blended Contradiction** (line 34): The docs' example iterates over survey.data.
 ```
 
-This Claim compares two Raw Sources, but each Claim is judged against one Raw Source at a time, and
-neither document mentions the other. A person who read both found the Claim to be true.
+The judge found the loop in the V1 docs, and said the V2 docs don't have it. They do, but the search
+had not picked that passage, so the judge never saw it.
 
 So treat each Finding as a place to look. Read the reason and the Raw evidence below it, then decide
 whether to change the Article.
