@@ -48,6 +48,21 @@ Run the same faults against the best-matching passages and against whole Raw Sou
 uv run llm-wiki-eval bench sample --retrieval both
 ```
 
+## Check whether a change helped
+
+Run `bench` before and after the change, with the same Wiki, seeds and number of faults per type, and
+keep both results:
+
+```sh
+uv run llm-wiki-eval bench sample --seed 1,2,3 --output before
+# make the change
+uv run llm-wiki-eval bench sample --seed 1,2,3 --output after
+uv run llm-wiki-eval compare before/bench.json after/bench.json
+```
+
+`compare` is free. It shows the faults gained and lost, and says whether the difference in recall is
+[larger than chance](../how-it-works.md#comparing-two-benchmarks).
+
 ## Plant other faults
 
 The same Wiki and seed always give the same faults. Change the seed for different ones, or the number

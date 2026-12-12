@@ -406,6 +406,7 @@ def show_evaluation(
         ("Claims", str(usage.claims), f"about {estimate.claims}"),
         ("LLM calls", str(usage.llm_calls), f"about {len(estimate.calls)}"),
         ("Input tokens", f"{usage.input_tokens:,}", tokens(estimate.input_tokens)),
+        ("From the cache", f"{usage.cache_read_tokens:,}", tokens(estimate.cache_read_tokens)),
         ("Output tokens", f"{usage.output_tokens:,}", tokens(estimate.output_tokens)),
         ("Cost", dollars(usage.cost_usd), cost_text(estimate, model)),
         (

@@ -8,6 +8,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `compare` shows whether a change to the evaluator helped. It takes two `bench.json` files with the
+  same Planted Faults and shows the faults gained and lost, recall and false alarms, the net change per
+  Article, and whether the difference is larger than chance. It calls no LLM
+  ([#65](https://github.com/amitbaz/llm-wiki-eval/issues/65)).
 - `labels judge` compares the judge's Verdict with each of your Labeled Claims, without planting
   faults. It shows the share of unsupported Claims caught and of supported Claims passed, and lists
   every disagreement ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
@@ -24,7 +28,7 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 ### Changed
 
 - The sample wiki has 33 Articles on five topics instead of 6 on one, and includes transcripts and
-  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.75. The
+  Articles with more than two Raw Sources. `eval sample` is now estimated at about $0.68. The
   published results are from the 6-Article version
   ([#69](https://github.com/amitbaz/llm-wiki-eval/issues/69)).
 - **Breaking:** `bench.json` and `answer-key.json` now have `schema_version` 2. In scripts that read
@@ -37,12 +41,20 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   judge the Claim against ([#67](https://github.com/amitbaz/llm-wiki-eval/issues/67)).
 - Record the published results in `docs/results/` again, now that Comparative Claims are judged in a
   new way ([#49](https://github.com/amitbaz/llm-wiki-eval/issues/49)).
+- Judge prompts about the same Raw Source text now use Anthropic's prompt cache, so `eval`,
+  `bench` and `labels judge` cost less. For this, the prompt for Comparative Claims now puts the Raw
+  Sources before the Claim, which can change Verdicts. `usage` in the JSON output has two new fields,
+  `cache_write_tokens` and `cache_read_tokens`
+  ([#62](https://github.com/amitbaz/llm-wiki-eval/issues/62)).
 
 ### Fixed
 
 - The cost estimate of `eval` and `bench` now allows for Comparative Claims, which are judged
-  against the whole text of all linked Raw Sources. For the 6-Article sample wiki it says about $0.17
-  instead of $0.10 ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
+  against the whole text of all linked Raw Sources
+  ([#55](https://github.com/amitbaz/llm-wiki-eval/issues/55)).
+- The estimate also counts tokens, Claims and time the way recorded runs measured them, and allows for
+  the prompt cache. For the 6-Article sample wiki it says about $0.15; without the cache it
+  would say $0.24, and a run measured $0.21 ([#62](https://github.com/amitbaz/llm-wiki-eval/issues/62)).
 
 ## 0.1.0 - 2026-12-12
 

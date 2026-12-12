@@ -212,6 +212,29 @@ def test_only_the_judge_is_asked_and_the_wiki_is_left_unchanged(judge: Run) -> N
     assert tree_hash(judge.wiki) == before
 
 
+def test_labels_that_share_sources_are_judged_one_after_another_and_cached(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = FakeLLM()
+    second_comparison = label(STEAM, "contradicted", (ONE, ELECTRIC), comparative=True)
+
+    judge(COMPARATIVE_LABEL, SUPPORTED_LABEL, second_comparison, NOT_FOUND_LABEL, llm=llm)
+
+    first, second, *plain = llm.prompts
+    assert (SAME in first, STEAM in second) == (True, True)
+    assert all("<source path" not in prompt for prompt in plain)
+    # Each Raw Source alone, and both together, are written once and read once.
+    assert [call.cache_read_tokens > 0 for call in llm.calls_made] == [
+        *(False, True),
+        *(False, False, True, True),
+    ]
+    labels = judge.results["labels"]
+    assert labels["usage"]["cache_read_tokens"] > 0
+    # Reported in the order of the labels file, with the Verdicts of the right Claims.
+    assert [found["claim"]["text"] for found in labels["disagreements"]] == [STEAM, LID]
+    assert "of it cached" in capsys.readouterr().out.split("Labeled Claims")[1]
+
+
 @pytest.mark.parametrize(("options", "status"), [((), 1), (("--dry-run",), 0)])
 def test_shows_an_estimate_and_judges_nothing_unless_confirmed(
     judge: Run, capsys: pytest.CaptureFixture[str], options: tuple[str, ...], status: int

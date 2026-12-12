@@ -2,7 +2,7 @@
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
@@ -12,16 +12,19 @@ from llm_wiki_eval.judge import COMPARE_PROMPT_CHARS, JUDGE_PROMPT_CHARS
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
 from llm_wiki_eval.wiki.document import blocks, parse_document
 
-CLAIMS_PER_SENTENCE = 1.5
-"""A sentence often holds more than one Claim; erring high keeps the estimate on the safe side."""
+CLAIMS_PER_SENTENCE = 1.1
+"""A sentence often holds more than one Claim. In the recorded `eval` of the sample Wiki it was
+1.06; erring high keeps the estimate on the safe side."""
 COMPARATIVE_SHARE = 0.15
 """The share of Claims taken to be comparative in an Article with two or more linked Raw Sources.
 In the recorded `eval` of the 6-Article sample Wiki it was 31 of 214."""
-CHARS_PER_TOKEN = 4
-EXTRACTED_TOKENS_PER_CLAIM = 50
+CHARS_PER_TOKEN = 2.3
+"""Of the prompts in that run: Markdown and code take more tokens than plain English."""
+EXTRACTED_TOKENS_PER_CLAIM = 100
 """A Claim and its quote, as structured output."""
-VERDICT_TOKENS = 60
-"""One verdict with its reason, as structured output."""
+VERDICT_TOKENS = 130
+"""One verdict with its reason, as structured output. With the line above, it adds up to the output
+of that run."""
 
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
 _ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
@@ -52,6 +55,10 @@ class Estimate:
     @property
     def input_tokens(self) -> int:
         return sum(call.input_tokens for call in self.calls)
+
+    @property
+    def cache_read_tokens(self) -> int:
+        return sum(call.cache_read_tokens for call in self.calls)
 
     @property
     def output_tokens(self) -> int:
@@ -131,6 +138,23 @@ def expected_tokens(chars: int) -> int:
     return math.ceil(chars / CHARS_PER_TOKEN)
 
 
+def _judge_calls(
+    count: int, shared_chars: int, claim_chars: int, *, cached: bool
+) -> Iterator[LLMCall]:
+    """Judging this many Claims against one Raw Source text, or texts as long when not `cached`.
+
+    The prompt up to the Claim is cached: the first call writes it and the others read it.
+    """
+    shared = expected_tokens(shared_chars) if cached and count > 1 else 0
+    for number in range(count):
+        yield LLMCall(
+            input_tokens=expected_tokens(shared_chars + claim_chars),
+            output_tokens=VERDICT_TOKENS,
+            cache_write_tokens=shared if number == 0 else 0,
+            cache_read_tokens=shared if number > 0 else 0,
+        )
+
+
 def estimate(
     wiki: Wiki,
     selection: ArticleSelection,
@@ -142,6 +166,9 @@ def estimate(
     instead, with the whole text of all of them.
 
     `passage_chars` gives the most characters of a Raw Source any other Claim is judged against.
+
+    Whole texts are expected to be cached within an Article. Passages are not, although some Claims
+    share one, so this errs high.
     """
     whole_chars = {raw.path: len(raw.text) for raw in wiki.raw_sources}
     judged_chars = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
@@ -160,17 +187,16 @@ def estimate(
         claim_chars = len(article.text) // max(expected, 1)
         comparative = math.ceil(expected * COMPARATIVE_SHARE) if len(linked) > 1 else 0
         all_chars = sum(whole_chars[path] for path in linked)
-        compared_chars = COMPARE_PROMPT_CHARS + claim_chars + all_chars
         calls.extend(
-            LLMCall(input_tokens=expected_tokens(compared_chars), output_tokens=VERDICT_TOKENS)
-            for _ in range(comparative)
+            _judge_calls(comparative, COMPARE_PROMPT_CHARS + all_chars, claim_chars, cached=True)
         )
-        calls.extend(
-            LLMCall(
-                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + judged_chars[path]),
-                output_tokens=VERDICT_TOKENS,
+        for path in linked:
+            calls.extend(
+                _judge_calls(
+                    expected - comparative,
+                    JUDGE_PROMPT_CHARS + judged_chars[path],
+                    claim_chars,
+                    cached=judged_chars[path] == whole_chars[path],
+                )
             )
-            for _ in range(expected - comparative)
-            for path in linked
-        )
     return Estimate(articles=len(to_judge), claims=claims, calls=tuple(calls))

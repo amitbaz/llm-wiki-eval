@@ -106,16 +106,32 @@ Claims are judged through DeepEval's `FaithfulnessMetric`
 ([ADR 0002](adr/0002-deepeval-judge-via-private-hooks.md)), with its telemetry off, except for the
 Comparative Claims judged against several Raw Sources together.
 
+## What is cached
+
+Claims are often judged against the same text. Judge prompts put that text before the Claim, so that
+Anthropic can keep it in its
+[prompt cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and charge later
+Claims less for it. For Claude Haiku, reading from the cache costs a tenth of the normal price, and
+writing to it a quarter more than the normal price.
+
+So only a text that at least two Claims of an Article are judged against is cached: a Raw Source given
+whole, or a passage that several Claims have in common. Those Claims are judged one after another,
+because the cache drops a text 5 minutes after its last use. `labels judge` does the same for the
+Claims of a labels file. Texts under 512 tokens are too short for the cache.
+
 ## Why the estimate is rough
 
-The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.5 per
-sentence, list item or table row, which is meant to be too many. It assumes one call at a time, and
-the 3 largest chunks of each Raw Source.
+The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
+sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It assumes
+2.3 characters per token, as in that run, one call at a time, and the 3 largest chunks of each Raw
+Source. It expects whole Raw Sources to be read from the cache, but not passages, although some Claims
+do share one.
 
 When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
 Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of
-them. In one run on the sample wiki, when it had 6 Articles, the share was 31 of 214. A wiki whose Articles compare their
-sources more often costs more than the estimate says, and one that rarely does costs less.
+them. In one run on the sample wiki, when it had 6 Articles, the share was 31 of 214. A wiki whose
+Articles compare their sources more often costs more than the estimate says, and one that rarely does
+costs less.
 
 It leaves out:
 
@@ -166,6 +182,29 @@ statement, since nothing shows which part of it was disputed.
 
 Each seed plants its faults in a copy of its own, and the scores count the faults and Findings of all
 copies together. The unmodified copy is the same for every seed, so it is judged once.
+
+### Comparing two Benchmarks
+
+`compare` asks one question: did overall recall change by more than luck would explain? Faults in one
+Article resemble each other, so it counts each Article once, with its net change in faults caught over
+all seeds.
+
+If both versions were equally good, each Article's change could as well have gone the other way. The
+**p-value** is the share of all combinations of directions that give a total at least as large as the
+real one, up or down. This is called a sign-flip test. All combinations are counted, none are sampled,
+so the same files always give the same value. At 0.05 or less, the difference is called larger than
+chance.
+
+- With fewer than 6 changed Articles, no difference can pass. More seeds don't help with that; more
+  Articles do.
+- "Not larger than chance" doesn't mean that the versions are equally good, only that these results
+  don't show a difference.
+- Results per fault type are shown but not tested. Testing each one separately would invite lucky
+  results.
+- False alarms are shown but not tested either. Check that a gain in recall wasn't paid for with more
+  of them.
+
+[Evaluating the evaluator](research/evaluating-the-evaluator.md) explains the choice of method.
 
 ### How Ragas is compared
 

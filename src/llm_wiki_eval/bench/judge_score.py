@@ -5,17 +5,20 @@ A reader turns its file into `JudgeCase`s; everything after that is the same for
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
 from llm_wiki_eval.bench.labels import Evidence, LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
+    CallTexts,
     Progress,
     expected_tokens,
+    judging_order,
     line_of,
     linked_raw_sources,
+    shared_texts,
 )
 from llm_wiki_eval.core import (
     LLM,
@@ -57,6 +60,12 @@ class JudgeCase:
     def compared(self) -> bool:
         """Judged once against all Raw Sources together, as `eval` does, not against each."""
         return self.claim.comparative and len(self.raw_texts) > 1
+
+    @property
+    def judged_against(self) -> tuple[CallTexts, ...]:
+        """The texts of each judge call."""
+        texts = tuple(self.raw_texts.values())
+        return (texts,) if self.compared else tuple((text,) for text in texts)
 
 
 class Disagreement(FrozenModel):
@@ -139,29 +148,47 @@ def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]
     return tuple(cases)
 
 
-def expected_judge_calls(cases: Iterable[JudgeCase]) -> tuple[LLMCall, ...]:
+def expected_judge_calls(cases: Sequence[JudgeCase]) -> tuple[LLMCall, ...]:
     """The LLM calls `judge_cases` makes, with their tokens guessed from the length of the text."""
-    chars: list[int] = []
-    for case in cases:
-        sizes = [len(text) for text in case.raw_texts.values()]
-        claim = len(case.claim.text)
-        if case.compared:
-            chars.append(COMPARE_PROMPT_CHARS + claim + len(case.article_passage) + sum(sizes))
-        else:
-            chars += [JUDGE_PROMPT_CHARS + claim + size for size in sizes]
-    return tuple(LLMCall(expected_tokens(each), VERDICT_TOKENS) for each in chars)
+    judged_against = [case.judged_against for case in cases]
+    shared = shared_texts(judged_against)
+    written: set[CallTexts] = set()
+    calls: list[LLMCall] = []
+    for position in judging_order(judged_against):
+        case = cases[position]
+        prompt = COMPARE_PROMPT_CHARS if case.compared else JUDGE_PROMPT_CHARS
+        own = len(case.claim.text) + (len(case.article_passage) if case.compared else 0)
+        for texts in case.judged_against:
+            start = prompt + sum(map(len, texts))
+            cached = expected_tokens(start) if texts in shared else 0
+            calls.append(
+                LLMCall(
+                    input_tokens=expected_tokens(start + own),
+                    output_tokens=VERDICT_TOKENS,
+                    cache_write_tokens=0 if texts in written else cached,
+                    cache_read_tokens=cached if texts in written else 0,
+                )
+            )
+            written.add(texts)
+    return tuple(calls)
 
 
 def judge_cases(
     llm: LLM, cases: Sequence[JudgeCase], progress: Progress
 ) -> tuple[JudgedClaim, ...]:
-    """The judge's Verdicts on each Claim, in order. `progress` is told of each Claim as if it were
-    an Article of its own."""
+    """The judge's Verdicts on each Claim, in the order given. Claims that share Raw Sources are
+    judged one after another, to find them in the provider's prompt cache. `progress` is
+    told of each Claim as if it were an Article of its own."""
     judge, comparison = Judge(llm), ComparisonJudge(llm)
+    judged_against = [case.judged_against for case in cases]
+    shared = shared_texts(judged_against)
 
     def judged(case: JudgeCase) -> JudgedClaim:
         if case.compared:
-            joint = comparison.judge(case.claim, case.article_passage, case.raw_texts)
+            [texts] = case.judged_against
+            joint = comparison.judge(
+                case.claim, case.article_passage, case.raw_texts, shared=texts in shared
+            )
             return JudgedClaim(
                 claim=case.claim,
                 verdicts=(),
@@ -171,17 +198,18 @@ def judge_cases(
             )
         verdicts: list[SourceVerdict] = []
         for path, text in case.raw_texts.items():
-            judgment = judge.judge(case.claim.text, text)
+            judgment = judge.judge(case.claim.text, text, shared=(text,) in shared)
             verdicts.append(
                 SourceVerdict(raw_source=path, verdict=judgment.verdict, reason=judgment.reason)
             )
         return JudgedClaim(claim=case.claim, verdicts=tuple(verdicts))
 
-    results: list[JudgedClaim] = []
-    for number, case in enumerate(cases, start=1):
+    results: dict[int, JudgedClaim] = {}
+    for number, position in enumerate(judging_order(judged_against), start=1):
+        case = cases[position]
         progress.article_started(case.claim.location.path, number, len(cases))
-        results.append(judged(case))
-    return tuple(results)
+        results[position] = judged(case)
+    return tuple(results[position] for position in range(len(cases)))
 
 
 def score_judge(

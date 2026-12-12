@@ -182,10 +182,11 @@ def render_markdown(document: FindingsDocument) -> str:
         header.append(f"Retrieval: {_RETRIEVAL_NAMES[document.retrieval]}")
     header.append(f"Articles checked: {document.articles_checked}")
     if usage := document.usage:
+        cached = f", {usage.cache_read_tokens:,} of it cached" if usage.cache_read_tokens else ""
         cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.4f}"
         header.append(
             f"Run: {usage.claims} Claims, LLM calls: {usage.llm_calls} "
-            f"({usage.input_tokens:,} input, {usage.output_tokens:,} output tokens), "
+            f"({usage.input_tokens:,} input{cached}, {usage.output_tokens:,} output tokens), "
             f"cost {cost}, {usage.duration_seconds:.0f} s"
         )
     blocks = ["# Wiki evaluation report", "\n".join(header), "## Summary"]
