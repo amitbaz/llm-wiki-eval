@@ -6,7 +6,14 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from llm_wiki_eval.bench import BenchRun, FaultType, JudgeScore, LostAt, describe_judge_score
+from llm_wiki_eval.bench import (
+    BenchRun,
+    FaultScore,
+    FaultType,
+    JudgeScore,
+    LostAt,
+    describe_judge_score,
+)
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
@@ -166,7 +173,7 @@ FAULT_NAMES = {
     FaultType.SWAPPED_LITERAL: "swapped literal",
     FaultType.INVENTED_CLAIM: "invented claim",
     FaultType.NEGATED_CLAIM: "negated claim",
-    FaultType.REMOVED_DISPUTED_BLOCK: "removed Disputed block",
+    FaultType.BLENDED_CONTRADICTION: "blended contradiction",
 }
 
 
@@ -182,15 +189,21 @@ def percent(ratio: float | None) -> str:
     return "n/a" if ratio is None else f"{ratio:.0%}"
 
 
+def fault_counts(score: FaultScore) -> tuple[str, str]:
+    """The planted and the caught faults of a type; no number when none was planted."""
+    return (str(score.planted), str(score.caught)) if score.planted else ("n/a", "n/a")
+
+
 def describe_bench_run(run: BenchRun) -> str:
     """A table of the scores, then where misses were lost and the false alarms on the clean copy."""
     baseline = run.baseline
     rows = [f"  {'Planted Fault':<24}{'planted':>8}{'caught':>8}{'recall':>8}{'precision':>11}"]
-    rows += [
-        f"  {FAULT_NAMES[fault_type]:<24}{score.planted:>8}{score.caught:>8}"
-        f"{percent(score.recall):>8}{percent(score.precision):>11}"
-        for fault_type, score in run.scores.items()
-    ]
+    for fault_type, score in run.scores.items():
+        planted, caught = fault_counts(score)
+        rows.append(
+            f"  {FAULT_NAMES[fault_type]:<24}{planted:>8}{caught:>8}"
+            f"{percent(score.recall):>8}{percent(score.precision):>11}"
+        )
     if baseline:
         recall, precision = f"  {baseline.name} recall", f"  {baseline.name} precision"
         rows[0] += recall + precision

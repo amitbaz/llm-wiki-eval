@@ -92,7 +92,7 @@ def sentence_before(entry: Contradiction, article: Article) -> Sentence | None:
 
 
 def _ends_sentence(text: str) -> bool:
-    return text.rstrip('"”’)]*_').endswith((".", "!", "?"))
+    return text.rstrip('"\u201d\u2019)]*_').endswith((".", "!", "?"))
 
 
 def _problems(entry: Contradiction, wiki: Wiki) -> Iterator[str]:

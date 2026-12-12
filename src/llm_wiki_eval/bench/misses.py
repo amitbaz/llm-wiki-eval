@@ -101,6 +101,15 @@ def _holds_negation(
     return True if on_topic else None
 
 
+def _holds_statement(fault: PlantedFault, claim: str) -> bool | None:
+    """Only a Claim with every word of the statement, in order, surely holds the part on which the
+    Raw Sources disagree: nothing shows which part that is."""
+    words = iter(re.findall(r"\w+", claim.lower()))
+    every_word = all(word in words for word in re.findall(r"\w+", fault.planted.lower()))
+    negations = [len(_NEGATION_RE.findall(text)) for text in (claim, fault.planted)]
+    return True if every_word and negations[0] == negations[1] else None
+
+
 def _holds_fault(
     fault: PlantedFault, claim: _Taken, text: str, sentence: tuple[int, int]
 ) -> bool | None:
@@ -112,8 +121,8 @@ def _holds_fault(
             return _holds_invention(fault, claim)
         case FaultType.NEGATED_CLAIM:
             return _holds_negation(fault, claim, text, sentence)
-        case FaultType.REMOVED_DISPUTED_BLOCK:
-            return None  # Which part of the statement the dispute was about is not known.
+        case FaultType.BLENDED_CONTRADICTION:
+            return _holds_statement(fault, claim.text)
 
 
 def lost_at(fault: PlantedFault, text: str, document: FindingsDocument) -> LostAt:

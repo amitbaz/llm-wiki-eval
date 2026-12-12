@@ -10,6 +10,7 @@ from llm_wiki_eval.bench import (
     JUDGE_REPORT,
     Baseline,
     BenchResults,
+    FaultType,
     InvalidEntriesError,
     JudgeResults,
     ragas_baseline,
@@ -122,7 +123,8 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
     short = [
         FAULT_NAMES[fault_type]
         for fault_type, score in results.runs[0].scores.items()
-        if score.planted < results.faults_per_type * len(results.seeds)
+        if fault_type is not FaultType.BLENDED_CONTRADICTION  # As many as their file holds.
+        and score.planted < results.faults_per_type * len(results.seeds)
     ]
     if short:
         print(
@@ -286,7 +288,8 @@ def _parser() -> Parser:
         type=_positive,
         default=10,
         metavar="N",
-        help="Planted Faults of each type, fewer if the Wiki has no room (default: %(default)s)",
+        help="Planted Faults of each type but blended contradictions, fewer if the Wiki has no "
+        "room (default: %(default)s)",
     )
     bench_command.add_argument(
         "--seed",
@@ -302,6 +305,13 @@ def _parser() -> Parser:
         metavar="FILE",
         help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
         "is valid and verified by a human",
+    )
+    bench_command.add_argument(
+        "--contradictions",
+        type=Path,
+        metavar="FILE",
+        help="statements to plant as blended contradictions, all of them, once; refused unless "
+        "each is valid and verified by a human",
     )
     labels_command = commands.add_parser("labels", help="work with Labeled Claims")
     labels_actions = labels_command.add_subparsers(dest="action", required=True, metavar="action")
@@ -466,6 +476,7 @@ def main(
                     faults_per_type=args.faults_per_type,
                     retrieval=_BENCH_MODES[args.retrieval],
                     labels_file=args.labels,
+                    contradictions_file=args.contradictions,
                     baseline=baseline,
                     progress=progress,
                     judging=progress.judging,

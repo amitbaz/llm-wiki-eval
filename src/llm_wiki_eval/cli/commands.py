@@ -12,7 +12,7 @@ from llm_wiki_eval.bench import (
     BenchResults,
     BenchRun,
     ContradictionsDocument,
-    InvalidLabelsError,
+    InvalidEntriesError,
     JudgeCase,
     JudgeResults,
     JudgeScore,
@@ -31,6 +31,7 @@ from llm_wiki_eval.bench import (
     score_baseline,
     score_clean,
     score_judge,
+    unverified_contradictions,
     unverified_labels,
 )
 from llm_wiki_eval.checks import (
@@ -171,17 +172,32 @@ def validate_contradictions(
 
 def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
     """The labels the Benchmark may use: valid, and each verified by a human."""
+    document = _valid(labels_file, wiki, read_labels)
+    _require_verified(labels_file, "labels", unverified_labels(document))
+    return document
+
+
+def _verified_contradictions(contradictions_file: Path, wiki: Wiki) -> ContradictionsDocument:
+    """The contradictions the Benchmark may plant: valid, and each verified by a human."""
+    document = _valid(contradictions_file, wiki, read_contradictions)
+    _require_verified(contradictions_file, "contradictions", unverified_contradictions(document))
+    return document
+
+
+def _valid[T](file: Path, wiki: Wiki, read: Callable[[Path, Wiki], T]) -> T:
     try:
-        document = read_labels(labels_file, wiki)
-    except InvalidLabelsError as error:
-        raise CheckError(f"{labels_file} is not valid:\n{error}") from error
-    if waiting := unverified_labels(document):
-        positions = ", ".join(f"labels[{index}]" for index in waiting)
+        return read(file, wiki)
+    except InvalidEntriesError as error:
+        raise CheckError(f"{file} is not valid:\n{error}") from error
+
+
+def _require_verified(file: Path, field: str, unverified: Sequence[int]) -> None:
+    if unverified:
+        positions = ", ".join(f"{field}[{index}]" for index in unverified)
         raise CheckError(
-            f"{labels_file}: {positions} not verified by a human; check each, then set its "
+            f"{file}: {positions} not verified by a human; check each, then set its "
             'verified_by to "human"'
         )
-    return document
 
 
 def judge_labels(
@@ -441,6 +457,7 @@ def bench(
     faults_per_type: int = 10,
     retrieval: Sequence[RetrievalMode] = (RetrievalMode.HYBRID,),
     labels_file: Path | None = None,
+    contradictions_file: Path | None = None,
     baseline: Baseline | None = None,
     progress: Progress = SILENT,
     judging: Callable[[str], None] = lambda _: None,
@@ -456,7 +473,9 @@ def bench(
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
     `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
-    human. Their disagreements are also written to `judge-results.md`.
+    human. Their disagreements are also written to `judge-results.md`. The statements in
+    `contradictions_file`, refused on the same terms, are planted as blended contradictions, each
+    once however many seeds there are.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
     """
@@ -471,11 +490,22 @@ def bench(
     wiki = _load(wiki_root, output_dir, layout)
     _refuse_cache_inside_wiki(default_cache_dir(), wiki_root, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
-    corruption = plant(wiki, name=str(wiki_root), seeds=seeds, faults_per_type=faults_per_type)
+    contradictions = (
+        _verified_contradictions(contradictions_file, wiki).contradictions
+        if contradictions_file
+        else ()
+    )
+    corruption = plant(
+        wiki,
+        name=str(wiki_root),
+        seeds=seeds,
+        faults_per_type=faults_per_type,
+        contradictions=contradictions,
+    )
     if not corruption.key.faults:
         raise CheckError(
             f"nowhere to plant a fault in {wiki_root}: no Article that links to a Raw Source has "
-            "a sentence or Disputed block to change"
+            "a sentence to change"
         )
     with tempfile.TemporaryDirectory(prefix="llm-wiki-eval-bench-") as temporary:
 

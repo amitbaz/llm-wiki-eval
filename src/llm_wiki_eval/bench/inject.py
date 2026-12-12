@@ -6,7 +6,8 @@ Only Articles that get judged are changed, at most one fault per sentence:
   same Article;
 - invented claim: a sentence naming a city the Wiki never mentions is added to a paragraph;
 - negated claim: a "not" is added after the first auxiliary verb, or the only one is removed;
-- removed Disputed block: the block is deleted, its statement left as it was.
+- blended contradiction: a statement from a human-verified file is added, which one linked Raw
+  Source supports and another contradicts.
 """
 
 import random
@@ -16,17 +17,17 @@ from dataclasses import dataclass
 from itertools import product
 
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
+from llm_wiki_eval.bench.contradictions import Contradiction, sentence_before
 from llm_wiki_eval.bench.sentences import (
     Sentence,
     in_quotation,
-    line_spans,
     mask_code,
     mask_links,
     sentences,
 )
 from llm_wiki_eval.checks import articles_to_judge
 from llm_wiki_eval.core import Location
-from llm_wiki_eval.wiki import Article, StatusBlock, StatusKind, Wiki
+from llm_wiki_eval.wiki import Article, Wiki
 
 _LITERAL_RE = re.compile(
     r"(?<![\w.,\-/#])(?:v(?=\d+\.))?"
@@ -77,7 +78,7 @@ class _Edit:
     end: int
     planted: str
     context: tuple[int, int]
-    """The sentence changed, or the statement a removed block annotated."""
+    """The sentence changed, or the one before an added sentence."""
     lead: str = ""
     """Goes before `planted` but is not part of the fault."""
 
@@ -131,25 +132,23 @@ _ATTEMPTS = 50
 
 
 class _Planter:
-    def __init__(self, wiki: Wiki, rng: random.Random) -> None:
+    def __init__(self, wiki: Wiki, rng: random.Random, used: set[tuple[str, int]]) -> None:
         self._rng = rng
         texts = {raw.path: raw.text for raw in wiki.raw_sources}
-        self._judged = articles_to_judge(wiki)
         self._everything = "\n".join(
             [*(article.text for article in wiki.articles), *texts.values()]
         )
         self._places = [
             _Place(article, "\n".join(texts[path] for path in linked), sentence)
-            for article, linked in self._judged
+            for article, linked in articles_to_judge(wiki)
             for sentence in sentences(article)
         ]
-        self._used: set[tuple[str, int]] = set()
+        self._used = set(used)
         """Sentences that have a fault, by Article path and start."""
 
     def plant(self, per_type: int) -> list[_Edit]:
         # Scarcest places first, so that the other types do not take them.
         return [
-            *self._removed_blocks(per_type),
             *self._in_sentences(per_type, self._swapped_number, self._swapped_identifier),
             *self._in_sentences(per_type, self._negation),
             *self._in_sentences(per_type, self._inventor()),
@@ -250,44 +249,6 @@ class _Planter:
 
         return invent
 
-    def _removed_blocks(self, limit: int) -> list[_Edit]:
-        """Only blocks whose removal leaves a statement undisputed between two Raw Sources."""
-        candidates = [
-            (article, block)
-            for article, linked in self._judged
-            if len(linked) > 1
-            for block in article.status_blocks
-            if block.kind is StatusKind.DISPUTED
-            and block.annotated
-            and not any(
-                other.covers(line)
-                for other in article.status_blocks
-                if other is not block
-                for line in (*block.annotated, *block.lines)
-            )
-        ]
-        chosen = self._rng.sample(candidates, min(limit, len(candidates)))
-        return [_removal(article, block) for article, block in chosen]
-
-
-def _removal(article: Article, block: StatusBlock) -> _Edit:
-    """Deletes the block, and the blank line after it if there is one before it too."""
-    assert block.annotated is not None
-    lines = line_spans(article.text)
-    first, last = block.lines
-    blank_before = not article.text[slice(*lines[first - 2])].strip()
-    if blank_before and last < len(lines) and not article.text[slice(*lines[last])].strip():
-        last += 1
-    end = lines[last][0] if last < len(lines) else len(article.text)
-    return _Edit(
-        type=FaultType.REMOVED_DISPUTED_BLOCK,
-        path=article.path,
-        start=lines[first - 1][0],
-        end=end,
-        planted="",
-        context=(lines[block.annotated[0] - 1][0], lines[block.annotated[1] - 1][1]),
-    )
-
 
 def _apply(article: Article, edits: list[_Edit], seed: int) -> tuple[str, list[PlantedFault]]:
     """The corrupted text, and each fault where it stands in it, in order, with no id yet."""
@@ -306,18 +267,15 @@ def _apply(article: Article, edits: list[_Edit], seed: int) -> tuple[str, list[P
 
     faults: list[PlantedFault] = []
     for index, edit in enumerate(edits):
-        before = [done for done in edits[:index] if done.end <= edit.context[0]]
-        context_start = moved(edit.context[0], before)
-        if edit.type is FaultType.REMOVED_DISPUTED_BLOCK:
-            span = (context_start, moved(edit.context[1], before))
-            sentence = corrupted[slice(*span)]
+        start = moved(edit.start, edits[:index]) + len(edit.lead)
+        span = (start, start + len(edit.planted))
+        if edit.start == edit.end:  # A sentence of its own, added after another.
+            sentence = edit.planted
         else:
-            start = moved(edit.start, edits[:index]) + len(edit.lead)
-            span = (start, start + len(edit.planted))
-            if edit.type is FaultType.INVENTED_CLAIM:
-                sentence = edit.planted
-            else:
-                sentence = corrupted[context_start : moved(edit.context[1], [*before, edit])]
+            before = [done for done in edits[:index] if done.end <= edit.context[0]]
+            sentence = corrupted[
+                moved(edit.context[0], before) : moved(edit.context[1], [*before, edit])
+            ]
         faults.append(
             PlantedFault(
                 id=0,
@@ -333,13 +291,48 @@ def _apply(article: Article, edits: list[_Edit], seed: int) -> tuple[str, list[P
     return corrupted, faults
 
 
-def plant(wiki: Wiki, *, name: str, seeds: Sequence[int], faults_per_type: int) -> Corruption:
-    """Up to `faults_per_type` faults of each type for each seed; `name` is recorded as the
-    Wiki's. A seed plants the same faults whichever others are given."""
+def _contradiction_edits(wiki: Wiki, entries: Sequence[Contradiction]) -> list[_Edit]:
+    """Adds each statement after its sentence. The entries are checked against the same Wiki."""
+    articles = {article.path: article for article in wiki.articles}
+    edits: list[_Edit] = []
+    for entry in entries:
+        sentence = sentence_before(entry, articles[entry.article])
+        assert sentence is not None
+        place = _Place(articles[entry.article], "", sentence)
+        edits.append(
+            place.edit(
+                FaultType.BLENDED_CONTRADICTION,
+                sentence.end,
+                sentence.end,
+                entry.statement.strip(),
+                lead=" ",
+            )
+        )
+    return edits
+
+
+def plant(
+    wiki: Wiki,
+    *,
+    name: str,
+    seeds: Sequence[int],
+    faults_per_type: int,
+    contradictions: Sequence[Contradiction] = (),
+) -> Corruption:
+    """Up to `faults_per_type` faults of each type for each seed, and every contradiction once, in
+    the copy of the first seed, so that none is counted twice; `name` is recorded as the Wiki's.
+
+    A seed plants the same other faults whichever seeds are given with it: no seed changes a
+    sentence that a contradiction follows.
+    """
     articles: dict[int, dict[str, str]] = {}
     faults: list[PlantedFault] = []
+    added = _contradiction_edits(wiki, contradictions)
+    used = {(edit.path, edit.context[0]) for edit in added}
     for seed in seeds:
-        edits = _Planter(wiki, random.Random(seed)).plant(faults_per_type)
+        edits = _Planter(wiki, random.Random(seed), used).plant(faults_per_type)
+        if seed == seeds[0]:
+            edits += added
         articles[seed] = {}
         for article in wiki.articles:
             mine = [edit for edit in edits if edit.path == article.path]

@@ -165,7 +165,7 @@ def planted(out: Path, fault_type: str) -> list[dict[str, Any]]:
     return [fault for fault in answer_key(out) if fault["type"] == fault_type]
 
 
-def test_plants_every_fault_type_in_linked_articles_and_leaves_the_wiki_untouched(
+def test_plants_faults_in_linked_articles_and_leaves_the_wiki_untouched(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     wiki = make_wiki(FILES)
@@ -180,7 +180,6 @@ def test_plants_every_fault_type_in_linked_articles_and_leaves_the_wiki_untouche
         "swapped_literal": 2,
         "invented_claim": 2,
         "negated_claim": 2,
-        "removed_disputed_block": 2,
     }
     assert {fault["location"]["path"] for fault in key} <= {
         "wiki/press/alpha.md",
@@ -202,12 +201,8 @@ def test_the_answer_key_gives_each_fault_as_the_evaluator_reads_it(
     }
     for fault in answer_key(out):
         assert judged[fault["location"]["path"], fault["sentence"]] == fault["location"]
-        if fault["type"] == "removed_disputed_block":
-            assert fault["sentence"] in DISPUTED
-            assert fault["original"].startswith("> **Status: Disputed**")
-        else:
-            assert fault["planted"] in fault["sentence"]
-            assert fault["planted"] != fault["original"]
+        assert fault["planted"] in fault["sentence"]
+        assert fault["planted"] != fault["original"]
 
 
 def test_planting_is_deterministic_for_a_seed(make_wiki: MakeWiki, tmp_path: Path) -> None:
@@ -369,7 +364,7 @@ def test_scores_a_known_subset_of_caught_faults_exactly(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     """Caught: both swaps (by the literal check), one by the judge too; one of two inventions; no
-    negation; both removed blocks. One false alarm, on a sound sentence, in either copy."""
+    negation. One false alarm, on a sound sentence, in either copy."""
     wiki = make_wiki(FILES)
     run(wiki, tmp_path / "dry")
     swaps = planted(tmp_path / "dry", "swapped_literal")
@@ -407,8 +402,6 @@ def test_scores_a_known_subset_of_caught_faults_exactly(
         "missed": [inventions[1]["id"]],
     }
     assert (scores["negated_claim"]["recall"], scores["negated_claim"]["precision"]) == (0.0, 0.0)
-    assert scores["removed_disputed_block"]["recall"] == 1.0
-    assert scores["removed_disputed_block"]["precision"] == 1.0
     assert scored["clean"]["false_alarms"] == {"unsupported_claim": 1}
     assert scored["clean"]["claims"] == 10
     assert scored["clean"]["flagged_claims"] == 1
@@ -445,8 +438,8 @@ def test_types_with_nowhere_to_go_are_planted_less_and_have_no_score(
 
     [scored] = run(wiki, tmp_path / "out")["runs"]
 
-    removed = scored["scores"]["removed_disputed_block"]
-    assert (removed["planted"], removed["recall"], removed["precision"]) == (0, None, None)
+    swapped = scored["scores"]["swapped_literal"]
+    assert (swapped["planted"], swapped["recall"], swapped["precision"]) == (0, None, None)
 
 
 def one_article(make_wiki: MakeWiki, body: str, raw: str = "Nothing.") -> Path:
@@ -495,29 +488,6 @@ def test_an_abbreviation_does_not_end_a_sentence(make_wiki: MakeWiki, tmp_path: 
     assert fault["sentence"] == judged["claims"][-1]["claim"]["text"]
 
 
-def test_a_statement_stays_apart_from_the_next_dispute_once_its_block_is_removed(
-    make_wiki: MakeWiki, tmp_path: Path
-) -> None:
-    """The blocks sit right under their statements, with no blank line between."""
-    body = "\n\n".join(f"{text}\n> **Status: Disputed**\n> Two differs." for text in DISPUTED)
-    files = {**FILES, "wiki/press/alpha.md": ALPHA.split("## Overview")[0] + body}
-    del files["wiki/press/beta.md"]
-
-    wiki = make_wiki(files)
-
-    for seed in range(4):
-        out = tmp_path / str(seed)
-        bench(
-            wiki,
-            providers=providers_with(SentenceLLM()),
-            output_dir=out,
-            seeds=(seed,),
-            faults_per_type=1,
-        )
-        [scored] = read(out / "bench.json")["runs"]
-        assert scored["scores"]["removed_disputed_block"]["recall"] == 1.0
-
-
 def test_another_type_of_finding_on_changed_text_is_neither_a_catch_nor_a_false_alarm(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
@@ -534,7 +504,7 @@ def test_another_type_of_finding_on_changed_text_is_neither_a_catch_nor_a_false_
     [scored] = run(wiki, tmp_path / "out", SentenceLLM(disputed=("not made of oak",)))["runs"]
 
     assert scored["scores"]["negated_claim"]["caught"] == 0
-    assert scored["scores"]["removed_disputed_block"]["false_alarms"] == 0
+    assert scored["scores"]["blended_contradiction"]["false_alarms"] == 0
 
 
 @pytest.mark.parametrize("raw_dir", ["../elsewhere", "/elsewhere"])
@@ -655,7 +625,7 @@ def test_command_prints_a_row_per_fault_type_and_judges_with_the_given_model(
     assert models == ["claude-sonnet-5-5"]
     assert read(out / "bench.json")["model"] == "claude-sonnet-5-5"
     assert len(read(out / "bench.json")["runs"]) == 2
-    assert len(re.findall(r"^\s*removed Disputed block +2 +2 +100% +100%", printed, re.M)) == 2
+    assert len(re.findall(r"^\s*swapped literal +2 +2 +100% +100%", printed, re.M)) == 2
     assert str(out / "bench.json") in printed
 
 
@@ -783,13 +753,11 @@ def test_a_misattributed_claim_on_the_clean_copy_is_a_false_alarm(
 
 
 def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Path) -> None:
-    """Scored low: one of two swaps, one sound sentence, and one statement that lost its Disputed
-    block, which a baseline cannot report: neither a catch nor a false alarm."""
+    """Scored low: one of two swaps and one sound sentence."""
     wiki = make_wiki(FILES)
     run(wiki, tmp_path / "dry")
     swaps = planted(tmp_path / "dry", "swapped_literal")
-    removed = planted(tmp_path / "dry", "removed_disputed_block")
-    low = (swaps[0]["planted"], removed[0]["sentence"], "Apprentices must wear gloves.")
+    low = (swaps[0]["planted"], "Apprentices must wear gloves.")
 
     results = run(wiki, tmp_path / "out", baseline=FakeBaseline(low=low))
 
@@ -807,7 +775,6 @@ def test_scores_a_baseline_on_the_same_faults(make_wiki: MakeWiki, tmp_path: Pat
         "caught_by": {"low_faithfulness": 1},
         "missed": [swaps[1]["id"]],
     }
-    assert "removed_disputed_block" not in baseline["scores"]
     assert baseline["scores"]["negated_claim"]["recall"] == 0.0
     # Eight sentences no Disputed block covers.
     assert baseline["clean"] == {
@@ -827,7 +794,7 @@ def test_a_baseline_is_scored_on_every_seed(make_wiki: MakeWiki, tmp_path: Path)
 
     score = scored["baseline"]["scores"]["invented_claim"]
     assert (target["seed"], score["planted"], score["caught"]) == (8, 4, 1)
-    assert len(baseline.contexts) == 12 + 12 + 8  # sentences of both corrupted copies, then clean
+    assert len(baseline.contexts) == 10 + 10 + 8  # sentences of both corrupted copies, then clean
 
 
 def test_a_baseline_gets_the_passages_of_the_retrieval_mode(
@@ -864,8 +831,8 @@ def test_the_usage_of_a_baseline_is_kept_apart(make_wiki: MakeWiki, tmp_path: Pa
 
     assert alone["baseline"] is None
     assert both["usage"]["llm_calls"] == alone["usage"]["llm_calls"]
-    # One call a sentence: 8 in the clean copy; 2 invented and 2 no longer disputed in the other.
-    assert both["baseline"]["usage"]["llm_calls"] == 8 + 12
+    # One call a sentence: 8 in the clean copy, and 2 invented ones more in the other.
+    assert both["baseline"]["usage"]["llm_calls"] == 8 + 10
     assert "claims" not in both["baseline"]["usage"]
 
 
@@ -894,13 +861,13 @@ def test_command_adds_a_baseline_column_and_counts_it_in_the_estimate(
         assert ("include the Fake baseline" in printed) == (baseline is not None)
         return int(re.findall(r"LLM calls: about (\d+)", printed)[0])
 
-    assert calls_estimated(FakeBaseline()) == calls_estimated(None) + 8 + 12
+    assert calls_estimated(FakeBaseline()) == calls_estimated(None) + 8 + 10
 
-    command(wiki, tmp_path / "out", "--yes", baseline=FakeBaseline(low=DISPUTED))
+    command(wiki, tmp_path / "out", "--yes", baseline=FakeBaseline())
 
     printed = capsys.readouterr().out
     assert re.search(r"^ *Planted Fault .* Fake recall +Fake precision$", printed, re.M)
-    assert re.search(r"^ *removed Disputed block +2 +2 +100% +100% +n/a +n/a$", printed, re.M)
+    assert re.search(r"^ *blended contradiction +n/a +n/a +n/a +n/a +n/a +n/a$", printed, re.M)
     assert "Clean copy, Fake: 0 of 8 sentences flagged (0%)" in printed
 
 
