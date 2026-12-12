@@ -5,7 +5,7 @@ Designs are [pen.dev](https://pen.dev) files. Open them with the pen.dev app or 
 | File | What it is |
 |---|---|
 | `llm-wiki-eval.lib.pen` | The design system: tokens and components, in light and dark. Every other file imports it. |
-| `eval-report.pen` | The HTML report that `eval` opens. Four screens, each in light and dark. |
+| `eval-report.pen` | The HTML report that `eval` opens. Five screens and a sheet of the Finding detail for the other Finding types, each in light and dark. |
 
 ## How the library is built
 
