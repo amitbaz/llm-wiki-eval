@@ -11551,6 +11551,2075 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "bDbGP",
+          "x": 4560,
+          "y": 0,
+          "name": "Eval Report — Findings tab, no findings",
+          "clip": true,
+          "width": 1440,
+          "fill": "$q:color.bg.page",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "bq4kV",
+              "name": "Header",
+              "width": "fill_container",
+              "height": 64,
+              "fill": "$q:color.bg.surface",
+              "stroke": "$q:color.border.default",
+              "strokeWidth": {
+                "bottom": "$q:border.width.default"
+              },
+              "padding": [
+                0,
+                "$q:space.48"
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ltt1Z",
+                  "name": "Brand",
+                  "gap": "$q:space.12",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "npJWW",
+                      "type": "ref",
+                      "ref": "q:iMFZy",
+                      "name": "Brand Lockup",
+                      "descendants": {
+                        "q:c5Zhbw": {
+                          "variant": {
+                            "result": "supported"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NsfOT",
+                      "name": "Divider",
+                      "width": 1,
+                      "height": 20,
+                      "fill": "$q:color.border.default"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Aotpz",
+                      "name": "Report Label",
+                      "fill": "$q:color.fg.muted",
+                      "content": "Eval report",
+                      "fontFamily": "$q:font.family.sans",
+                      "fontSize": "$q:font.size.lg",
+                      "fontWeight": "$q:font.weight.regular"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S13Zx0",
+                  "name": "Run Meta",
+                  "gap": "$q:space.24",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "MouJk",
+                      "name": "Wiki Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "hMK3Z",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Wiki",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "QqYKQ",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "sample",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Zqq1x",
+                      "name": "Model Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "D6oaaD",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Model",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "nPtDg",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "claude-haiku-5-5",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "TWmv8",
+                      "name": "Retrieval Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "YMf5W",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Retrieval",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "nAXcC",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "hybrid",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "TGjG1",
+              "name": "Body",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$q:space.24",
+              "padding": [
+                "$q:space.32",
+                "$q:space.48",
+                "$q:space.48",
+                "$q:space.48"
+              ],
+              "children": [
+                {
+                  "id": "GkpVF",
+                  "type": "ref",
+                  "ref": "ktQgk",
+                  "name": "Summary Card",
+                  "descendants": {
+                    "f9zSYz": {
+                      "content": "All 214 Claims are supported"
+                    },
+                    "MZtfX": {
+                      "content": "214 of 214 Claims supported"
+                    },
+                    "g9m145": {
+                      "content": "100%"
+                    },
+                    "O1CMD5/q:gXi2Q": {
+                      "enabled": false
+                    },
+                    "q6TmeR": {
+                      "content": "A Claim is supported when at least one linked Raw Source supports it."
+                    },
+                    "zoQHI/q:aCGiK": {
+                      "content": "0 of 6"
+                    }
+                  }
+                },
+                {
+                  "type": "frame",
+                  "id": "ux93H",
+                  "name": "Tab Bar",
+                  "width": "fill_container",
+                  "stroke": "$q:color.border.default",
+                  "strokeWidth": {
+                    "bottom": "$q:border.width.default"
+                  },
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "e6GVo",
+                      "name": "Tabs",
+                      "gap": "$q:space.4",
+                      "children": [
+                        {
+                          "id": "N5RLg",
+                          "type": "ref",
+                          "ref": "q:NB8J9",
+                          "name": "Findings Tab",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "q:qbw2c": {
+                              "variant": {
+                                "tone": "neutral"
+                              }
+                            },
+                            "q:qbw2c/q:wL7WE": {
+                              "content": "0"
+                            }
+                          }
+                        },
+                        {
+                          "id": "gbUUZ",
+                          "type": "ref",
+                          "ref": "q:NB8J9",
+                          "name": "Articles Tab",
+                          "variant": {
+                            "state": "default"
+                          },
+                          "descendants": {
+                            "q:J1jKTb/q:wL7WE": {
+                              "content": "6"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hMVLe",
+                      "name": "Tab Actions",
+                      "gap": "$q:space.8",
+                      "padding": [
+                        0,
+                        0,
+                        "$q:space.2",
+                        0
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "EAlDu",
+                          "type": "ref",
+                          "ref": "q:H8X39",
+                          "name": "Search"
+                        },
+                        {
+                          "id": "butHV",
+                          "type": "ref",
+                          "ref": "q:G2wXZ",
+                          "name": "Export Button",
+                          "variant": {
+                            "variant": "secondary"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "jSjed",
+                  "name": "Findings Split",
+                  "width": "fill_container",
+                  "gap": "$q:space.24",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "lP8PG",
+                      "name": "Side Column",
+                      "width": 432,
+                      "height": "fill_container",
+                      "layout": "vertical",
+                      "gap": "$q:space.24",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "V1P4P",
+                          "name": "Articles Mini Card",
+                          "clip": true,
+                          "width": "fill_container",
+                          "fill": "$q:color.bg.surface",
+                          "cornerRadius": "$q:radius.xl",
+                          "stroke": "$q:color.border.default",
+                          "strokeWidth": "$q:border.width.default",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "lgv91",
+                              "name": "Mini Header",
+                              "width": "fill_container",
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "padding": [
+                                "$q:space.12",
+                                "$q:space.24"
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ROrue",
+                                  "name": "Mini Title",
+                                  "fill": "$q:color.fg.default",
+                                  "content": "Findings by Article",
+                                  "fontFamily": "$q:font.family.sans",
+                                  "fontSize": "$q:font.size.lg",
+                                  "fontWeight": "$q:font.weight.semibold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "s0PvcL",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ECTan",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "bfDCD",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "accessing-survey-results.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "bNQCM",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "qbZBD",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "tLa66",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "E2MI9",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "gyAlX",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Q0NpIN",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "HrNut",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "storing-survey-results.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "cdhQd",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "HkDun",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "W5IQP",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "k4xLHa",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "L0s1L",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "UBtox",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "qCZdR",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "react-getting-started.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "V1mOF",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "N6W0g",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "HPnFL",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "X9jPo",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "eFHJ1",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "p8s0z",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "B8AOul",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "conditional-visibility-and-triggers.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "p4RBbR",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "mr4un",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "TH7o6",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "yE9pP",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "GfEkU",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "PDiq0",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "WisV9",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "dynamic-texts.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Z43dAl",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "s0VpmM",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "EU7WY",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "a0bRp",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "IQzTf",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "hM1Fr",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "c83Dr",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "expressions.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "oo9dm",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "aNj5R",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "UgetP",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "PAFre",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "h0bPSx",
+                      "name": "No Findings Card",
+                      "clip": true,
+                      "width": "fill_container",
+                      "fill": "$q:color.bg.surface",
+                      "cornerRadius": "$q:radius.xl",
+                      "stroke": "$q:color.border.default",
+                      "strokeWidth": "$q:border.width.default",
+                      "layout": "vertical",
+                      "gap": "$q:space.20",
+                      "padding": "$q:space.24",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "EfUBF",
+                          "name": "Pass Head",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": "$q:space.8",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "RwXGP",
+                              "name": "Pass Title",
+                              "fill": "$q:color.fg.default",
+                              "content": "No Findings",
+                              "lineHeight": "$q:font.line-height.tight",
+                              "fontFamily": "$q:font.family.sans",
+                              "fontSize": "$q:font.size.2xl",
+                              "fontWeight": "$q:font.weight.bold",
+                              "letterSpacing": "$q:font.letter-spacing.tight"
+                            },
+                            {
+                              "type": "text",
+                              "id": "aniCK",
+                              "name": "Pass Summary",
+                              "fill": "$q:color.fg.muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "The judge compared each of the 214 Claims with its Article's linked Raw Sources and found none of the problems below.",
+                              "lineHeight": "$q:font.line-height.relaxed",
+                              "fontFamily": "$q:font.family.sans",
+                              "fontSize": "$q:font.size.md",
+                              "fontWeight": "$q:font.weight.regular"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NYh1G",
+                          "name": "Pass List",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "NLLo1",
+                              "name": "Pass Row",
+                              "reusable": true,
+                              "width": "fill_container",
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "top": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                "$q:space.16",
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "FlMVF",
+                                  "name": "Pass Mark",
+                                  "height": 24,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "g0Kq7w",
+                                      "name": "Pass Icon",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "circle-check",
+                                      "library": "lucide",
+                                      "fill": "$q:color.status.supported.fg"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "F1XJZt",
+                                  "name": "Pass Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": "$q:space.4",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "f9KEOM",
+                                      "name": "Pass Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "No Unsupported Claims",
+                                      "lineHeight": "$q:font.line-height.relaxed",
+                                      "fontFamily": "$q:font.family.sans",
+                                      "fontSize": "$q:font.size.lg",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "HkDOV",
+                                      "name": "Pass Meaning",
+                                      "fill": "$q:color.fg.muted",
+                                      "textGrowth": "fixed-width",
+                                      "width": 704,
+                                      "content": "A Claim that no linked Raw Source supports: invented, distorted or contradicted.",
+                                      "lineHeight": "$q:font.line-height.relaxed",
+                                      "fontFamily": "$q:font.family.sans",
+                                      "fontSize": "$q:font.size.md",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "z6Hjr",
+                              "type": "ref",
+                              "ref": "NLLo1",
+                              "name": "Pass Row",
+                              "width": "fill_container",
+                              "descendants": {
+                                "f9KEOM": {
+                                  "content": "No Blended Contradictions"
+                                },
+                                "HkDOV": {
+                                  "content": "A point where Raw Sources disagree and the Article states one merged or one-sided version without a Status: Disputed block."
+                                }
+                              }
+                            },
+                            {
+                              "id": "m3LQ9",
+                              "type": "ref",
+                              "ref": "NLLo1",
+                              "name": "Pass Row",
+                              "width": "fill_container",
+                              "descendants": {
+                                "f9KEOM": {
+                                  "content": "No Misattributed Claims"
+                                },
+                                "HkDOV": {
+                                  "content": "A Claim that its linked Raw Sources don't support, but another Raw Source in the Wiki does."
+                                }
+                              }
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XK6fB",
+                              "name": "Pass Foot",
+                              "width": "fill_container",
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "top": "$q:border.width.default"
+                              },
+                              "padding": [
+                                "$q:space.16",
+                                0,
+                                0,
+                                0
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "id": "C2PYb",
+                                  "type": "ref",
+                                  "ref": "q:G2wXZ",
+                                  "name": "See Articles",
+                                  "variant": {
+                                    "variant": "link"
+                                  },
+                                  "descendants": {
+                                    "q:rlxWz": {
+                                      "enabled": false
+                                    },
+                                    "q:mD4a9": {
+                                      "content": "See all 6 Articles"
+                                    },
+                                    "q:jd0OH": {
+                                      "icon": "arrow-right"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "N2Ulz",
+                                  "name": "Key Hint",
+                                  "gap": "$q:space.6",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "id": "kMTDU",
+                                      "type": "ref",
+                                      "ref": "q:ZuOr2",
+                                      "name": "Kbd"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "wygHZ",
+                                      "name": "Key Label",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "search",
+                                      "fontFamily": "$q:font.family.sans",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "o6x8L5",
+          "x": 4560,
+          "y": 1445,
+          "name": "Eval Report — Findings tab, no findings · dark",
+          "theme": {
+            "q:mode": "dark"
+          },
+          "clip": true,
+          "width": 1440,
+          "fill": "$q:color.bg.page",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "oFcXH",
+              "name": "Header",
+              "width": "fill_container",
+              "height": 64,
+              "fill": "$q:color.bg.surface",
+              "stroke": "$q:color.border.default",
+              "strokeWidth": {
+                "bottom": "$q:border.width.default"
+              },
+              "padding": [
+                0,
+                "$q:space.48"
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "wz05l",
+                  "name": "Brand",
+                  "gap": "$q:space.12",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "R5ldb",
+                      "type": "ref",
+                      "ref": "q:iMFZy",
+                      "name": "Brand Lockup",
+                      "descendants": {
+                        "q:c5Zhbw": {
+                          "variant": {
+                            "result": "supported"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Ef65D",
+                      "name": "Divider",
+                      "width": 1,
+                      "height": 20,
+                      "fill": "$q:color.border.default"
+                    },
+                    {
+                      "type": "text",
+                      "id": "lvKEQ",
+                      "name": "Report Label",
+                      "fill": "$q:color.fg.muted",
+                      "content": "Eval report",
+                      "fontFamily": "$q:font.family.sans",
+                      "fontSize": "$q:font.size.lg",
+                      "fontWeight": "$q:font.weight.regular"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "CMpnM",
+                  "name": "Run Meta",
+                  "gap": "$q:space.24",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "VGpjg",
+                      "name": "Wiki Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "hRa50",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Wiki",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "xOkPS",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "sample",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UfiKE",
+                      "name": "Model Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "H8WVd",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Model",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "shnRn",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "claude-haiku-5-5",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "lIVPb",
+                      "name": "Retrieval Meta",
+                      "gap": "$q:space.6",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "AIRG9",
+                          "name": "Meta Label",
+                          "fill": "$q:color.fg.muted",
+                          "content": "Retrieval",
+                          "fontFamily": "$q:font.family.sans",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.regular"
+                        },
+                        {
+                          "type": "text",
+                          "id": "OX8qN",
+                          "name": "Meta Value",
+                          "fill": "$q:color.fg.default",
+                          "content": "hybrid",
+                          "fontFamily": "$q:font.family.mono",
+                          "fontSize": "$q:font.size.md",
+                          "fontWeight": "$q:font.weight.semibold"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vb0sd",
+              "name": "Body",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$q:space.24",
+              "padding": [
+                "$q:space.32",
+                "$q:space.48",
+                "$q:space.48",
+                "$q:space.48"
+              ],
+              "children": [
+                {
+                  "id": "AqSh6",
+                  "type": "ref",
+                  "ref": "ktQgk",
+                  "name": "Summary Card",
+                  "descendants": {
+                    "f9zSYz": {
+                      "content": "All 214 Claims are supported"
+                    },
+                    "MZtfX": {
+                      "content": "214 of 214 Claims supported"
+                    },
+                    "g9m145": {
+                      "content": "100%"
+                    },
+                    "O1CMD5/q:gXi2Q": {
+                      "enabled": false
+                    },
+                    "q6TmeR": {
+                      "content": "A Claim is supported when at least one linked Raw Source supports it."
+                    },
+                    "zoQHI/q:aCGiK": {
+                      "content": "0 of 6"
+                    }
+                  }
+                },
+                {
+                  "type": "frame",
+                  "id": "a5u4X",
+                  "name": "Tab Bar",
+                  "width": "fill_container",
+                  "stroke": "$q:color.border.default",
+                  "strokeWidth": {
+                    "bottom": "$q:border.width.default"
+                  },
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "EBv3G",
+                      "name": "Tabs",
+                      "gap": "$q:space.4",
+                      "children": [
+                        {
+                          "id": "Uh6gU",
+                          "type": "ref",
+                          "ref": "q:NB8J9",
+                          "name": "Findings Tab",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "q:qbw2c": {
+                              "variant": {
+                                "tone": "neutral"
+                              }
+                            },
+                            "q:qbw2c/q:wL7WE": {
+                              "content": "0"
+                            }
+                          }
+                        },
+                        {
+                          "id": "ND0if",
+                          "type": "ref",
+                          "ref": "q:NB8J9",
+                          "name": "Articles Tab",
+                          "variant": {
+                            "state": "default"
+                          },
+                          "descendants": {
+                            "q:J1jKTb/q:wL7WE": {
+                              "content": "6"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XAGz7",
+                      "name": "Tab Actions",
+                      "gap": "$q:space.8",
+                      "padding": [
+                        0,
+                        0,
+                        "$q:space.2",
+                        0
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "q900yw",
+                          "type": "ref",
+                          "ref": "q:H8X39",
+                          "name": "Search"
+                        },
+                        {
+                          "id": "w5h4w",
+                          "type": "ref",
+                          "ref": "q:G2wXZ",
+                          "name": "Export Button",
+                          "variant": {
+                            "variant": "secondary"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "uVnqu",
+                  "name": "Findings Split",
+                  "width": "fill_container",
+                  "gap": "$q:space.24",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "l698BE",
+                      "name": "Side Column",
+                      "width": 432,
+                      "height": "fill_container",
+                      "layout": "vertical",
+                      "gap": "$q:space.24",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "v09LwK",
+                          "name": "Articles Mini Card",
+                          "clip": true,
+                          "width": "fill_container",
+                          "fill": "$q:color.bg.surface",
+                          "cornerRadius": "$q:radius.xl",
+                          "stroke": "$q:color.border.default",
+                          "strokeWidth": "$q:border.width.default",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "jl7Dr",
+                              "name": "Mini Header",
+                              "width": "fill_container",
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "padding": [
+                                "$q:space.12",
+                                "$q:space.24"
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "n0TnDz",
+                                  "name": "Mini Title",
+                                  "fill": "$q:color.fg.default",
+                                  "content": "Findings by Article",
+                                  "fontFamily": "$q:font.family.sans",
+                                  "fontSize": "$q:font.size.lg",
+                                  "fontWeight": "$q:font.weight.semibold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "i0vGE",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "a4lE8Q",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Qv7aw",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "accessing-survey-results.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Y18cY",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "KAWhJ",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "BxHpG",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Qfv8b",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "yTexA",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "J160V",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "D0vRY",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "storing-survey-results.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "DgBJm",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "LcvCp",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "WByhH",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "w7PTp",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uQPQz",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ehBEJ",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "xjlXn",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "react-getting-started.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "MmYKe",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "G3ToCx",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Ef9lL",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "D5fef",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "dCMRL",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "SQ5ba",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Wa1wF",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "conditional-visibility-and-triggers.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "qSxPD",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "pPrrD",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "CupGd",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Iqfdr",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "IuKWE",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "bottom": "$q:border.width.default"
+                              },
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "T4brN",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "hQ2VV",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "dynamic-texts.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "j0iGOX",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "O9e0dZ",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "PXadd",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "IBNVK",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "D1Ww8",
+                              "name": "Mini Row",
+                              "width": "fill_container",
+                              "height": 40,
+                              "gap": "$q:space.12",
+                              "padding": [
+                                0,
+                                "$q:space.24"
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "qR0TX",
+                                  "name": "Name Cell",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "jpG70",
+                                      "name": "Article Name",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "expressions.md",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "XPT85",
+                                  "name": "Score Cell",
+                                  "width": 44,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "E1JUp",
+                                      "name": "Score",
+                                      "fill": "$q:color.fg.default",
+                                      "content": "100%",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.semibold"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "uNyTe",
+                                  "name": "Findings Cell",
+                                  "width": 36,
+                                  "height": "fill_container",
+                                  "justifyContent": "end",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "j37J11",
+                                      "name": "Count",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "0",
+                                      "fontFamily": "$q:font.family.mono",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "fJCgG",
+                      "name": "No Findings Card",
+                      "clip": true,
+                      "width": "fill_container",
+                      "fill": "$q:color.bg.surface",
+                      "cornerRadius": "$q:radius.xl",
+                      "stroke": "$q:color.border.default",
+                      "strokeWidth": "$q:border.width.default",
+                      "layout": "vertical",
+                      "gap": "$q:space.20",
+                      "padding": "$q:space.24",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "n5KkbJ",
+                          "name": "Pass Head",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": "$q:space.8",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bERep",
+                              "name": "Pass Title",
+                              "fill": "$q:color.fg.default",
+                              "content": "No Findings",
+                              "lineHeight": "$q:font.line-height.tight",
+                              "fontFamily": "$q:font.family.sans",
+                              "fontSize": "$q:font.size.2xl",
+                              "fontWeight": "$q:font.weight.bold",
+                              "letterSpacing": "$q:font.letter-spacing.tight"
+                            },
+                            {
+                              "type": "text",
+                              "id": "WRnF5",
+                              "name": "Pass Summary",
+                              "fill": "$q:color.fg.muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "The judge compared each of the 214 Claims with its Article's linked Raw Sources and found none of the problems below.",
+                              "lineHeight": "$q:font.line-height.relaxed",
+                              "fontFamily": "$q:font.family.sans",
+                              "fontSize": "$q:font.size.md",
+                              "fontWeight": "$q:font.weight.regular"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "C7Rtp7",
+                          "name": "Pass List",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "id": "XWaAE",
+                              "type": "ref",
+                              "ref": "NLLo1"
+                            },
+                            {
+                              "id": "GTWDa",
+                              "type": "ref",
+                              "ref": "NLLo1",
+                              "name": "Pass Row",
+                              "width": "fill_container",
+                              "descendants": {
+                                "f9KEOM": {
+                                  "content": "No Blended Contradictions"
+                                },
+                                "HkDOV": {
+                                  "content": "A point where Raw Sources disagree and the Article states one merged or one-sided version without a Status: Disputed block."
+                                }
+                              }
+                            },
+                            {
+                              "id": "lRCPi",
+                              "type": "ref",
+                              "ref": "NLLo1",
+                              "name": "Pass Row",
+                              "width": "fill_container",
+                              "descendants": {
+                                "f9KEOM": {
+                                  "content": "No Misattributed Claims"
+                                },
+                                "HkDOV": {
+                                  "content": "A Claim that its linked Raw Sources don't support, but another Raw Source in the Wiki does."
+                                }
+                              }
+                            },
+                            {
+                              "type": "frame",
+                              "id": "GUHcl",
+                              "name": "Pass Foot",
+                              "width": "fill_container",
+                              "stroke": "$q:color.border.default",
+                              "strokeWidth": {
+                                "top": "$q:border.width.default"
+                              },
+                              "padding": [
+                                "$q:space.16",
+                                0,
+                                0,
+                                0
+                              ],
+                              "justifyContent": "space_between",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "id": "rny7B",
+                                  "type": "ref",
+                                  "ref": "q:G2wXZ",
+                                  "name": "See Articles",
+                                  "variant": {
+                                    "variant": "link"
+                                  },
+                                  "descendants": {
+                                    "q:rlxWz": {
+                                      "enabled": false
+                                    },
+                                    "q:mD4a9": {
+                                      "content": "See all 6 Articles"
+                                    },
+                                    "q:jd0OH": {
+                                      "icon": "arrow-right"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "HPXwx",
+                                  "name": "Key Hint",
+                                  "gap": "$q:space.6",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "id": "k3p2ja",
+                                      "type": "ref",
+                                      "ref": "q:ZuOr2",
+                                      "name": "Kbd"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "v2QcSM",
+                                      "name": "Key Label",
+                                      "fill": "$q:color.fg.muted",
+                                      "content": "search",
+                                      "fontFamily": "$q:font.family.sans",
+                                      "fontSize": "$q:font.size.sm",
+                                      "fontWeight": "$q:font.weight.regular"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }
