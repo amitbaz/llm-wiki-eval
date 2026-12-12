@@ -6,7 +6,7 @@ from types import TracebackType
 from typing import Self
 
 from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary
-from llm_wiki_eval.checks import Estimate
+from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
 from llm_wiki_eval.retrieval import TOP_SOURCES
@@ -79,8 +79,9 @@ def describe_estimate(estimate: Estimate, model: str) -> str:
             f"  Duration:  {duration_text(duration_seconds(estimate.calls))}",
             "  Not counted: for each Claim Not Found in its linked Raw Sources, up to "
             f"{1 + TOP_SOURCES} more LLM calls plus one per linked Raw Source.",
-            "  Not foreseen: a Comparative Claim with two or more linked Raw Sources takes one LLM "
-            "call, with the whole text of all of them.",
+            f"  Assumed: {COMPARATIVE_SHARE:.0%} of the Claims in an Article with two or more "
+            "linked Raw Sources are Comparative Claims, each taking one LLM call with the whole "
+            "text of all of them.",
         ]
     )
 

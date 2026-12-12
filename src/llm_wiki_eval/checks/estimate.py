@@ -8,12 +8,15 @@ from fnmatch import fnmatchcase
 
 from llm_wiki_eval.checks.claims import EXTRACT_PROMPT_CHARS
 from llm_wiki_eval.core import LLMCall
-from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS
+from llm_wiki_eval.judge import COMPARE_PROMPT_CHARS, JUDGE_PROMPT_CHARS
 from llm_wiki_eval.wiki import Article, RawSource, Wiki
 from llm_wiki_eval.wiki.document import blocks, parse_document
 
 CLAIMS_PER_SENTENCE = 1.5
 """A sentence often holds more than one Claim; erring high keeps the estimate on the safe side."""
+COMPARATIVE_SHARE = 0.15
+"""The share of Claims taken to be comparative in an Article with two or more linked Raw Sources.
+In the recorded `eval` of the sample Wiki it was 31 of 214."""
 CHARS_PER_TOKEN = 4
 EXTRACTED_TOKENS_PER_CLAIM = 50
 """A Claim and its quote, as structured output."""
@@ -109,9 +112,13 @@ def estimate(
 ) -> Estimate:
     """One extraction call per Article, then one judge call per Claim per linked Raw Source.
 
-    `passage_chars` gives the most characters of a Raw Source a Claim is judged against.
+    With two or more linked Raw Sources, `COMPARATIVE_SHARE` of the Claims take one call each
+    instead, with the whole text of all of them.
+
+    `passage_chars` gives the most characters of a Raw Source any other Claim is judged against.
     """
-    sizes = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
+    whole_chars = {raw.path: len(raw.text) for raw in wiki.raw_sources}
+    judged_chars = {raw.path: passage_chars(raw) for raw in wiki.raw_sources}
     to_judge = articles_to_judge(wiki, selection)
     calls: list[LLMCall] = []
     claims = 0
@@ -125,12 +132,19 @@ def estimate(
             )
         )
         claim_chars = len(article.text) // max(expected, 1)
+        comparative = math.ceil(expected * COMPARATIVE_SHARE) if len(linked) > 1 else 0
+        all_chars = sum(whole_chars[path] for path in linked)
+        compared_chars = COMPARE_PROMPT_CHARS + claim_chars + all_chars
+        calls.extend(
+            LLMCall(input_tokens=expected_tokens(compared_chars), output_tokens=VERDICT_TOKENS)
+            for _ in range(comparative)
+        )
         calls.extend(
             LLMCall(
-                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + sizes[path]),
+                input_tokens=expected_tokens(JUDGE_PROMPT_CHARS + claim_chars + judged_chars[path]),
                 output_tokens=VERDICT_TOKENS,
             )
-            for _ in range(expected)
+            for _ in range(expected - comparative)
             for path in linked
         )
     return Estimate(articles=len(to_judge), claims=claims, calls=tuple(calls))

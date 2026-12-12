@@ -44,6 +44,9 @@ Sources:
 {sources}
 """
 
+COMPARE_PROMPT_CHARS = len(_COMPARE_PROMPT.format(path="", passage="", claim="", sources=""))
+"""The comparison prompt without the Claim, its passage and the Raw Sources, for cost estimates."""
+
 
 class _Comparison(BaseModel):
     reason: str

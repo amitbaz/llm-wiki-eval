@@ -111,13 +111,16 @@ The number of Claims is only known after the LLM has extracted them. The estimat
 sentence, list item or table row, which is meant to be too many. It assumes one call at a time, and
 the 3 largest chunks of each Raw Source.
 
+When an Article links to two or more Raw Sources, the estimate takes 15% of its Claims to be
+Comparative Claims: one call each instead of one per Raw Source, but with the whole text of all of
+them. In one run on the sample wiki the share was 31 of 214. A wiki whose Articles compare their
+sources more often costs more than the estimate says, and one that rarely does costs less.
+
 It leaves out:
 
 - the second chance: one call to reword the Claim, up to one per linked Raw Source, and up to 3 for
   the others
 - Claims judged against a whole Raw Source because no chunk shares a word with them
-- Comparative Claims with two or more linked Raw Sources: one call each instead of one per Raw
-  Source, but with the whole text of all of them
 - the time to compute embeddings, which is free but runs at about 20 chunks a second on a laptop
 
 ## How the Benchmark is scored

@@ -23,10 +23,17 @@ from deepeval.models import DeepEvalBaseLLM  # pyright: ignore[reportMissingType
 from pydantic import BaseModel
 
 from llm_wiki_eval.core import LLM, Verdict
-from llm_wiki_eval.judge.comparison import ComparisonJudge
+from llm_wiki_eval.judge.comparison import COMPARE_PROMPT_CHARS, ComparisonJudge
 from llm_wiki_eval.judge.judgment import Judgment
 
-__all__ = ["JUDGE_PROMPT_CHARS", "ComparisonJudge", "Judge", "JudgeError", "Judgment"]
+__all__ = [
+    "COMPARE_PROMPT_CHARS",
+    "JUDGE_PROMPT_CHARS",
+    "ComparisonJudge",
+    "Judge",
+    "JudgeError",
+    "Judgment",
+]
 
 _VERDICTS = {
     "yes": Verdict.SUPPORTED,
