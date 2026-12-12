@@ -4,6 +4,7 @@ How published work handles six questions about our Benchmark, judge and Claim ex
 should do. Researched on 2026-12-12. No paid LLM calls were made. "The sample" here is its first version,
 with 6 Articles. [Recall and precision](../strengths-and-limits.md#two-words-recall-and-precision) are
 explained on another page.
+
 Each recommendation is marked **[source]** (a source says it directly), **[inferred]** (we reason from
 sources) or **[ours]** (our own judgment).
 
@@ -342,6 +343,7 @@ show a further gain.
 ## Where this disagrees with our ADRs
 
 *Later:* ADRs 0006 to 0009 were changed after this review, so the wording criticized here may be gone.
+
 **[ADR 0005](../adr/0005-own-prompt-for-comparative-claims.md): right idea, thin proof.** DnDScore
 supports showing the source passage. But judging 12 Claims 5 times is still 12 Claims, and they were the
 ones that prompted the change. Rejecting 9 of 9 false Claims is consistent with a true rate of 66%.
