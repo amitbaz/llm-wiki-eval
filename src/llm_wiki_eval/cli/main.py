@@ -47,6 +47,7 @@ from llm_wiki_eval.cli.wording import (
     describe_findings,
     describe_labels,
     describe_llm_calls,
+    describe_not_judged,
 )
 from llm_wiki_eval.core import (
     LLM,
@@ -138,6 +139,8 @@ def _print_findings(
             show_evaluation(console, title, document, usage, estimate, model, report)
             return
         print(describe_actual(usage, document.articles_checked, estimate, model))
+        if not_judged := describe_not_judged(document):
+            print(not_judged)
     elif console:
         show_check(console, title, document, report)
         return

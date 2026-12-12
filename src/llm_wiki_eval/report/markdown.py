@@ -2,12 +2,14 @@ from collections import Counter
 from itertools import groupby
 
 from llm_wiki_eval.core import (
+    ArticleResult,
     BlendedContradiction,
     DefectKind,
     Finding,
     FindingsDocument,
     JointVerdict,
     MisattributedClaim,
+    NotJudgedClaim,
     NotJudgedReason,
     RetrievalMode,
     SourceVerdict,
@@ -162,14 +164,25 @@ def _path_of(finding: Finding) -> str:
     return finding.location.path
 
 
-def _score(score: float | None) -> str:
-    return "n/a (no Claims)" if score is None else f"{score:.0%}"
+def _score(article: ArticleResult) -> str:
+    if article.faithfulness_score is not None:
+        return f"{article.faithfulness_score:.0%}"
+    return "n/a (no Claims judged)" if article.claims_not_judged else "n/a (no Claims)"
+
+
+def _not_judged_line(unjudged: NotJudgedClaim) -> str:
+    claim = unjudged.claim
+    line = claim.location.line
+    where = f" (line {line})" if line else " (line not found)"
+    reason = _NOT_JUDGED_REASONS[unjudged.reason]
+    return f"- `{claim.location.path}`{where}: {claim.text}\n  - {reason}"
 
 
 def _coverage(document: FindingsDocument) -> str:
     lines = [
         f"- Articles judged: {len(document.articles)}",
         f"- Articles not judged: {len(document.articles_not_judged)}",
+        f"- Claims not judged: {sum(each.unjudged_claims for each in document.articles)}",
     ]
     if document.articles_left_out:
         lines.append(f"- Left out by --articles or --max-articles: {document.articles_left_out}")
@@ -210,19 +223,22 @@ def render_markdown(document: FindingsDocument) -> str:
             ),
         )
         rows = [
-            f"| {article.path} | {_score(article.faithfulness_score)} "
-            f"| {article.supported_claims} | {article.judged_claims} |"
+            f"| {article.path} | {_score(article)} "
+            f"| {article.supported_claims} | {article.judged_claims} "
+            f"| {article.unjudged_claims} |"
             for article in worst_first
         ]
         blocks.append("## Faithfulness Score per Article")
         blocks.append(
-            "Share of each Article's Claims that its linked Raw Sources support, worst first."
+            "Share of each Article's judged Claims that its linked Raw Sources support, worst "
+            "first."
         )
         blocks.append(
             "\n".join(
                 [
-                    "| Article | Faithfulness Score | Supported Claims | Judged Claims |",
-                    "| --- | --- | --- | --- |",
+                    "| Article | Faithfulness Score | Supported Claims | Judged Claims "
+                    "| Claims not judged |",
+                    "| --- | --- | --- | --- | --- |",
                     *rows,
                 ]
             )
@@ -235,6 +251,11 @@ def render_markdown(document: FindingsDocument) -> str:
         blocks.append("## Articles not judged")
         blocks.append("These Articles have no Faithfulness Score, and may hold mistakes.")
         blocks.append("\n".join(["| Article | Reason |", "| --- | --- |", *rows]))
+    unjudged = [claim for article in document.articles for claim in article.claims_not_judged]
+    if unjudged:
+        blocks.append("## Claims not judged")
+        blocks.append("These Claims count in no Faithfulness Score, and may be wrong.")
+        blocks.append("\n".join(map(_not_judged_line, unjudged)))
     if judging:
         blocks.append("## Not measured")
         blocks.append(

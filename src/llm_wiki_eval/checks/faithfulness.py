@@ -22,6 +22,7 @@ from llm_wiki_eval.core import (
     LLMCall,
     MisattributedClaim,
     NotJudgedArticle,
+    NotJudgedClaim,
     Providers,
 )
 from llm_wiki_eval.retrieval import IndexProgress, Retriever
@@ -166,10 +167,16 @@ class FaithfulnessCheck:
                 for index, claim in enumerate(extracted.claims, start=1)
             ]
             calls.extend(call for outcome in outcomes for call in outcome.calls)
-            judged = [outcome.judged for outcome in outcomes]
+            results = [outcome.result for outcome in outcomes]
+            judged = [each for each in results if isinstance(each, JudgedClaim)]
             found = [outcome.finding for outcome in outcomes if outcome.finding]
             result = ArticleResult(
-                path=article.path, faithfulness_score=_score(judged), claims=tuple(judged)
+                path=article.path,
+                faithfulness_score=_score(judged),
+                claims=tuple(judged),
+                claims_not_judged=tuple(
+                    each for each in results if isinstance(each, NotJudgedClaim)
+                ),
             )
             progress.article_judged(result, len(found))
             articles.append(result)

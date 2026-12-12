@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from conftest import RAW, MakeWiki
-from fakes import NOT_FOUND, FakeLLM, InterruptedRunError, providers_with
+from fakes import NOT_FOUND, FakeLLM, providers_with
 
 from llm_wiki_eval.cli import evaluate, main
 from llm_wiki_eval.core import NotJudgedReason
@@ -75,3 +75,72 @@ def test_an_article_whose_extraction_got_a_broken_answer_is_not_judged(
     assert document["articles_left_out"] == 0
     assert document["usage"]["llm_calls"] == 3, "the broken answer is paid for too"
     assert f"| wiki/alpha.md | {text} |" in (out / "report.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [(ROUND, SOURCE), (ROUND, REWORD), (ROUND, "# Other")],
+    ids=["judge", "reword", "search"],
+)
+def test_a_claim_whose_judging_got_a_broken_answer_is_not_judged(
+    make_wiki: MakeWiki, tmp_path: Path, question: tuple[str, ...]
+) -> None:
+    """Whichever of the questions about it was answered badly."""
+    out = tmp_path / "out"
+    llm = an_llm({question: REFUSED}, verdicts={(ROUND, SOURCE): (NOT_FOUND, "No shape is given.")})
+
+    document = run(a_wiki(make_wiki), out, llm)
+
+    alpha, beta = document["articles"]
+    assert [judged["claim"]["text"] for judged in alpha["claims"]] == [BLUE, HEAVY]
+    [unjudged] = alpha["claims_not_judged"]
+    assert (unjudged["claim"]["text"], unjudged["reason"]) == (ROUND, "refused_answer")
+    assert alpha["faithfulness_score"] == 1.0
+    counts = ("supported_claims", "judged_claims", "unjudged_claims")
+    assert [alpha[count] for count in counts] == [2, 2, 1]
+    assert [beta[count] for count in counts] == [1, 1, 0]
+    assert document["findings"] == []
+    assert document["usage"]["claims"] == 3
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| wiki/alpha.md | 100% | 2 | 2 | 1 |" in report
+    assert "- Claims not judged: 1" in report
+    listed = report.split("## Claims not judged\n")[1].split("\n## ")[0]
+    assert f"- `wiki/alpha.md` (line 6): {ROUND}\n  - The LLM refused to answer." in listed
+
+
+def test_a_comparative_claim_can_be_left_unjudged_too(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    both = ALPHA.replace(LINKED, f"{LINKED}; [other](../raw/other.md)")
+    wiki = make_wiki({"wiki/alpha.md": both, "raw/one.md": RAW, "raw/other.md": "# Other\n"})
+    llm = an_llm({(ROUND, SOURCE, "# Other"): CUT_OFF}, comparative=(ROUND,))
+
+    document = run(wiki, tmp_path / "out", llm)
+
+    [article] = document["articles"]
+    assert [each["reason"] for each in article["claims_not_judged"]] == ["cut_off_answer"]
+
+
+def test_an_article_with_no_judged_claim_has_no_score(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+
+    document = run(a_wiki(make_wiki), out, an_llm({(RED, SOURCE): UNREADABLE}))
+
+    assert document["articles"][1]["faithfulness_score"] is None
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| wiki/beta.md | n/a (no Claims judged) | 0 | 0 | 1 |" in report
+
+
+def test_the_command_says_what_was_not_judged(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    llm = an_llm({("# Alpha",): CUT_OFF, (RED, SOURCE): REFUSED})
+
+    status = main(
+        ["eval", str(a_wiki(make_wiki)), "-o", str(tmp_path / "out"), "--yes"],
+        make_providers=lambda _: providers_with(llm),
+    )
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert "      Not judged: broken LLM answer\n" in printed.err
+    assert "      0 Claims, 1 not judged, 0 Findings, Faithfulness Score n/a\n" in printed.err
+    assert "Not judged: 1 Article, 1 Claim. The report says why.\n" in printed.out

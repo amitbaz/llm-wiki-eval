@@ -8,13 +8,15 @@ from typing import Self
 from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
-from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
+from llm_wiki_eval.core import ArticleResult, FindingsDocument, LLMUsage, NotJudgedArticle, RunUsage
 from llm_wiki_eval.retrieval import TOP_SOURCES
 
 INTERRUPTED_RUN = (
     "An interrupted run is saved. Claims it judged are not judged again, so less is left "
     "than the estimate says."
 )
+
+ARTICLE_NOT_JUDGED = "Not judged: broken LLM answer"
 
 
 def tokens(count: int) -> str:
@@ -86,6 +88,18 @@ def describe_estimate(estimate: Estimate, model: str) -> str:
     )
 
 
+def _counted(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def describe_not_judged(document: FindingsDocument) -> str | None:
+    """None when `eval` judged everything it was asked to."""
+    claims = sum(article.unjudged_claims for article in document.articles)
+    counts = ((len(document.articles_not_judged), "Article"), (claims, "Claim"))
+    missing = ", ".join(_counted(count, noun) for count, noun in counts if count)
+    return f"Not judged: {missing}. The report says why." if missing else None
+
+
 def raw_sources_text(count: int) -> str:
     return f"{count} Raw Source{'' if count == 1 else 's'}"
 
@@ -137,15 +151,18 @@ class PrintedProgress:
         print(f"[{number}/{total}] {path}", file=sys.stderr, flush=True)
 
     def article_judged(self, result: ArticleResult, finding_count: int) -> None:
-        claims = len(result.claims)
+        unjudged = f"{result.unjudged_claims} not judged, " if result.unjudged_claims else ""
         score = result.faithfulness_score
         print(
-            f"      {claims} Claim{'' if claims == 1 else 's'}, "
-            f"{finding_count} Finding{'' if finding_count == 1 else 's'}, "
+            f"      {_counted(result.judged_claims, 'Claim')}, {unjudged}"
+            f"{_counted(finding_count, 'Finding')}, "
             f"Faithfulness Score {'n/a' if score is None else f'{score:.0%}'}",
             file=sys.stderr,
             flush=True,
         )
+
+    def article_not_judged(self, article: NotJudgedArticle) -> None:
+        print(f"      {ARTICLE_NOT_JUDGED}", file=sys.stderr, flush=True)
 
 
 FAULT_NAMES = {
