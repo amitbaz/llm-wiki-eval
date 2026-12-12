@@ -20,8 +20,8 @@ reported as a Finding.
 - **What stays with you**: deciding whether a statement is wrong, concluding that a Wiki is correct, and
   noticing what an Article leaves out.
 
-It compares Articles with their sources, not with the world. Supported means "the source says so", not
-"this is true".
+It compares Articles with their sources, so it can't tell whether a source is right. Supported means "the
+source says so", not "this is true".
 
 ## Two words: recall and precision
 
@@ -102,7 +102,8 @@ reasons:
 - A false alarm about an unsupported Claim counts against all three of the first types, because the Finding
   doesn't say which type it might have been.
 
-False alarms do happen: of 37 Claims that a human had verified as supported, the judge rejected 3.
+That doesn't show that false alarms are rare: of 37 Claims that a human had verified as supported, the
+judge rejected 3.
 
 **What you can do:** plan time to read the Findings, about 4 or 5 per Article at these rates. Read the
 reason and the source text before you change an Article. Don't use the Faithfulness Score, the share of an

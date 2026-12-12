@@ -484,8 +484,9 @@ each type and one run, part of it may be chance.
 | `hybrid` | $0.41 | $0.25 |
 | `full-context` | $1.35 | $1.19 |
 
-**No removed Disputed block was caught.** One likely reason is that many of the statements left behind are
-still true, such as "The V1 docs register a custom function with
+**No removed Disputed block was caught.** In these runs the evaluator never noticed that an Article hides a
+disagreement between its sources. One likely reason is that many of the statements left behind are still
+true, such as "The V1 docs register a custom function with
 `FunctionFactory.Instance.register`", so no Raw Source contradicts them. That has not been proven.
 `bench` no longer plants this fault, and takes contradictions from a verified file instead
 ([ADR 0010](../adr/0010-planted-contradictions-from-a-verified-file.md)). In

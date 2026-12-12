@@ -192,7 +192,7 @@ under 512 tokens are too short for the cache.
 
 The number of Claims is only known after the LLM has extracted them. The estimate assumes 1.1 per
 sentence, list item or table row, a little more than the 1.06 in a run on the 6-Article sample wiki. It
-also assumes:
+also allows for, or assumes:
 
 - the sentence numbers in the prompt, and a second call per Article about a fifth of its sentences, though
   that is only made when some were left out or lost a detail
