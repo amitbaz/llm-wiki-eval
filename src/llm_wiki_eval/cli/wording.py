@@ -2,11 +2,22 @@
 
 import sys
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from llm_wiki_eval.bench import BenchRun, FaultType, LabelsSummary, LostAt
+from llm_wiki_eval.bench import (
+    SIGNIFICANCE,
+    BenchRun,
+    Change,
+    CleanScore,
+    FaultType,
+    LabelsSummary,
+    LostAt,
+    PlantedFault,
+    RunComparison,
+)
 from llm_wiki_eval.checks import COMPARATIVE_SHARE, Estimate
 from llm_wiki_eval.cli.providers import cost_usd, duration_seconds
 from llm_wiki_eval.core import ArticleResult, LLMUsage, RunUsage
@@ -205,17 +216,21 @@ def describe_misses(run: BenchRun) -> list[str]:
     ]
 
 
-def describe_clean_copy(run: BenchRun) -> list[str]:
-    """What was flagged on the copy with no Planted Faults."""
-    clean, baseline = run.clean, run.baseline
+def _describe_false_alarms(clean: CleanScore) -> str:
     alarms = ", ".join(
         f"{count} {detection.value.replace('_', ' ')}"
         for detection, count in clean.false_alarms.items()
     )
-    lines = [
-        f"Clean copy: {clean.flagged_claims} of {clean.claims} Claims flagged "
+    return (
+        f"{clean.flagged_claims} of {clean.claims} Claims flagged "
         f"({percent(clean.false_alarm_rate)}); false alarms: {alarms or 'none'}"
-    ]
+    )
+
+
+def describe_clean_copy(run: BenchRun) -> list[str]:
+    """What was flagged on the copy with no Planted Faults."""
+    clean, baseline = run.clean, run.baseline
+    lines = [f"Clean copy: {_describe_false_alarms(clean)}"]
     if baseline:
         lines.append(
             f"Clean copy, {baseline.name}: {baseline.clean.flagged_sentences} of "
@@ -223,6 +238,105 @@ def describe_clean_copy(run: BenchRun) -> list[str]:
             f"({percent(baseline.clean.false_alarm_rate)})"
         )
     return lines
+
+
+def describe_comparison(comparison: RunComparison) -> str:
+    """Overall recall and whether its change is larger than chance, then what it is made of."""
+    before, after = comparison.before, comparison.after
+    modes = [run.retrieval.value.replace("_", " ") for run in (before, after)]
+    overall = comparison.overall
+    return "\n".join(
+        [
+            f"Retrieval: {modes[0] if modes[0] == modes[1] else ' -> '.join(modes)}",
+            f"  Overall recall: {_caught(overall.before, overall.planted)} before, "
+            f"{_caught(overall.after, overall.planted)} after, net {_net(overall)} faults",
+            *(f"  {line}" for line in _describe_chance(comparison)),
+            "",
+            *_describe_faults("gained", comparison.gained),
+            *_describe_faults("lost", comparison.lost),
+            "",
+            "  False alarms on the unmodified copy",
+            *(
+                f"    {name}: {_describe_false_alarms(run.clean)}"
+                for name, run in (("Before", before), ("After", after))
+            ),
+            "",
+            *_change_table("Article", comparison.articles.items()),
+            "",
+            *_change_table(
+                "Planted Fault",
+                [(FAULT_NAMES[kind], change) for kind, change in comparison.types.items()],
+            ),
+            "  Overall recall decides. The fault types only show where the change comes from.",
+        ]
+    )
+
+
+def _net(change: Change) -> str:
+    return f"{change.net:+}" if change.net else "0"
+
+
+def _caught(count: int, planted: int) -> str:
+    return f"{count} of {planted} ({percent(count / planted)})"
+
+
+def _describe_chance(comparison: RunComparison) -> list[str]:
+    p_value, net = comparison.p_value, comparison.overall.net
+    shown = "< 0.0001" if p_value < 0.0001 else f"= {p_value:.4f}"
+    lines = [
+        f"p {shown} (Article-level sign-flip test): if both versions were equally good, a "
+        f"difference this large would appear in {_share(p_value)} of comparisons."
+    ]
+    if p_value <= SIGNIFICANCE:
+        better = "after" if net > 0 else "before"
+        lines.append(
+            f"The difference is larger than chance (p <= {SIGNIFICANCE}): the {better} version "
+            "catches more."
+        )
+        return lines
+    lines.append(
+        f"The difference is not larger than chance (p > {SIGNIFICANCE}): this does not show that "
+        "either version catches more."
+    )
+    changed = comparison.changed_articles
+    if net and changed < _FEWEST_ARTICLES:
+        lines.append(
+            f"Only {changed} Article{'' if changed == 1 else 's'} changed. No difference can pass "
+            f"this test with fewer than {_FEWEST_ARTICLES}."
+        )
+    return lines
+
+
+_FEWEST_ARTICLES = 6
+"""With all changes in one direction, p is 2 / 2 ** Articles: 0.0625 for 5 and 0.03125 for 6."""
+
+
+def _share(p_value: float) -> str:
+    return "fewer than 0.1%" if p_value < 0.001 else f"{p_value:.1%}"
+
+
+def _describe_faults(change: str, faults: Sequence[PlantedFault]) -> list[str]:
+    return [
+        f"  Faults {change}: {len(faults) or 'none'}",
+        *(
+            f"    {fault.location.path}:{fault.location.line} {FAULT_NAMES[fault.type]}, "
+            f"seed {fault.seed}: {' '.join(fault.sentence.split())}"
+            for fault in faults
+        ),
+    ]
+
+
+def _change_table(heading: str, changes: Iterable[tuple[str, Change]]) -> list[str]:
+    rows = list(changes)
+    width = max(len(heading), *(len(name) for name, _ in rows)) + 2
+    return [
+        f"  {heading:<{width}}{'planted':>8}{'before':>8}{'after':>8}{'net':>6}",
+        *(
+            f"  {name:<{width}}{change.planted:>8}{change.before:>8}{change.after:>8}"
+            f"{_net(change):>6}"
+            for name, change in rows
+        ),
+    ]
 
 
 def describe_llm_calls(run: BenchRun) -> list[str]:

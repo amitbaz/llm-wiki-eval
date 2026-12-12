@@ -7,6 +7,14 @@ from llm_wiki_eval.bench.baseline import (
     expected_baseline_calls,
     run_baseline,
 )
+from llm_wiki_eval.bench.compare import (
+    SIGNIFICANCE,
+    Change,
+    ComparisonError,
+    RunComparison,
+    compare_results,
+    read_results,
+)
 from llm_wiki_eval.bench.copy import copy_wiki
 from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.labels import (
@@ -33,13 +41,16 @@ from llm_wiki_eval.bench.score import (
 )
 
 __all__ = [
+    "SIGNIFICANCE",
     "AnswerKey",
     "Baseline",
     "BaselineResult",
     "BaselineRun",
     "BenchResults",
     "BenchRun",
+    "Change",
     "CleanScore",
+    "ComparisonError",
     "Corruption",
     "Detection",
     "FaultOutcome",
@@ -50,11 +61,14 @@ __all__ = [
     "LabelsSummary",
     "LostAt",
     "PlantedFault",
+    "RunComparison",
+    "compare_results",
     "copy_wiki",
     "expected_baseline_calls",
     "plant",
     "ragas_baseline",
     "read_labels",
+    "read_results",
     "run_baseline",
     "score",
     "score_baseline",

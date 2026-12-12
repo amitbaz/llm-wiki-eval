@@ -75,6 +75,27 @@ except that `--output` defaults to `./llm-wiki-eval-bench`. It also takes:
 | `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
 | `--labels` | none | Labels file to count in the results |
 
+### `compare`
+
+Shows whether a change helped: compares the `bench.json` files of two Benchmarks with the same Planted
+Faults. Calls no LLM and needs no API key.
+
+```sh
+uv run llm-wiki-eval compare before/bench.json after/bench.json
+```
+
+It prints, for each retrieval mode both files have:
+
+- overall recall before and after, and whether the difference is
+  [larger than chance](how-it-works.md#comparing-two-benchmarks)
+- the faults gained and lost, with their Articles
+- the false alarms on the unmodified copy
+- the net change per Article and per fault type
+
+If each file has one mode, those two are compared even when the modes differ. Files are refused when
+their Planted Faults differ, or when their `schema_version` is not `2`: run `bench` again for an older
+one. The Ragas baseline is not compared.
+
 ### `labels validate`
 
 Checks a [labels file](#labels-file). Calls no LLM. Takes `--wiki-dir` and `--raw-dir`.
@@ -94,7 +115,7 @@ uv run llm-wiki-eval cache clear
 ### Terminal output
 
 In a terminal, results are drawn in panels beside the logo, and `eval` and `bench` show their progress
-live. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
+live. `compare` and `labels validate` always print plain text. Below 80 columns the side panel is left out. `bench` needs more room for it: 83 columns, or 100
 with Ragas. Panels fit the window they are printed in; making it narrower afterwards breaks them, so
 run the command again. `--help` has no panels.
 
@@ -107,7 +128,7 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | --- | --- |
 | 0 | The command finished, with or without Findings, or it was a dry run |
 | 1 | The estimate was not confirmed, or a labels file is not valid |
-| 2 | The command could not run: a wrong option, an unreadable Wiki, or a provider error |
+| 2 | The command could not run: a wrong option, an unreadable Wiki, two results `compare` refuses, or a provider error |
 
 ## Findings
 

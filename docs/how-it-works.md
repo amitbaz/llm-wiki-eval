@@ -167,6 +167,29 @@ statement, since nothing shows which part of it was disputed.
 Each seed plants its faults in a copy of its own, and the scores count the faults and Findings of all
 copies together. The unmodified copy is the same for every seed, so it is judged once.
 
+### Comparing two Benchmarks
+
+`compare` asks one question: did overall recall change by more than luck would explain? Faults in one
+Article resemble each other, so it counts each Article once, with its net change in faults caught over
+all seeds.
+
+If both versions were equally good, each Article's change could as well have gone the other way. The
+**p-value** is the share of all combinations of directions that give a total at least as large as the
+real one, up or down. This is called a sign-flip test. All combinations are counted, none are sampled,
+so the same files always give the same value. At 0.05 or less, the difference is called larger than
+chance.
+
+- With fewer than 6 changed Articles, no difference can pass. More seeds don't help with that; more
+  Articles do.
+- "Not larger than chance" doesn't mean that the versions are equally good, only that these results
+  don't show a difference.
+- Results per fault type are shown but not tested. Testing each one separately would invite lucky
+  results.
+- False alarms are shown but not tested either. Check that a gain in recall wasn't paid for with more
+  of them.
+
+[Evaluating the evaluator](research/evaluating-the-evaluator.md) explains the choice of method.
+
 ### How Ragas is compared
 
 Ragas gives one score per answer and doesn't say where the problem is. So each sentence that can hold
