@@ -1,0 +1,67 @@
+# Contributing to llm-wiki-eval
+
+Report bugs and suggest changes in
+[GitHub Issues](https://github.com/amitbaz/llm-wiki-eval/issues). For anything larger than a small
+fix, open an issue before you write code, so we can agree on the approach.
+
+## Run the checks locally
+
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or later. Install the dependencies, then
+run the linters, type checker and tests:
+
+```sh
+uv sync
+uv run ruff check && uv run ruff format --check
+uv run pyright
+uv run lint-imports
+uv run pytest
+```
+
+The tests need no API key.
+
+Continuous integration (CI) runs without the `baselines` extra, which skips
+`tests/test_ragas_contract.py`. After changing the Ragas version or `bench/ragas.py`, run the tests
+with it: `uv run --extra baselines pytest`.
+
+## Open a pull request
+
+`main` is protected: every change goes through a pull request, and the `checks` job must pass.
+
+1. Create a branch from `main`.
+2. Make one logical change, with tests for any change in behavior.
+3. Start each commit subject with a verb, such as "Add", "Fix" or "Remove", and end it with the issue
+   number if there is one: `Report Misattributed Claims (#11)`.
+4. If users will notice the change, add a line under `## Unreleased` in
+   [CHANGELOG.md](CHANGELOG.md), below one of these headings: `### Added`, `### Changed`, `### Fixed`
+   or `### Removed`. Start a breaking change with "**Breaking:**" and say what users must do.
+
+Use the terms in [GLOSSARY.md](GLOSSARY.md) in code and docs. Record decisions that are hard to
+reverse in [docs/adr/](docs/adr).
+
+## Release a version
+
+Maintainers only. Versions follow [Semantic Versioning](https://semver.org). The public interface is
+the commands, their options and exit codes, and the output files. Until 1.0.0, use:
+
+- **minor** for new features and breaking changes
+- **patch** for everything else
+
+Release from an up-to-date `main`. Replace `X.Y.Z` with the new version.
+
+1. Create the branch `release-X.Y.Z`.
+2. Run `uv version X.Y.Z`, which updates `pyproject.toml` and `uv.lock`. Skip this for 0.1.0, which is
+   already set.
+3. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z - YYYY-MM-DD`, and add an empty
+   `## Unreleased` above it.
+4. Open a pull request and merge it once `checks` passes.
+5. Save the new changelog section to a file outside the repository, such as `/tmp/notes.md`. Then tag
+   the merged commit and publish the release:
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag -a vX.Y.Z -m "vX.Y.Z"
+   git push origin vX.Y.Z
+   gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file /tmp/notes.md
+   ```
+
+Never move or reuse a published tag. If a release is broken, publish a new patch version.
