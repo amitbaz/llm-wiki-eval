@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import anthropic
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from llm_wiki_eval.core import LLMCall, Providers
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason, Providers
 from llm_wiki_eval.retrieval import default_cache_dir, prepare_models
 
 if TYPE_CHECKING:
@@ -64,7 +64,15 @@ def duration_seconds(calls: tuple[LLMCall, ...]) -> float:
 
 
 class ProviderError(Exception):
-    """The provider answered, but not with what was asked for."""
+    """A provider cannot be used at all, so the run cannot go on."""
+
+
+_BROKEN_BY = {
+    "max_tokens": NotJudgedReason.CUT_OFF_ANSWER,
+    "model_context_window_exceeded": NotJudgedReason.CUT_OFF_ANSWER,
+    "refusal": NotJudgedReason.REFUSED_ANSWER,
+}
+"""Stop reasons after which there is no whole answer to read."""
 
 
 class AnthropicLLM:
@@ -89,18 +97,23 @@ class AnthropicLLM:
     def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
         if self._client is None:
             self._client = anthropic.Anthropic()
-        message = self._client.messages.parse(
+        # Not `messages.parse`: on a cut-off answer it raises before the tokens can be counted.
+        message = self._client.messages.create(
             model=self._model,
             max_tokens=_MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],
-            output_format=schema,
+            output_config={
+                "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+            },
         )
         self._calls.append(LLMCall(message.usage.input_tokens, message.usage.output_tokens))
-        if message.parsed_output is None:
-            raise ProviderError(
-                f"{self._model} gave no {schema.__name__} (stop reason: {message.stop_reason})"
-            )
-        return message.parsed_output
+        if reason := _BROKEN_BY.get(message.stop_reason or ""):
+            raise BrokenAnswerError(reason)
+        text = "".join(block.text for block in message.content if block.type == "text")
+        try:
+            return schema.model_validate_json(text)
+        except ValidationError as error:
+            raise BrokenAnswerError(NotJudgedReason.UNREADABLE_ANSWER) from error
 
 
 class LocalEmbedder:

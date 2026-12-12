@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import pytest
 from pydantic import BaseModel
 
-from llm_wiki_eval.core import LLMCall, Verdict
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason, Verdict
 from llm_wiki_eval.judge import Judge
 
 
@@ -52,3 +52,17 @@ def test_a_supported_verdict_without_a_reason_still_carries_one() -> None:
 
     assert judgment.verdict is Verdict.SUPPORTED
     assert judgment.reason
+
+
+@pytest.mark.parametrize("answers", [[], [{"verdict": "yes"}, {"verdict": "no"}]])
+def test_an_answer_without_exactly_one_verdict_is_unreadable(
+    answers: list[dict[str, object]],
+) -> None:
+    class ManyLLM(StubLLM):
+        def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+            return schema.model_validate({"verdicts": answers})
+
+    with pytest.raises(BrokenAnswerError) as broken:
+        Judge(ManyLLM({})).judge("Widgets are red.", "Widgets are blue.")
+
+    assert broken.value.reason is NotJudgedReason.UNREADABLE_ANSWER

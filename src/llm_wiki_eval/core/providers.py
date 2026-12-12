@@ -26,7 +26,10 @@ class LLM(Protocol):
         """Every call made so far, in order, with the tokens the provider counted."""
         ...
 
-    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T: ...
+    def generate[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        """Raises `BrokenAnswerError` for an answer that is cut off, refused or not in the schema;
+        any other error means that no question can be answered now."""
+        ...
 
 
 class Embedder(Protocol):

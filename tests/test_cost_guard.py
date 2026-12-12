@@ -3,10 +3,10 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
-from typing import cast
+from typing import Any
 
 import anthropic
+import httpx2
 import pytest
 from conftest import RAW, MakeWiki
 from fakes import FakeLLM, providers_with
@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from llm_wiki_eval.checks import ArticleSelection, Estimate
 from llm_wiki_eval.cli import check, evaluate, main
 from llm_wiki_eval.cli.providers import PRICES, AnthropicLLM
-from llm_wiki_eval.core import LLMCall
+from llm_wiki_eval.core import BrokenAnswerError, LLMCall, NotJudgedReason
 from llm_wiki_eval.judge import JUDGE_PROMPT_CHARS, Judge
 
 LINKED = "# {title}\n\n> Raw: [w](../raw/here.md)\n\nWidgets are blue. Widgets are round.\n"
@@ -329,22 +329,74 @@ def test_prints_the_actual_values_beside_the_estimate(
 
 
 def test_anthropic_llm_counts_the_tokens_the_api_reports() -> None:
-    class Model(BaseModel):
-        answer: str
+    llm = replying("end_turn", ['{"answer": "yes"}'])
 
-    message = SimpleNamespace(
-        parsed_output=Model(answer="yes"),
-        stop_reason="end_turn",
-        usage=SimpleNamespace(input_tokens=120, output_tokens=7),
-    )
-
-    def parse(**_: object) -> SimpleNamespace:
-        return message
-
-    client = SimpleNamespace(messages=SimpleNamespace(parse=parse))
-    llm = AnthropicLLM("claude-haiku-5-5", client=cast(anthropic.Anthropic, client))
-
-    llm.generate("question", Model)
-    llm.generate("question", Model)
+    llm.generate("question", Answer)
+    llm.generate("question", Answer)
 
     assert llm.calls_made == (LLMCall(120, 7), LLMCall(120, 7))
+
+
+class Answer(BaseModel):
+    answer: str
+
+
+@pytest.mark.parametrize(
+    ("stop_reason", "content", "reason"),
+    [
+        ("max_tokens", ['{"answer": "ye'], NotJudgedReason.CUT_OFF_ANSWER),
+        ("max_tokens", [], NotJudgedReason.CUT_OFF_ANSWER),
+        ("model_context_window_exceeded", ['{"ans'], NotJudgedReason.CUT_OFF_ANSWER),
+        ("refusal", ["I can't help with that."], NotJudgedReason.REFUSED_ANSWER),
+        ("refusal", [], NotJudgedReason.REFUSED_ANSWER),
+        ("end_turn", ["yes"], NotJudgedReason.UNREADABLE_ANSWER),
+        ("end_turn", ['{"reply": "yes"}'], NotJudgedReason.UNREADABLE_ANSWER),
+        ("end_turn", [], NotJudgedReason.UNREADABLE_ANSWER),
+    ],
+)
+def test_anthropic_llm_recognizes_a_broken_answer_and_counts_its_tokens(
+    stop_reason: str, content: list[str], reason: NotJudgedReason
+) -> None:
+    llm = replying(stop_reason, content)
+
+    with pytest.raises(BrokenAnswerError) as broken:
+        llm.generate("question", Answer)
+
+    assert broken.value.reason is reason
+    assert llm.calls_made == (LLMCall(120, 7),)
+
+
+def test_anthropic_llm_reads_an_answer_in_the_schema_it_asked_for() -> None:
+    requests: list[dict[str, Any]] = []
+
+    answer = replying("end_turn", ['{"answer": "yes"}'], requests).generate("question", Answer)
+
+    assert answer == Answer(answer="yes")
+    [request] = requests
+    assert request["output_config"]["format"]["type"] == "json_schema"
+    assert list(request["output_config"]["format"]["schema"]["properties"]) == ["answer"]
+
+
+def replying(
+    stop_reason: str, content: list[str], requests: list[dict[str, Any]] | None = None
+) -> AnthropicLLM:
+    """The real client, with a fake reply in place of the network."""
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        if requests is not None:
+            requests.append(json.loads(request.content))
+        message = {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-haiku-5-5",
+            "content": [{"type": "text", "text": text} for text in content],
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 120, "output_tokens": 7},
+        }
+        return httpx2.Response(200, json=message)
+
+    http_client = httpx2.Client(transport=httpx2.MockTransport(reply))
+    client = anthropic.Anthropic(api_key="not-a-key", http_client=http_client)
+    return AnthropicLLM("claude-haiku-5-5", client=client)
