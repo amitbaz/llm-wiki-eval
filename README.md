@@ -12,13 +12,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  Created and built by <a href="https://github.com/amitbaz">Amit Baz</a>
+</p>
+
 # llm-wiki-eval
 
 `llm-wiki-eval` is a Python command-line tool that checks a wiki compiled by a large language model
 (LLM) against its raw sources. The wiki follows
-[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The
-tool reports broken links to sources, numbers and quotes the sources don't contain, and claims the
-sources contradict or don't support. It never writes to the wiki.
+[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). It
+never writes to the wiki. The tool reports:
+
+- Broken links to sources
+- Numbers and quotes that the sources don't contain
+- Claims that the sources contradict or don't support
 
 ## What it does well, and its limits
 
@@ -29,18 +36,14 @@ article, and don't take a clean report as proof that there are no mistakes.
 | Works well today | Known limits |
 | --- | --- |
 | Invented sentences: it caught all 100 that we planted | Real mistakes are probably harder to find than planted ones |
-| Real LLM mistakes in news and web texts: the judge alone caught 85 of 100, and passed 84 of 100 sentences with no marked mistake | It flags about 1 in 10 statements in the unmodified test wikis. These are unchecked, so the share that is right isn't known |
-| Broken source links, and numbers and quotes missing from the sources: found for free, without an LLM | Sources that disagree: it found 7 of 9 and 9 of 11 planted cases, a small sample |
+| Real LLM mistakes in news and web texts: the judge (the LLM that checks each claim), tested alone, caught 85 of 100, and passed 84 of 100 sentences with no marked mistake | It flags about 1 in 10 statements in the unmodified test wikis. These are unchecked, so the share that is right isn't known |
+| Broken source links, and numbers and quotes missing from the sources: found for free, without an LLM | Sources that disagree: it found 7 of 9 planted cases in one test wiki and 9 of 11 in the other, a small sample |
 | Gaps in the check: the report lists the articles and claims that it could not judge | It doesn't detect what an article leaves out, a skipped table row or a lost condition |
 | Cost: $0.03 to $0.04 per article in the test wikis, with the default model | Not tested: other languages, other models as judge, private wikis and large wikis |
 
-These numbers were recorded while release 0.2.0 was developed, those on planted mistakes with commit
-`4db6896`. [Recorded results](docs/results/README.md) describes each run.
+We recorded these numbers while developing release 0.2.0. The numbers on planted mistakes come from
+commit `4db6896`. [Recorded results](docs/results/README.md) describes each run.
 [Strengths and limits](docs/strengths-and-limits.md) has the evidence, and what to check by hand.
-
-<p align="center">
-  <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="800">
-</p>
 
 ## Install
 
@@ -51,7 +54,7 @@ cloning the repository:
 uv tool install git+https://github.com/amitbaz/llm-wiki-eval@v0.2.0
 ```
 
-To try the sample wiki, follow the guides step by step or change the code, clone the repository instead:
+Clone the repository instead if you want to try the sample wiki, follow the guides or change the code:
 
 ```sh
 git clone https://github.com/amitbaz/llm-wiki-eval.git
@@ -78,14 +81,20 @@ The report lists each problem with its file and line:
 - **Structural Defect: literal not in Raw Sources** (line 26): `1.9.200` is not found verbatim in the linked Raw Sources.
 ```
 
-To judge every Claim, a single factual statement in an Article, against its Raw Sources, use `eval`.
-It calls the Anthropic API, so it costs money: $0.98 for the 33 Articles of the sample wiki in the last
-recorded run. It prints an estimate ($1.05 for those Articles) and asks before it starts.
+A Claim is a single factual statement in an Article. To judge every Claim against its Raw Sources, use
+`eval`. It calls the Anthropic API, so you need an
+[Anthropic API key](https://platform.claude.com/) and each run costs money: $0.98 for the
+33 Articles of the sample wiki in the last recorded run. It prints an estimate ($1.05 for those Articles)
+and asks before it starts.
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
 llm-wiki-eval eval path/to/wiki-project
 ```
+
+<p align="center">
+  <img src="docs/images/eval.gif" alt="llm-wiki-eval judging the sample wiki: it shows an estimate, asks before it starts, follows each Article, then lists the Faithfulness Scores" width="600">
+</p>
 
 Both commands write `report.md` and `findings.json` to `./llm-wiki-eval-report/`.
 
@@ -105,10 +114,13 @@ Each guide covers one task or topic:
 | Understand how Claims are judged and scored | [How it works](docs/how-it-works.md) |
 
 Design decisions are in the [architecture decision records (ADRs)](docs/adr). The
-[sample wiki README](sample/README.md) describes the sample wiki, and the
-[Held-out Wiki README](held-out/README.md) the one used to check improvements.
+[sample wiki README](sample/README.md) describes the sample wiki. The
+[Held-out Wiki README](held-out/README.md) describes the second test wiki, which we never tune the tool
+on, so it shows whether an improvement also holds on other wikis.
 
-## Credits
+## Author and credits
+
+`llm-wiki-eval` is designed, built and maintained by [Amit Baz](https://github.com/amitbaz).
 
 The deterministic checks are a native port of `scripts/check_evidence.py` from
 [Astro-Han/karpathy-llm-wiki](https://github.com/Astro-Han/karpathy-llm-wiki) (MIT, Copyright (c)
@@ -125,3 +137,5 @@ version. [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 ## License
 
 [MIT](LICENSE)
+
+Star ⭐ if it helps you trust your wiki.
