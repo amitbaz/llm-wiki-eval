@@ -14,6 +14,11 @@ llm-wiki-eval-bench/
 # default labels judge output directory
 llm-wiki-eval-judge/
 
+# output of the runs under "Measure a release" in CONTRIBUTING.md
+/release-sample/
+/release-ragtruth/
+/release-held-out/
+
 # saved by the label-claims review page; the result goes into the labels or contradictions file
 labels-review.json
 contradictions-review.json

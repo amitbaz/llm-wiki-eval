@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import get_args
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
@@ -14,7 +15,8 @@ from llm_wiki_eval.bench.score import BenchResults, BenchRun
 SIGNIFICANCE = 0.05
 """A difference is larger than chance when its p-value is at most this."""
 
-SCHEMA_VERSION: int = BenchResults.model_fields["schema_version"].default
+SCHEMA_VERSIONS: tuple[int, ...] = get_args(BenchResults.model_fields["schema_version"].annotation)
+"""Those that can be read. Recorded results keep the one they were written with."""
 
 
 class ComparisonError(Exception):
@@ -66,9 +68,10 @@ def read_results(path: Path) -> BenchResults:
     found = content.get("schema_version") if isinstance(content, dict) else None
     if not isinstance(content, dict) or "runs" not in content or found is None:
         raise ComparisonError(f"{path} is not a bench.json")
-    if found != SCHEMA_VERSION:
+    if found not in SCHEMA_VERSIONS:
         raise ComparisonError(
-            f"{path} has schema_version {found}, and compare reads only {SCHEMA_VERSION}. "
+            f"{path} has schema_version {found}, and compare reads only "
+            f"{' and '.join(map(str, SCHEMA_VERSIONS))}. "
             "Run bench again with this version of llm-wiki-eval"
         )
     try:

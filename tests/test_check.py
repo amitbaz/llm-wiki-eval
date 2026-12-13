@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import RAW, MakeWiki, tree_hash
+from conftest import RAW, MakeWiki, recorded_run, tree_hash
 
 from llm_wiki_eval.cli import CheckError, check
+from llm_wiki_eval.core import FindingsDocument
 from llm_wiki_eval.wiki import Layout
 
 
@@ -160,8 +161,27 @@ def test_findings_file_records_its_schema_version(make_wiki: MakeWiki, tmp_path:
     check(wiki, output_dir=out)
 
     document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
-    assert document["schema_version"] == 8
+    assert document["schema_version"] == 9
     assert document["articles_checked"] == 2
+
+
+def test_reports_say_which_version_wrote_them_and_when(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = broken_wiki(make_wiki)
+    out = tmp_path / "out"
+
+    with recorded_run() as run:
+        check(wiki, output_dir=out)
+
+    document = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    run.is_in(document, (out / "report.md").read_text(encoding="utf-8"))
+
+
+def test_findings_recorded_before_they_named_their_version_stay_readable() -> None:
+    recorded = Path(__file__).parents[1] / "docs/results/sample-report/findings.json"
+
+    document = FindingsDocument.model_validate_json(recorded.read_bytes())
+
+    assert (document.schema_version, document.produced_by) == (8, None)
 
 
 def test_leaves_the_wiki_unchanged(make_wiki: MakeWiki, tmp_path: Path) -> None:

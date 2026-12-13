@@ -18,6 +18,7 @@ from llm_wiki_eval.core import (
     FrozenModel,
     LLMUsage,
     MisattributedClaim,
+    ProducedBy,
     RetrievalMode,
     RunUsage,
     StructuralDefect,
@@ -142,9 +143,11 @@ class BenchRun(FrozenModel):
 
 
 class BenchResults(FrozenModel):
-    """The contents of `bench.json`. Bump `schema_version` on breaking changes."""
+    """The contents of `bench.json`. Bump `schema_version` when the format changes."""
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2, 3] = 3
+    produced_by: ProducedBy | None = None
+    """None only in a file of schema version 2, from before this was recorded."""
     wiki: str
     model: str
     """The LLM that judged the Claims."""

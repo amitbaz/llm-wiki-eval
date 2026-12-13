@@ -81,7 +81,10 @@ def _steady(value: Any) -> Any:
         return list(map(_steady, cast(list[Any], value)))
     if not isinstance(value, dict):
         return value
-    varying = {"duration_seconds", "cost_usd", "cache_write_tokens", "cache_read_tokens"}
+    varying = {
+        *("started_at", "duration_seconds"),
+        *("cost_usd", "cache_write_tokens", "cache_read_tokens"),
+    }
     fields = cast(dict[str, Any], value)
     return {name: _steady(each) for name, each in fields.items() if name not in varying}
 

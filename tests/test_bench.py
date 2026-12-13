@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import MakeWiki, tree_hash
+from conftest import MakeWiki, recorded_run, tree_hash
 from fakes import (
     CONTRADICTED,
     NOT_FOUND,
@@ -203,6 +203,25 @@ def test_the_answer_key_gives_each_fault_as_the_evaluator_reads_it(
         assert judged[fault["location"]["path"], fault["sentence"]] == fault["location"]
         assert fault["planted"] in fault["sentence"]
         assert fault["planted"] != fault["original"]
+
+
+def test_all_outputs_say_which_version_wrote_them_and_when(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+
+    with recorded_run() as recorded:
+        results = run(make_wiki(FILES), out, baseline=FakeBaseline())
+
+    key = read(out / "answer-key.json")
+    assert (results["schema_version"], key["schema_version"]) == (3, 3)
+    recorded.is_in(results)
+    assert key["produced_by"] == results["produced_by"]
+    for copy in ("clean", "corrupted"):
+        folder = out / "hybrid" / copy
+        findings = read(folder / "findings.json")
+        assert findings["produced_by"] == results["produced_by"]
+        recorded.is_in(findings, (folder / "report.md").read_text(encoding="utf-8"))
 
 
 def test_planting_is_deterministic_for_a_seed(make_wiki: MakeWiki, tmp_path: Path) -> None:

@@ -67,6 +67,7 @@ def an_llm(**options: Any) -> FakeLLM:
 def document(out: Path) -> Any:
     written = json.loads((out / "findings.json").read_text("utf-8"))
     del written["usage"]["duration_seconds"]
+    del written["produced_by"]["started_at"]
     written["usage"]["cost_usd"] = pytest.approx(written["usage"]["cost_usd"])
     return written
 
@@ -181,6 +182,7 @@ def test_labels_judge_gives_the_same_results_however_many_calls_at_once(judge: R
         assert judge(*ALL_LABELS, llm=llm, options=options) == 0
         found = judge.results
         del found["labels"]["usage"]["duration_seconds"]
+        del found["produced_by"]["started_at"]
         return found
 
     many = FakeLLM(pause=PAUSE)

@@ -1,9 +1,11 @@
 """Pydantic models shared by every layer, and the providers bundle they are computed with."""
 
+from datetime import UTC, datetime
 from enum import StrEnum
+from importlib.metadata import version
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
 from llm_wiki_eval.core.providers import LLM, CallLog, Embedder, LLMCall, Providers
 
@@ -30,6 +32,7 @@ __all__ = [
     "NotJudgedArticle",
     "NotJudgedClaim",
     "NotJudgedReason",
+    "ProducedBy",
     "Providers",
     "RetrievalMode",
     "RunUsage",
@@ -313,10 +316,28 @@ class RunUsage(LLMUsage):
     claims: int
 
 
-class FindingsDocument(FrozenModel):
-    """The contents of `findings.json`. Bump `schema_version` on breaking changes."""
+class ProducedBy(FrozenModel):
+    """Which evaluator wrote a result, and in which run."""
 
-    schema_version: Literal[8] = 8
+    version: str
+    """Of llm-wiki-eval. Commits between two releases have the version of the earlier one."""
+    started_at: AwareDatetime
+    """When the run started, or was resumed after an interruption, in UTC."""
+
+    @classmethod
+    def this_run(cls) -> "ProducedBy":
+        """For a run that starts now. All outputs of the run should share it."""
+        return cls(
+            version=version("llm-wiki-eval"), started_at=datetime.now(UTC).replace(microsecond=0)
+        )
+
+
+class FindingsDocument(FrozenModel):
+    """The contents of `findings.json`. Bump `schema_version` when the format changes."""
+
+    schema_version: Literal[8, 9] = 9
+    produced_by: ProducedBy | None = None
+    """None only in a file of schema version 8, from before this was recorded."""
     wiki: str
     model: str | None = None
     """The LLM that judged the Claims; None when no LLM ran."""

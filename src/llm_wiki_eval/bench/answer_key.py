@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Literal
 
-from llm_wiki_eval.core import FrozenModel, Location
+from llm_wiki_eval.core import FrozenModel, Location, ProducedBy
 
 
 class FaultType(StrEnum):
@@ -33,9 +33,12 @@ class PlantedFault(FrozenModel):
 
 
 class AnswerKey(FrozenModel):
-    """The contents of `answer-key.json`. Bump `schema_version` on breaking changes."""
+    """The contents of `answer-key.json`. Bump `schema_version` when the format changes."""
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
+    produced_by: ProducedBy | None = None
+    """Set when the file is written. The key is made before the run starts, and the same key must
+    lead to the same checkpoints."""
     wiki: str
     seeds: tuple[int, ...]
     faults_per_type: int

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import RAW, MakeWiki, tree_hash
+from conftest import RAW, MakeWiki, recorded_run, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, SUPPORTED, FakeLLM, providers_with
 
 from llm_wiki_eval.checks import ArticleSelection
@@ -704,3 +704,13 @@ def test_articles_the_user_left_out_are_counted_but_not_listed_as_not_judged(
     assert document["articles_left_out"] == left_out
     report = (out / "report.md").read_text(encoding="utf-8")
     assert f"- Left out by --articles or --max-articles: {left_out}" in report
+
+
+def test_reports_say_which_version_wrote_them_and_when(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki({"wiki/widgets/colour.md": ARTICLE, "raw/widgets/here.md": RAW})
+    out = tmp_path / "out"
+
+    with recorded_run() as run:
+        evaluate(wiki, providers=providers_with(FakeLLM()), output_dir=out)
+
+    run.is_in(output(out), (out / "report.md").read_text(encoding="utf-8"))

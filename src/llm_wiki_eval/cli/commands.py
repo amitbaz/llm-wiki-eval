@@ -62,6 +62,7 @@ from llm_wiki_eval.core import (
     FindingsDocument,
     LLMCall,
     LLMUsage,
+    ProducedBy,
     Providers,
     RetrievalMode,
     RunUsage,
@@ -144,9 +145,11 @@ def check(
     wiki_root: Path, *, output_dir: Path = DEFAULT_OUTPUT_DIR, layout: Layout = DEFAULT_LAYOUT
 ) -> FindingsDocument:
     """Run the Structural Defect checks on a Wiki and write the reports."""
+    produced_by = ProducedBy.this_run()
     wiki = _load(wiki_root, output_dir, layout)
     structural: Check = StructuralCheck()
     document = FindingsDocument(
+        produced_by=produced_by,
         wiki=str(wiki_root),
         articles_checked=len(wiki.articles),
         findings=tuple(structural.run(wiki)),
@@ -270,6 +273,7 @@ def judge_labels(
     if confirm is not None and not confirm(expected):
         return None
     providers.require_ready()
+    produced_by = ProducedBy.this_run()
 
     with _resumable(cache, run) as checkpoints:
 
@@ -280,6 +284,7 @@ def judge_labels(
             return _judge_cases(cases, providers.llm, progress, checkpoints.part(name), concurrency)
 
         results = JudgeResults(
+            produced_by=produced_by,
             model=providers.llm.name,
             wiki=None if wiki_root is None else str(wiki_root),
             labels=scored("Labeled Claims", labeled),
@@ -367,6 +372,7 @@ def evaluate(
             wiki,
             name=str(wiki_root),
             settings=_RunSettings(
+                produced_by=ProducedBy.this_run(),
                 providers=providers,
                 progress=progress,
                 retrieval=retrieval,
@@ -396,6 +402,7 @@ def _estimate(wiki: Wiki, retrieval: RetrievalMode, selection: ArticleSelection)
 class _RunSettings:
     """What every part of judging a Wiki needs to know."""
 
+    produced_by: ProducedBy
     providers: Providers
     progress: Progress
     retrieval: RetrievalMode
@@ -442,6 +449,7 @@ def _judge(
         **_usage(calls, cost, duration).model_dump(),
     )
     return FindingsDocument(
+        produced_by=settings.produced_by,
         wiki=name,
         model=models.judge,
         extraction_model=models.extraction,
@@ -655,6 +663,7 @@ def bench(
             if not confirm(expected):
                 return None
         providers.require_ready()
+        produced_by = ProducedBy.this_run()
 
         checkpoints = resumable.enter_context(_resumable(cache, run))
 
@@ -665,11 +674,17 @@ def bench(
             labels = _judge_cases(
                 cases, providers.llm, progress, checkpoints.part("labels"), concurrency
             )
-            tested = JudgeResults(wiki=str(wiki_root), model=providers.llm.name, labels=labels)
+            tested = JudgeResults(
+                produced_by=produced_by,
+                wiki=str(wiki_root),
+                model=providers.llm.name,
+                labels=labels,
+            )
             write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
         settings = {
             mode: _RunSettings(
+                produced_by=produced_by,
                 providers=providers,
                 progress=progress,
                 retrieval=mode,
@@ -718,6 +733,7 @@ def bench(
                 )
             )
         results = BenchResults(
+            produced_by=produced_by,
             wiki=str(wiki_root),
             model=providers.llm.name,
             extraction_model=providers.extractor.name,
@@ -726,7 +742,8 @@ def bench(
             runs=tuple(runs),
             labels=labels,
         )
-        write_json(corruption.key, output_dir / "answer-key.json")
+        key = corruption.key.model_copy(update={"produced_by": produced_by})
+        write_json(key, output_dir / "answer-key.json")
         write_json(results, output_dir / "bench.json")
         if baseline:
             compared = [

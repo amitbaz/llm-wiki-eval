@@ -34,8 +34,8 @@ article, and don't take a clean report as proof that there are no mistakes.
 | Gaps in the check: the report lists the articles and claims that it could not judge | It doesn't detect what an article leaves out, a skipped table row or a lost condition |
 | Cost: $0.03 to $0.04 per article in the test wikis, with the default model | Not tested: other languages, other models as judge, private wikis and large wikis |
 
-These numbers were recorded while release 0.2.0 was developed. [Recorded results](docs/results/README.md)
-describes each run.
+These numbers were recorded while release 0.2.0 was developed, those on planted mistakes with commit
+`4db6896`. [Recorded results](docs/results/README.md) describes each run.
 [Strengths and limits](docs/strengths-and-limits.md) has the evidence, and what to check by hand.
 
 <p align="center">
