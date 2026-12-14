@@ -33,6 +33,8 @@ never writes to the wiki. The tool reports:
 finding about a claim.** Use it to find what needs a second look: read the evidence before you change an
 article, and don't take a clean report as proof that there are no mistakes.
 
+**[Not reliable yet for articles that link to many sources](docs/strengths-and-limits.md#articles-that-link-to-many-sources).**
+
 | Works well today | Known limits |
 | --- | --- |
 | Invented sentences: it caught all 100 that we planted | Real mistakes are probably harder to find than planted ones |

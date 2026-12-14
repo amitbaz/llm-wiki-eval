@@ -89,6 +89,19 @@ and quotes, and
 
 ## Known limits
 
+### Articles that link to many sources
+
+**Expect many false alarms when an Article links to more than about 5 Raw Sources.** Both test Wikis have
+few links per Article, so the results on this page don't cover this case.
+
+We ran the tool on 6 Articles of a private Wiki, with 8 to 24 linked sources each. It flagged 431 of 939
+Claims (46%), against 10% on the sample. A stronger model (Claude Opus 5.5) then read the full sources for
+42 of those flagged Claims, and found 36 of them supported. No person has checked these answers.
+
+**What you can do:** on such Articles, don't rely on the Faithfulness Score, and treat "sources disagree"
+with the most doubt: all 18 of those we checked looked like false alarms. Run `eval` with `--dry-run`
+first, because the cost also grows with the number of links.
+
 ### The share of Findings that are right is unknown
 
 Without any planted mistakes, the tool flagged 131 of 1279 Claims on the sample (10%) and 171 of 1511 on
