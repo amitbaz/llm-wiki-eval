@@ -70,14 +70,8 @@ frozen: Planted Faults are always applied to a copy, never to these files. `wiki
 
 ## What `check` reports
 
-`check` reports nine Findings, all `literal not in Raw Sources`:
-
-| Article | Literal | Cause |
-| --- | --- | --- |
-| `what-causes-earthquakes.md` | `2004 M`, `2011 M` | False alarm. `check` reads "2004 M9.1", a year and a magnitude, as one number. |
-| `federal-funds-rate-decisions.md` | `2024-09-18`, `2024-11-07`, `2024-12-18`, `2025-12-10` | The sources spell out the month. The dates are right. |
-| `federal-funds-rate-decisions.md` | "in considering additional adjustments", "in considering the extent and timing of additional adjustments" | The sources have a capital "In". |
-| `inflation-in-2024.md` | `2022` | The source says "'22". |
+`check` reports no Findings: every Article has a working Raw Link, every Raw Source is linked, and
+the index matches the Articles.
 
 ## Labeled Claims
 

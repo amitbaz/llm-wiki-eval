@@ -59,7 +59,6 @@ class DefectKind(StrEnum):
     NO_RAW_LINK = "no_raw_link"
     BROKEN_RAW_LINK = "broken_raw_link"
     RAW_LINK_OUTSIDE_RAW = "raw_link_outside_raw"
-    LITERAL_NOT_IN_RAW = "literal_not_in_raw"
     UNREFERENCED_RAW_SOURCE = "unreferenced_raw_source"
     STALE_INDEX_DATE = "stale_index_date"
     INDEX_ENTRY_WITHOUT_ARTICLE = "index_entry_without_article"

@@ -76,9 +76,9 @@ llm-wiki-eval check path/to/wiki-project
 The report lists each problem with its file and line:
 
 ```markdown
-### wiki/surveyjs/react-getting-started.md
+### wiki/surveyjs/storing-survey-results.md
 
-- **Structural Defect: literal not in Raw Sources** (line 26): `1.9.200` is not found verbatim in the linked Raw Sources.
+- **Structural Defect: broken Raw Link** (line 4): `../../raw/surveyjs/store-survey-results-v1.md` points to no existing Raw Source.
 ```
 
 A Claim is a single factual statement in an Article. To judge every Claim against its Raw Sources, use

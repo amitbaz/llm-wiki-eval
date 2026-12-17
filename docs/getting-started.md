@@ -38,22 +38,16 @@ uv run llm-wiki-eval check /tmp/my-wiki
 It draws a panel with the result, and prints below it:
 
 ```text
-9 findings. Report: llm-wiki-eval-report/report.md
+0 findings. Report: llm-wiki-eval-report/report.md
 ```
 
-Every link to a Raw Source works. The 9 Findings are dates, numbers and quotes that are not in the
-sources letter for letter, such as a date written `2024-09-18` where the source spells out the month.
-[The sample wiki README](../sample/README.md#what-check-reports) explains each one. They stay, because
-an LLM wrote these Articles and nobody corrected them.
+Every Article links to its Raw Sources, every link works, and the index lists every Article.
 
 ## 3. Break it
 
-Make two mistakes that an LLM could make when it compiles a wiki:
-
-1. Open `/tmp/my-wiki/wiki/surveyjs/react-getting-started.md`. On line 26, change `v1.9.100` to
-   `v1.9.200`.
-2. Open `/tmp/my-wiki/wiki/surveyjs/storing-survey-results.md`. On line 4, in the first link, delete
-   `2024-11-13-` from the file name, so that it ends in `/store-survey-results-v1.md`.
+Make a mistake that an LLM could make when it compiles a wiki. Open
+`/tmp/my-wiki/wiki/surveyjs/storing-survey-results.md`. On line 4, in the first link, delete
+`2024-11-13-` from the file name, so that it ends in `/store-survey-results-v1.md`.
 
 Check it again:
 
@@ -64,45 +58,40 @@ uv run llm-wiki-eval check /tmp/my-wiki
 The panel counts each kind of Finding, and below it:
 
 ```text
-12 findings. Report: llm-wiki-eval-report/report.md
+2 findings. Report: llm-wiki-eval-report/report.md
 ```
 
 ## 4. Read the report
 
-Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file. Among the 9
-from before are three new ones:
+Open `llm-wiki-eval-report/report.md`. Under **Findings** it lists each problem by file:
 
 ```markdown
 ### raw/surveyjs/2024-11-13-store-survey-results-v1.md
 
 - **Structural Defect: unreferenced Raw Source**: no Article links to this Raw Source, and the log does not record it as adding no material.
 
-### wiki/surveyjs/react-getting-started.md
-
-- **Structural Defect: literal not in Raw Sources** (line 26): `1.9.200` is not found verbatim in the linked Raw Sources.
-
 ### wiki/surveyjs/storing-survey-results.md
 
 - **Structural Defect: broken Raw Link** (line 4): `../../raw/surveyjs/store-survey-results-v1.md` points to no existing Raw Source.
 ```
 
-You made two mistakes and got three new Findings, because the broken link left its Raw Source with no
+You made one mistake and got two Findings, because the broken link left its Raw Source with no
 Article linking to it. One repair will clear both.
 
 ## 5. Repair it
 
-Undo your two edits, then check once more:
+Undo your edit, then check once more:
 
 ```sh
 uv run llm-wiki-eval check /tmp/my-wiki
 ```
 
-It reports `9 findings` again.
+It reports `0 findings` again.
 
 ## 6. Judge an Article with an LLM
 
-`check` compares text, so it can't tell whether a sentence is true to its source. `eval` can. Set your
-API key and judge one Article:
+`check` looks only at links, files and the index, so it can't tell whether a sentence is true to its
+source. `eval` can. Set your API key and judge one Article:
 
 ```sh
 export ANTHROPIC_API_KEY=your_api_key_here
@@ -147,7 +136,7 @@ here):
   - `raw/surveyjs/2023-10-02-access-survey-results-v1.md`: **Contradicted**. The context says getPlainData() returns an array of objects, but those objects are not entirely flat. Each object can contain a nested 'data' array (present when isNode is true) with its own name, title, value, displayValue, isNode, and data entries. A more accurate statement is that results are returned as an array of objects with nested details for multi-value questions.
 ```
 
-This is a real mistake in the Article. `check` can't find it, because no number, date or quote is wrong.
+This is a real mistake in the Article. `check` can't find it, because it never reads what an Article says.
 
 A Finding in another Article, `storing-survey-results.md`, was a false alarm:
 

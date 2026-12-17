@@ -50,7 +50,7 @@ CITIES = (
     "Lisbon", "Osaka", "Tallinn", "Montevideo", "Nairobi", "Krakow", "Adelaide", "Winnipeg",
     "Bergen", "Valparaiso",
 )  # fmt: skip
-# No digits or quotes: the judge has to catch these, not the literal check.
+# No digits or quotes, as when the literal check could catch those, for comparable Benchmarks.
 _INVENTIONS = (
     "The first version of this was written by a team of seven in {city}.",
     "A workshop in {city} later adopted this as its standard example.",
@@ -226,7 +226,8 @@ class _Planter:
             return None
         start = place.sentence.start
         if in_quotation(place.article.text, place.sentence.block[0], start + match.start()):
-            return None  # The literal check would report the changed quotation instead.
+            # Left out as when the literal check reported it, for comparable Benchmarks.
+            return None
         return place.edit(
             FaultType.NEGATED_CLAIM, start + match.start(), start + match.end(), planted
         )

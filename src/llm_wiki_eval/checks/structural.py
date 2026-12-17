@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from llm_wiki_eval.checks.literals import appears_in, candidates_in, normalize
 from llm_wiki_eval.core import DefectKind, Finding, Location, StructuralDefect
 from llm_wiki_eval.wiki import Article, Index, RawSource, Wiki
 
@@ -37,19 +36,6 @@ def _raw_link_defects(article: Article) -> list[Finding]:
             continue
         defects.append(_defect(article, kind, line=link.line, evidence=link.target))
     return defects
-
-
-def _literal_defects(article: Article, wiki: Wiki) -> list[Finding]:
-    """Literals checked only against Raw Sources the Article links to; none linked, none checked."""
-    linked = {link.resolved for link in article.raw_links}
-    evidence = [normalize(raw.body) for raw in wiki.raw_sources if raw.resolved in linked]
-    if not evidence:
-        return []
-    return [
-        _defect(article, DefectKind.LITERAL_NOT_IN_RAW, line=literal.line, evidence=literal.value)
-        for literal in candidates_in(article.text)
-        if not any(appears_in(text, literal) for text in evidence)
-    ]
 
 
 def _unreferenced_raw_sources(wiki: Wiki) -> list[Finding]:
@@ -101,8 +87,5 @@ class StructuralCheck:
     """Structural Defects: wiki-shape problems detectable without judgment."""
 
     def run(self, wiki: Wiki) -> list[Finding]:
-        return [
-            finding
-            for article in wiki.articles
-            for finding in [*_raw_link_defects(article), *_literal_defects(article, wiki)]
-        ] + [*_unreferenced_raw_sources(wiki), *_index_drift(wiki)]
+        links = [finding for article in wiki.articles for finding in _raw_link_defects(article)]
+        return [*links, *_unreferenced_raw_sources(wiki), *_index_drift(wiki)]

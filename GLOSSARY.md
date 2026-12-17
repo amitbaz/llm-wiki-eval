@@ -99,5 +99,5 @@ A claim from a wiki, normally the public sample, whose verdict, evidence quote a
 _Avoid_: Gold label, annotation
 
 **Structural Defect**:
-A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
+A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift.
 _Avoid_: Lint error

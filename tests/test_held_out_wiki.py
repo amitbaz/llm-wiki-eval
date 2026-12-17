@@ -1,30 +1,17 @@
-"""The committed, frozen Held-out Wiki has only the `check` findings its README lists."""
+"""The committed, frozen Held-out Wiki gets no `check` findings, as its README says."""
 
 from pathlib import Path
 
 from llm_wiki_eval.cli import check
-from llm_wiki_eval.core import DefectKind, StructuralDefect
 
 ROOT = Path(__file__).parent.parent
 HELD_OUT = ROOT / "held-out"
 
-KNOWN_FINDINGS = {
-    ("wiki/kubernetes/cleaning-up-finished-jobs.md", 21, "1.36"),
-    ("wiki/kubernetes/container-lifecycle-hooks.md", 38, "1.36"),
-    ("wiki/kubernetes/cronjobs.md", 18, "1.36"),
-    ("wiki/kubernetes/pod-security.md", 44, "2021"),
-    ("wiki/ocean/high-tide-flooding.md", 22, "2015"),
-    ("wiki/rust-language/async-fn-in-traits.md", 9, "some type that behaves like this"),
-}
 
-
-def test_check_reports_only_the_known_findings_on_the_held_out_wiki(tmp_path: Path) -> None:
+def test_check_reports_nothing_on_the_held_out_wiki(tmp_path: Path) -> None:
     document = check(HELD_OUT, output_dir=tmp_path / "out")
 
-    defects = [finding for finding in document.findings if isinstance(finding, StructuralDefect)]
-    assert len(defects) == len(document.findings) == len(KNOWN_FINDINGS)
-    assert {(d.location.path, d.location.line, d.evidence) for d in defects} == KNOWN_FINDINGS
-    assert {d.defect for d in defects} == {DefectKind.LITERAL_NOT_IN_RAW}
+    assert document.findings == ()
     assert document.articles_checked == 36
 
 

@@ -47,14 +47,8 @@ ingest log.
 
 ## What `check` reports
 
-`check` reports six Findings, all `literal not in Raw Sources`. None is a factual mistake:
-
-| Article | Literal | Cause |
-| --- | --- | --- |
-| `cleaning-up-finished-jobs.md`, `container-lifecycle-hooks.md`, `cronjobs.md` | `1.36` | The sources write "v1.36". |
-| `pod-security.md` | `2021` | The year comes from a source's Published date, not its text. |
-| `high-tide-flooding.md` | `2015` | The year comes from a source's Published date, not its text. |
-| `async-fn-in-traits.md` | "some type that behaves like this" | The Article's own paraphrase, in quotation marks. |
+`check` reports no Findings: every Article has a working Raw Link, every Raw Source is linked, and
+the index matches the Articles.
 
 ## Labeled Claims and contradictions
 
