@@ -98,6 +98,10 @@ _Avoid_: Competitor, reference
 A claim from a wiki, normally the public sample, whose verdict, evidence quote and whether it is a comparative claim were proposed by an agent and verified by a human. On the sample, establishes which of these claims are mistakes in the unmodified wiki, how well comparative claims are told apart, and how often the judge is right.
 _Avoid_: Gold label, annotation
 
+**Agent Label**:
+A verdict for a claim proposed by an agent that reads the article and its full linked raw sources without seeing the evaluator's verdict, and that no human has verified. A human checks the agent labels it marks as unsure and a random share of the rest, to estimate how often they are wrong. Never counted as a labeled claim.
+_Avoid_: Gold label, human label, ground truth
+
 **Structural Defect**:
 A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
 _Avoid_: Lint error
