@@ -18,14 +18,34 @@
 
 # llm-wiki-eval
 
-`llm-wiki-eval` is a Python command-line tool that checks a wiki compiled by a large language model
-(LLM) against its raw sources. The wiki follows
-[Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). It
-never writes to the wiki. The tool reports:
+Checks every statement of an LLM wiki against its sources, with evidence, and publishes how often it is
+wrong. Most wikis' lint steps only compare pages with each other.
+
+`llm-wiki-eval` is a Python command-line tool for wikis compiled by a large language model (LLM) from raw
+sources, following [Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
+It never writes to the wiki. The tool reports:
 
 - Broken links to sources
 - Numbers and quotes that the sources don't contain
 - Claims that the sources contradict or don't support
+
+## How it differs from your wiki's lint step
+
+Karpathy's lint step, and that of most LLM wiki tools, looks for problems between pages and in links. It
+doesn't check each claim against the source it came from. We read the lint code of the 7 most-starred LLM
+wiki tools on GitHub in December 2026:
+
+- 3 of the 7 read the text of the sources: one matches numbers, dates and quotes word for word, one has the
+  agent spot-check a sample, and one has a separate `eval` command that judges a sample of cited paragraphs.
+- Where they judge meaning, the judge is by default the LLM or agent that wrote the wiki.
+- We found none that publishes how often its lint misses a mistake or raises a false alarm.
+
+`llm-wiki-eval` judges each claim it extracts against each source that its article links to. The judge is
+a model you pick, so it can differ from the one that wrote the wiki. It tells unsupported claims from
+contradicted ones, finds sources that disagree, and publishes how many planted mistakes it misses, in the
+next section. How often its findings are false alarms on real wikis isn't known yet.
+[How LLM Wiki tools lint](docs/research/how-llm-wiki-tools-lint.md) has the details and links to the code
+we read.
 
 ## What it does well, and its limits
 
