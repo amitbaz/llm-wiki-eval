@@ -81,11 +81,11 @@ Claim.
 
 ### Mechanical checks, for free
 
-The `check` command finds broken links to sources, Articles without one, and numbers or quotes that no
-linked source contains. It calls no LLM and gives the same answer every time. It compares text literally,
-so a date written another way is reported too. On the two unmodified Wikis it reported 15 numbers, dates
-and quotes, and
-[none](../sample/README.md#what-check-reports) was a [factual mistake](../held-out/README.md#what-check-reports).
+The `check` command finds broken links to sources, Articles without one, sources no Article links to,
+and an index that has drifted from the Articles. It calls no LLM and gives the same answer every time.
+It reports [no Findings](../sample/README.md#what-check-reports) on the
+[two unmodified Wikis](../held-out/README.md#what-check-reports). It never reads what an Article says,
+so a wrong number or date is left to `eval`.
 
 ## Known limits
 

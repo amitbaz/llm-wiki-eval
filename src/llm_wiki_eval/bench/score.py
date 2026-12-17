@@ -12,7 +12,6 @@ from llm_wiki_eval.bench.judge_score import JudgeScore, share
 from llm_wiki_eval.bench.misses import LostAt, lost_at, overlap, quoted_span, shows_fault
 from llm_wiki_eval.core import (
     BlendedContradiction,
-    DefectKind,
     Finding,
     FindingsDocument,
     FrozenModel,
@@ -32,6 +31,8 @@ class Detection(StrEnum):
     Fault, and what a baseline reports instead."""
 
     LITERAL_NOT_IN_RAW = "literal_not_in_raw"
+    """Only in a `bench.json` from before the literal check was dropped, kept so that `compare`
+    still reads one."""
     UNSUPPORTED_CLAIM = "unsupported_claim"
     BLENDED_CONTRADICTION = "blended_contradiction"
     MISATTRIBUTED_CLAIM = "misattributed_claim"
@@ -40,7 +41,7 @@ class Detection(StrEnum):
 
 
 _DETECTED_BY = {
-    FaultType.SWAPPED_LITERAL: {Detection.LITERAL_NOT_IN_RAW, Detection.UNSUPPORTED_CLAIM},
+    FaultType.SWAPPED_LITERAL: {Detection.UNSUPPORTED_CLAIM},
     FaultType.INVENTED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
     FaultType.NEGATED_CLAIM: {Detection.UNSUPPORTED_CLAIM},
     FaultType.BLENDED_CONTRADICTION: {Detection.BLENDED_CONTRADICTION},
@@ -171,16 +172,15 @@ def _detection(finding: Finding) -> Detection | None:
             return Detection.BLENDED_CONTRADICTION
         case MisattributedClaim():
             return Detection.MISATTRIBUTED_CLAIM
-        case StructuralDefect(defect=DefectKind.LITERAL_NOT_IN_RAW):
-            return Detection.LITERAL_NOT_IN_RAW
         case StructuralDefect():
             return None
 
 
-def _span(finding: Finding, text: str) -> tuple[int, int] | None:
+def _span(
+    finding: UnsupportedClaim | BlendedContradiction | MisattributedClaim, text: str
+) -> tuple[int, int] | None:
     """The Article text a Finding is about."""
-    quote = finding.evidence if isinstance(finding, StructuralDefect) else finding.article_quote
-    return quoted_span(text, finding.location.line, quote)
+    return quoted_span(text, finding.location.line, finding.article_quote)
 
 
 @dataclass(frozen=True)
@@ -236,17 +236,13 @@ def _flags(
         if judged.claim.sentence_quoted_instead
     }
     for finding in document.findings:
-        if not (detection := _detection(finding)):
+        if isinstance(finding, StructuralDefect) or not (detection := _detection(finding)):
             continue
         path = finding.location.path
         text = texts.get((seed, path), "")
         span = _span(finding, text)
         not_shown: frozenset[int] = frozenset()
-        if (
-            span
-            and not isinstance(finding, StructuralDefect)
-            and (finding.location, finding.claim) in unsure
-        ):
+        if span and (finding.location, finding.claim) in unsure:
             not_shown = frozenset(
                 fault.id
                 for fault in key.faults

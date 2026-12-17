@@ -432,35 +432,15 @@ def test_names_the_missing_wiki_folder(make_wiki: MakeWiki, tmp_path: Path) -> N
         check(wiki, output_dir=tmp_path / "out", layout=Layout(wiki_dir=Path("pages")))
 
 
-def test_reports_literals_not_found_verbatim_in_the_linked_raw_sources(
+def test_does_not_report_literals_missing_from_the_linked_raw_sources(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
+    """The judge of `eval` reads what an Article says; `check` does not."""
     wiki = make_wiki(
         {
             "wiki/widgets/colour.md": article("> Raw: [here](../../raw/widgets/here.md)")
             + '\nSince 2026-01-02, 1,200 widgets are "painted a deep sky blue".\n',
             "raw/widgets/here.md": RAW + "\nThey are painted a deep sea blue.\n",
-        }
-    )
-    out = tmp_path / "out"
-
-    check(wiki, output_dir=out)
-
-    assert [(f["defect"], f["location"]["line"], f["evidence"]) for f in findings_in(out)] == [
-        ("literal_not_in_raw", 8, "2026-01-02"),
-        ("literal_not_in_raw", 8, "1,200"),
-        ("literal_not_in_raw", 8, "painted a deep sky blue"),
-    ]
-
-
-def test_literals_found_in_the_raw_source_body_are_not_reported(
-    make_wiki: MakeWiki, tmp_path: Path
-) -> None:
-    wiki = make_wiki(
-        {
-            "wiki/widgets/colour.md": article("> Raw: [here](../../raw/widgets/here.md)")
-            + '\nIn 2025, 3.5K widgets were "painted a deep sea blue".\n\n```\n2026-09-09\n```\n',
-            "raw/widgets/here.md": RAW + "\nIn 2025, 3.5K were painted a deep sea blue.\n",
         }
     )
     out = tmp_path / "out"

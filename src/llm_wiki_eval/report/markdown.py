@@ -82,11 +82,6 @@ def _describe(finding: StructuralDefect) -> tuple[str, str]:
                 "Structural Defect: Article not in index",
                 f"`{finding.evidence}` is not listed in the index.",
             )
-        case DefectKind.LITERAL_NOT_IN_RAW:
-            return (
-                "Structural Defect: literal not in Raw Sources",
-                f"`{finding.evidence}` is not found verbatim in the linked Raw Sources.",
-            )
 
 
 def finding_title(finding: Finding) -> str:

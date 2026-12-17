@@ -103,5 +103,5 @@ A verdict for a claim proposed by an agent that reads the article and its full l
 _Avoid_: Gold label, human label, ground truth
 
 **Structural Defect**:
-A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift, literal not found verbatim in linked raw sources.
+A wiki-shape problem detectable without judgment: broken raw link, article with no raw link, unreferenced raw source, index drift.
 _Avoid_: Lint error

@@ -6,8 +6,8 @@ to check by hand, see [Strengths and limits](strengths-and-limits.md).
 
 ## Two kinds of checks
 
-Some problems can be found by comparing text: a link to a missing file, or a version number that is in
-no source. `check` finds those. It is free, and gives the same answer every time.
+Some problems can be found without reading what an Article says: a link to a missing file, or a
+source that no Article links to. `check` finds those. It is free, and gives the same answer every time.
 
 Whether a sentence says what its source says takes judgment. `eval` asks an LLM, so it costs money and
 can be wrong. That is why every Finding comes with the Article text, the reason, and the Raw Source
@@ -230,7 +230,7 @@ Articles that get judged, at most one per sentence:
 
 | Planted Fault | What is done | Findings that can catch it |
 | --- | --- | --- |
-| Swapped literal | A number or date from the Raw Sources becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim, literal not in Raw Sources |
+| Swapped literal | A number or date from the Raw Sources becomes one no file holds; once those run out, inline code becomes other inline code from the same Article | Unsupported Claim |
 | Invented claim | A sentence naming a city the Wiki never mentions is added | Unsupported Claim |
 | Negated claim | A "not" is added or removed | Unsupported Claim |
 | Blended contradiction | A statement that one linked Raw Source supports and another contradicts is added, from a file a human has verified | Blended Contradiction |
@@ -239,9 +239,6 @@ A Finding catches a fault when it is of a type in that row and its Article text 
 words or the added sentence. When a Claim's quote was not in the Article, its Article text is the
 whole sentence. The Claim must then also hold the changed words; otherwise it is neither a catch nor a
 false alarm, since it may be about another part of the sentence.
-
-A swapped literal found by the literal check counts as caught even when a broken LLM answer left its
-Article not judged: that check calls no LLM, and it did find the fault.
 
 Code can't write a contradiction, so `bench` takes them from the
 [contradictions file](reference.md#contradictions-file)

@@ -178,7 +178,6 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 | `no_raw_link` | The Article links to no Raw Source. Archived Articles are exempt |
 | `broken_raw_link` | A Raw Link points to a file that doesn't exist |
 | `raw_link_outside_raw` | A link in a `Raw:` field points outside the raw folder |
-| `literal_not_in_raw` | A literal is not verbatim in the body of any linked Raw Source, code blocks left out |
 | `unreferenced_raw_source` | No Article links to the Raw Source, and `log.md` doesn't record it as "no material" |
 | `article_not_in_index` | The Article is missing from `index.md` |
 | `index_entry_without_article` | `index.md` lists an Article that doesn't exist |
@@ -186,15 +185,6 @@ and errors go to stderr. Each is drawn or plain depending on where it goes.
 
 The last three are reported only for a Wiki whose `index.md` links to at least one Markdown file in
 the wiki folder. Dates are compared only where both sides record one.
-
-A literal is one of:
-
-- a quote of 15 characters or more
-- an ISO date, such as `2026-12-11` or `2026-12`
-- a specific number: grouped (`10,000`), dotted (`2.1.80`), with a suffix (`42K`, `99.9%`), or with
-  4 digits or more (`2026`)
-
-Code, metadata fields and `Status:` blocks are not checked for literals.
 
 ## Report files
 

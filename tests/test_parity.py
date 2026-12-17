@@ -1,6 +1,7 @@
 """`check` finds what upstream's evidence checker finds, on a Wiki that follows the skill's layout.
 
-See tests/upstream/README.md. Index drift is ours alone, so it is left out of the comparison.
+See tests/upstream/README.md. Index drift is ours alone, and upstream's fidelity suspects are
+upstream's alone since the literal check was dropped (#99), so both are left out of the comparison.
 """
 
 import json
@@ -22,10 +23,7 @@ _ERRORS = {
     "unresolvable Raw link: ": "broken_raw_link",
     "Raw link escapes raw/: ": "raw_link_outside_raw",
 }
-_SECTIONS = {
-    "Fidelity suspects": "literal_not_in_raw",
-    "Unreferenced raw files": "unreferenced_raw_source",
-}
+_SECTIONS = {"Unreferenced raw files": "unreferenced_raw_source"}
 
 Comparable = set[tuple[str, str, str | None]]
 """(defect, path, evidence) triples."""
@@ -51,8 +49,6 @@ def upstream_findings() -> Comparable:
             found.add((defect, path, message.removeprefix(prefix) or None))
         elif line.startswith("- ") and section == "Unreferenced raw files":
             found.add((_SECTIONS[section], line[2:], None))
-        elif line.startswith("- ") and section in _SECTIONS:
-            found.add((_SECTIONS[section], path, line[2:]))
     return found
 
 

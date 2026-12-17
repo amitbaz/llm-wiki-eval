@@ -319,7 +319,6 @@ def one_fault(make_wiki: MakeWiki, tmp_path: Path, sentence: str, fault_type: st
 
 
 SWAPPED = ("Call `wait(4200)` to pause the press.", "swapped_literal")
-"""In inline code, which the literal check skips."""
 SWAPPED_NUMBER = ("Call `wait(12)` to pause the press.", "swapped_literal")
 SWAPPED_DATE = ("Call `since(2025-06-14)` to sort the press.", "swapped_literal")
 INVENTED = ("Pass a name.", "invented_claim")
@@ -471,8 +470,8 @@ def test_refuses_no_seed_and_repeated_seeds(
 def test_scores_a_known_subset_of_caught_faults_exactly(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
-    """Caught: both swaps (by the literal check), one by the judge too; one of two inventions; no
-    negation. One false alarm, on a sound sentence, in either copy."""
+    """Caught: one of two swaps; one of two inventions; no negation. One false alarm, on a sound
+    sentence, in either copy."""
     wiki = make_wiki(FILES)
     run(wiki, tmp_path / "dry")
     swaps = planted(tmp_path / "dry", "swapped_literal")
@@ -491,13 +490,13 @@ def test_scores_a_known_subset_of_caught_faults_exactly(
     scores = scored["scores"]
     assert scores["swapped_literal"] == {
         "planted": 2,
-        "caught": 2,
-        "recall": 1.0,
-        "matching_findings": 3,
+        "caught": 1,
+        "recall": 0.5,
+        "matching_findings": 1,
         "false_alarms": 1,
-        "precision": 0.75,
-        "caught_by": {"literal_not_in_raw": 2, "unsupported_claim": 1},
-        "missed": [],
+        "precision": 0.5,
+        "caught_by": {"unsupported_claim": 1},
+        "missed": [swaps[1]["id"]],
     }
     assert scores["invented_claim"] == {
         "planted": 2,
@@ -733,15 +732,16 @@ def test_command_prints_a_row_per_fault_type_and_judges_with_the_given_model(
     assert models == ["claude-sonnet-5-5"]
     assert read(out / "bench.json")["model"] == "claude-sonnet-5-5"
     assert len(read(out / "bench.json")["runs"]) == 2
-    assert len(re.findall(r"^\s*swapped literal +2 +2 +100% +100%", printed, re.M)) == 2
+    for fault_type in ("swapped literal", "invented claim", "negated claim"):
+        assert len(re.findall(rf"^\s*{fault_type} +2 +0 +0% +n/a$", printed, re.M)) == 2
     assert str(out / "bench.json") in printed
 
 
 def test_command_counts_the_misses_by_where_they_were_lost(
     make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Over both seeds: one invention is skipped, and the judge accepts the other three and all
-    four negations."""
+    """Over both seeds: one invention is skipped, and the judge accepts the other three, all four
+    swaps and all four negations."""
     wiki = make_wiki(FILES)
     run(wiki, tmp_path / "dry", seeds=(7, 8))
     skipped = planted(tmp_path / "dry", "invented_claim")[0]["sentence"]
@@ -752,10 +752,10 @@ def test_command_counts_the_misses_by_where_they_were_lost(
     printed = capsys.readouterr().out
     assert re.search(r"^ *invented claim +4 +0 +0%", printed, re.M)
     assert re.findall(r"^  Missed faults: .*|^    \d+ .*", printed, re.M) == [
-        "  Missed faults: 8",
+        "  Missed faults: 12",
         "    1 no Claim taken from the sentence",
         "    0 planted detail left out of the Claim",
-        "    7 Claim accepted by the judge",
+        "    11 Claim accepted by the judge",
         "    0 not judged, because of a broken LLM answer",
         "    0 unclear",
     ]
@@ -956,7 +956,8 @@ def test_the_scores_of_the_evaluator_survive_a_baseline_that_fails(
 
     assert answer_key(out)
     [scored] = read(out / "bench.json")["runs"]
-    assert scored["scores"]["swapped_literal"]["recall"] == 1.0
+    swapped = scored["scores"]["swapped_literal"]
+    assert (swapped["planted"], swapped["recall"]) == (2, 0.0)
     assert scored["baseline"] is None
 
 

@@ -21,6 +21,14 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   cost $0.98. Before, it said $0.73. When Claude Sonnet extracts the Claims it is about 40% too high
   ([#80](https://github.com/amitbaz/llm-wiki-eval/issues/80)).
 
+### Removed
+
+- **`check` no longer reports numbers, dates and quotes that are not word for word in the linked Raw
+  Sources** (`literal_not_in_raw`). It reported few real mistakes and several false alarms on every Wiki,
+  and `eval` catches most wrong numbers and dates itself. `check` now reports no Findings on the sample
+  wiki, where it reported 9. In `bench`, swapped literals are now caught by the judge alone; `compare`
+  still reads older results ([#99](https://github.com/amitbaz/llm-wiki-eval/issues/99)).
+
 ### Fixed
 
 - `eval` no longer drops a good Claim when its second question about a sentence brings back one detail but
