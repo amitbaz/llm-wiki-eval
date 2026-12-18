@@ -21,6 +21,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   the evaluator and the Wiki, the Wiki's number of Articles and Raw Sources, and no text, path or
   line of the Wiki. It is safe to publish for a
   private Wiki ([#112](https://github.com/amitbaz/llm-wiki-eval/issues/112)).
+- Version `2` of the labels file: a label may say it is `unsure`, with a reason, and the file may
+  hold a `spot_check` record of the sure labels a person sampled and rejected. `labels validate`
+  checks the record and says whether the spot check passed. Version `1` files work as before
+  ([#116](https://github.com/amitbaz/llm-wiki-eval/issues/116)).
 
 ### Changed
 

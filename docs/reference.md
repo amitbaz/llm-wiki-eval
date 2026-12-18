@@ -360,8 +360,10 @@ without marks as Supported. One with marks of both kinds is refused.
 
 ## Labels file
 
-A JSON file with `schema_version` (`1`) and `labels`, a list of at least one label.
-[`sample/labels.json`](../sample/labels.json) is a complete example. Fields of a label:
+A JSON file with `schema_version` (`1` or `2`) and `labels`, a list of at least one label.
+[`sample/labels.json`](../sample/labels.json) is a complete example. Version `2` adds the optional
+`unsure` field of a label and the optional `spot_check` of the file; a version `1` file reads as
+before. Fields of a label:
 
 | Field | Meaning |
 | --- | --- |
@@ -374,6 +376,33 @@ A JSON file with `schema_version` (`1`) and `labels`, a list of at least one lab
 | `evidence` | A list of `raw_source` and `quote`, character for character; may be empty only for `not_found`. The Article must link to each Raw Source, and to at least one |
 | `proposed_by` | The `model` and `agent` that proposed the label, and optionally its `effort` |
 | `verified_by` | `"human"` once a person has verified the label, otherwise null |
+| `unsure` | Why the agent is unsure of the Verdict, or null or left out when it is sure. Version `2` only |
+
+`spot_check` records how a person checked the agent's sure labels, to turn them into Agent Labels
+(see [GLOSSARY.md](../GLOSSARY.md)). Version `2` only:
+
+```json
+"spot_check": {
+  "seed": 7,
+  "rounds": [
+    { "sampled": [0, 3, 4, 9], "rejected": 3 },
+    { "sampled": [1, 2, 5, 8], "rejected": 0 }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `seed` | A whole number that chooses the sure labels each round samples, so anyone can draw the same sample again |
+| `rounds` | One entry per round, oldest first; may be empty before the first |
+| `rounds[].sampled` | The positions in `labels` of the sure labels sampled, counted from 0: 20, or all not sampled before if fewer remain |
+| `rounds[].rejected` | How many of them the person rejected |
+
+`labels validate` refuses a record with a position that is not a label, an unsure label in a sample, a
+label sampled twice, a round of more than 20, more rejected than sampled, or a round after one with at
+most 2 rejected. It says whether the spot check passed: it passes when a person verified every unsure
+label and the latest round rejected at most 2 of its sample. With more, the next round samples sure
+labels not sampled before.
 
 Unknown fields are refused.
 
