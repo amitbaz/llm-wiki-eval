@@ -256,6 +256,7 @@ Written to the output folder:
 | File | Holds |
 | --- | --- |
 | `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, `labels` if given, and `wiki_commit` (below) |
+| `summary.json` | The totals of `bench.json` only, [safe to publish](#summary-file) for a private Wiki |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | `schema_version` (`3`), [`produced_by`](#report-files), and each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
@@ -269,6 +270,22 @@ on: `sha`, the commit, and `uncommitted_changes`, true when a file under the Wik
 from that commit or was not in it. Files git ignores and changes elsewhere in the repository don't
 count. Outside a git work tree, or in a repository with no commit, `wiki_commit` is null. `bench`
 only reads the repository.
+
+### Summary file
+
+`summary.json` holds the totals of `bench.json` and nothing of the Wiki's text: no Planted Fault,
+sentence, Claim, quote, path or line. Publish it for a Wiki you keep private. `compare` can't read it;
+it needs `bench.json`.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `1`; changes when the format does |
+| `produced_by` | The version that wrote the file and when, [as in the reports](#report-files) |
+| `evaluator_commit` | When `llm-wiki-eval` runs from a git checkout of its source: `sha` and `uncommitted_changes` of that checkout, as in `wiki_commit`. Null for an installed release |
+| `wiki` | The name of the Wiki's folder, not its path |
+| `wiki_commit` | As in `bench.json` |
+| `options` | The judging `model`, the `extraction_model`, `seeds`, `faults_per_type`, the `retrieval` modes, and whether a `labels` and a `contradictions` file were given |
+| `runs` | For each retrieval mode: `scores`, which give for each Planted Fault type `planted`, `caught`, `recall`, `false_alarms` and `precision`; and `clean`, which gives the `claims`, the `flagged_claims` and the `false_alarms` of each type of Finding on the unmodified copy |
 
 ### Outcome of a Planted Fault
 

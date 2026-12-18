@@ -23,6 +23,7 @@ from fakes import (
     providers_with,
 )
 
+import llm_wiki_eval
 from llm_wiki_eval.bench import Baseline
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
@@ -1074,3 +1075,108 @@ def test_records_no_commit_for_a_wiki_outside_git(make_wiki: MakeWiki, tmp_path:
     results = run(make_wiki(FILES), tmp_path / "out")
 
     assert results["wiki_commit"] is None
+
+
+SCORE_TOTALS = ("planted", "caught", "recall", "false_alarms", "precision")
+
+
+def test_writes_a_summary_whose_totals_match_bench_json(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+
+    results = run(
+        make_wiki(FILES),
+        out,
+        SentenceLLM(wrong=("The trays are emptied weekly",)),
+        seeds=(7, 8),
+        retrieval=(RetrievalMode.HYBRID, RetrievalMode.FULL_CONTEXT),
+    )
+
+    summary = read(out / "summary.json")
+    assert summary["schema_version"] == 1
+    assert summary["produced_by"] == results["produced_by"]
+    assert summary["wiki"] == "my-wiki"
+    assert summary["options"] == {
+        "model": results["model"],
+        "extraction_model": results["extraction_model"],
+        "seeds": [7, 8],
+        "faults_per_type": 2,
+        "retrieval": ["hybrid", "full_context"],
+        "labels": False,
+        "contradictions": False,
+    }
+    assert [each["retrieval"] for each in summary["runs"]] == ["hybrid", "full_context"]
+    for totals, scored in zip(summary["runs"], results["runs"], strict=True):
+        assert totals["scores"] == {
+            fault_type: {name: score[name] for name in SCORE_TOTALS}
+            for fault_type, score in scored["scores"].items()
+        }
+        assert totals["clean"] == {
+            "claims": scored["clean"]["claims"],
+            "flagged_claims": scored["clean"]["flagged_claims"],
+            "false_alarms": scored["clean"]["false_alarms"],
+        }
+    assert summary["runs"][0]["clean"]["false_alarms"] == {"unsupported_claim": 1}
+
+
+def sentences_of(article: str) -> list[str]:
+    """Every sentence of an Article, headings and quoted lines included, without Markdown marks."""
+    lines = (line.lstrip("#> -*").strip() for line in article.splitlines())
+    text = " ".join(line for line in lines if line)
+    return [sentence for sentence in re.split(r"(?<=[.:;])\s+", text) if sentence]
+
+
+def test_the_summary_holds_no_text_or_path_of_the_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki, out = make_wiki(FILES), tmp_path / "out"
+    llm = SentenceLLM(wrong=("The trays are emptied weekly", "4,200"))
+
+    results = run(wiki, out, llm, seeds=(7, 8), baseline=FakeBaseline())
+
+    summary = (out / "summary.json").read_text(encoding="utf-8")
+    articles = [text for path, text in FILES.items() if path.startswith("wiki/")]
+    sentences = [sentence for article in articles for sentence in sentences_of(article)]
+    assert len(sentences) > 20
+    faults = answer_key(out)
+    assert len(faults) == 12
+    # What was planted can be a word as short as "is", so it is looked for in its sentence, before
+    # and after. An invented sentence has nothing before.
+    texts = [
+        text
+        for fault in faults
+        for text in (
+            fault["sentence"],
+            fault["sentence"].replace(fault["planted"], fault["original"]),
+        )
+        if text
+    ]
+    assert any(outcome["caught_by"] for outcome in results["runs"][0]["faults"])
+    for text in (*sentences, *texts):
+        assert text not in summary
+    for path in (*FILES, str(wiki), str(tmp_path)):
+        assert path not in summary
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_the_summary_gives_the_commit_of_the_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki, out = make_wiki(FILES), tmp_path / "out"
+    commit = committed(wiki)
+    (wiki / "wiki/press/beta.md").write_text(BETA + "\nThe press is loud.\n", encoding="utf-8")
+
+    run(wiki, out)
+
+    summary = read(out / "summary.json")
+    assert summary["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+def test_the_summary_gives_the_commit_of_the_evaluator_run_from_a_checkout(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    source = Path(llm_wiki_eval.__file__).parent
+    out = tmp_path / "out"
+
+    run(make_wiki(FILES), out)
+
+    commit = read(out / "summary.json")["evaluator_commit"]
+    assert commit["sha"] == git(source, "rev-parse", "HEAD")
+    assert commit["uncommitted_changes"] == bool(git(source, "status", "--porcelain", "--", "."))

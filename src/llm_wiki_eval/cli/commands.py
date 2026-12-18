@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
+import llm_wiki_eval
 from llm_wiki_eval.bench import (
     JUDGE_REPORT,
     AnswerKey,
@@ -36,6 +37,7 @@ from llm_wiki_eval.bench import (
     score_baseline,
     score_clean,
     score_judge,
+    summarize,
     unverified_contradictions,
     unverified_labels,
 )
@@ -85,7 +87,9 @@ from llm_wiki_eval.wiki import (
     RawSource,
     UnreadableWikiFileError,
     Wiki,
+    WikiCommit,
     load_wiki,
+    tracked_commit,
     wiki_commit,
 )
 
@@ -582,7 +586,8 @@ def bench(
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
 
     A corrupted copy per seed and one unmodified copy are checked for Structural Defects and judged,
-    once per retrieval mode. Writes `bench.json`, with the Wiki's git commit when it has one,
+    once per retrieval mode. Writes `bench.json`, with the Wiki's git commit when it has one, its
+    totals in `summary.json`, which holds no text or path of the Wiki and is safe to publish,
     `answer-key.json` and the reports on all copies, as `<mode>/corrupted` and `<mode>/clean`;
     with several seeds, the first is
     `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
@@ -609,6 +614,7 @@ def bench(
         raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
     commit = wiki_commit(wiki_root)
+    evaluator_commit = tracked_commit(Path(llm_wiki_eval.__file__).parent)
     cache = default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
@@ -748,7 +754,13 @@ def bench(
         )
         key = corruption.key.model_copy(update={"produced_by": produced_by})
         write_json(key, output_dir / "answer-key.json")
-        write_json(results, output_dir / "bench.json")
+        _write_bench_results(
+            results,
+            wiki_root,
+            output_dir,
+            evaluator_commit=evaluator_commit,
+            contradictions=bool(contradictions),
+        )
         if baseline:
             compared = [
                 each.model_copy(
@@ -767,5 +779,30 @@ def bench(
                 for each in runs
             ]
             results = results.model_copy(update={"runs": tuple(compared)})
-            write_json(results, output_dir / "bench.json")
+            _write_bench_results(
+                results,
+                wiki_root,
+                output_dir,
+                evaluator_commit=evaluator_commit,
+                contradictions=bool(contradictions),
+            )
     return results
+
+
+def _write_bench_results(
+    results: BenchResults,
+    wiki_root: Path,
+    output_dir: Path,
+    *,
+    evaluator_commit: WikiCommit | None,
+    contradictions: bool,
+) -> None:
+    """`bench.json`, and its totals in `summary.json`, which holds no text or path of the Wiki."""
+    write_json(results, output_dir / "bench.json")
+    summary = summarize(
+        results,
+        wiki=wiki_root.resolve().name,
+        evaluator_commit=evaluator_commit,
+        contradictions=contradictions,
+    )
+    write_json(summary, output_dir / "summary.json")

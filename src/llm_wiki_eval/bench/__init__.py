@@ -60,6 +60,7 @@ from llm_wiki_eval.bench.score import (
     score_baseline,
     score_clean,
 )
+from llm_wiki_eval.bench.summary import BenchSummary, summarize
 
 __all__ = [
     "JUDGE_REPORT",
@@ -70,6 +71,7 @@ __all__ = [
     "BaselineRun",
     "BenchResults",
     "BenchRun",
+    "BenchSummary",
     "Change",
     "CleanScore",
     "ComparisonError",
@@ -111,6 +113,7 @@ __all__ = [
     "score_baseline",
     "score_clean",
     "score_judge",
+    "summarize",
     "unverified_contradictions",
     "unverified_labels",
 ]

@@ -1,4 +1,5 @@
-"""Which version of a Wiki is on disk, when its folder is in a git work tree."""
+"""Which version of a Wiki, or of the evaluator's own source, is on disk, when its folder is in a
+git work tree."""
 
 import subprocess
 from pathlib import Path
@@ -25,6 +26,14 @@ def wiki_commit(root: Path) -> WikiCommit | None:
     if changes is None:
         return None
     return WikiCommit(sha=sha, uncommitted_changes=bool(changes))
+
+
+def tracked_commit(folder: Path) -> WikiCommit | None:
+    """As `wiki_commit`, but None unless git tracks a file under `folder`: a package installed
+    into a virtual environment inside some other repository is not part of its commits."""
+    if _git(folder, "ls-files", "--error-unmatch", "--", ".") is None:
+        return None
+    return wiki_commit(folder)
 
 
 def _git(root: Path, *args: str) -> str | None:

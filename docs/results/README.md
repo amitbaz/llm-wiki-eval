@@ -21,6 +21,14 @@ There are five sets of runs:
 - **[Older runs on 6 Articles](#older-runs-on-6-articles)** are kept for the checked Findings and the
   comparison with Ragas. Don't compare their numbers with the others.
 
+Runs on a private Wiki publish only `summary.json`, which every `bench` run writes beside `bench.json`.
+It holds the totals: for each retrieval mode and Planted Fault type, the faults planted and caught,
+recall, false alarms and precision, and for the unmodified copy the Claims, the flagged Claims and the
+false alarms of each type. It also names the evaluator's version and commit, the Wiki's folder and
+commit, and the options. It holds no Planted Fault, sentence, Claim, quote, path or line of the Wiki,
+so you can't rerun or check such a run; you have to trust its totals. Its fields are in the
+[reference](../reference.md#summary-file).
+
 ## Two fixes to the extraction
 
 Two weak spots were fixed after the runs of [the new extraction](#the-new-extraction)
