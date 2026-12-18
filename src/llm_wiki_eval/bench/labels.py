@@ -19,7 +19,7 @@ from llm_wiki_eval.bench.entries import (
     schema_problems,
 )
 from llm_wiki_eval.checks import linked_raw_sources
-from llm_wiki_eval.core import Verdict
+from llm_wiki_eval.core import FrozenModel, Verdict
 from llm_wiki_eval.wiki import Wiki
 
 SPOT_CHECK_SAMPLE_SIZE = 20
@@ -168,6 +168,32 @@ def next_sample(document: LabelsDocument) -> tuple[int, ...]:
     remaining = [index for index in _sure_labels(document) if index not in sampled]
     draw = random.Random(f"{document.spot_check.seed}/{len(rounds)}")
     return tuple(sorted(draw.sample(remaining, min(SPOT_CHECK_SAMPLE_SIZE, len(remaining)))))
+
+
+class LabelCounts(FrozenModel):
+    """Who checked the labels the judge was compared with."""
+
+    labeled_claims: int
+    """Labels a human verified."""
+    agent_labels: int
+    """Labels no human verified, accepted because the file's spot check passed."""
+    spot_check_sampled: int | None
+    """Sure labels a human spot-checked over all rounds; None when the file has no spot check."""
+    spot_check_rejected: int | None
+    """Of those, how many the human rejected; None when the file has no spot check."""
+
+
+def count_labels(document: LabelsDocument) -> LabelCounts:
+    """`document` comes from `read_labels`, and is accepted: its labels are all verified by a
+    human, or its spot check passed."""
+    agent_labels = len(unverified_labels(document))
+    status = spot_check_status(document) if document.spot_check else None
+    return LabelCounts(
+        labeled_claims=len(document.labels) - agent_labels,
+        agent_labels=agent_labels,
+        spot_check_sampled=status.sampled if status else None,
+        spot_check_rejected=status.rejected if status else None,
+    )
 
 
 def _sure_labels(document: LabelsDocument) -> list[int]:

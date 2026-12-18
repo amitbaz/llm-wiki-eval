@@ -17,9 +17,11 @@ from llm_wiki_eval.bench import (
     FaultType,
     JudgeResults,
     JudgeScore,
+    LabelCounts,
     LostAt,
     PlantedFault,
     RunComparison,
+    agent_labels_line,
     describe_judge_score,
     percent,
 )
@@ -475,13 +477,20 @@ def describe_llm_calls(run: BenchRun) -> list[str]:
 def describe_judge_results(results: JudgeResults) -> list[list[str]]:
     """For each set of Claims, what it holds and how the judge did on it."""
     return [
-        *([describe_labels(results.labels)] if results.labels else []),
+        *([describe_labels(results.labels, results.label_counts)] if results.labels else []),
         *([_describe_claims("RAGTruth sentences", results.ragtruth)] if results.ragtruth else []),
     ]
 
 
-def describe_labels(labels: JudgeScore) -> list[str]:
-    return _describe_claims("human-verified labels", labels)
+def describe_labels(labels: JudgeScore, counts: LabelCounts | None) -> list[str]:
+    """`counts` is None in results from before they were recorded, when every label was a
+    Labeled Claim."""
+    agent_line = agent_labels_line(counts) if counts else None
+    if counts is None or agent_line is None:
+        return _describe_claims("human-verified labels", labels)
+    first, *rest = _describe_claims("labels", labels)
+    kinds = f"{counts.labeled_claims} Labeled Claims, {counts.agent_labels} Agent Labels;"
+    return [first.replace("labels:", f"labels: {kinds}", 1), f"  {agent_line}", *rest]
 
 
 def _describe_claims(name: str, score: JudgeScore) -> list[str]:

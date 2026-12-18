@@ -19,8 +19,10 @@ from llm_wiki_eval.bench import (
     JudgeCase,
     JudgeResults,
     JudgeScore,
+    LabelCounts,
     LabelsDocument,
     copy_wiki,
+    count_labels,
     expected_baseline_calls,
     expected_judge_calls,
     judge_cases,
@@ -36,6 +38,7 @@ from llm_wiki_eval.bench import (
     score_baseline,
     score_clean,
     score_judge,
+    spot_check_status,
     summarize,
     unverified_contradictions,
     unverified_labels,
@@ -186,9 +189,17 @@ def validate_contradictions(
 
 
 def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
-    """The labels the Benchmark may use: valid, and each verified by a human."""
+    """The labels the Benchmark may use: valid, and each verified by a human, or in a file whose
+    spot check passed."""
     document = _valid(labels_file, wiki, read_labels)
-    _require_verified(labels_file, "labels", unverified_labels(document))
+    unverified = unverified_labels(document)
+    if document.spot_check is None:
+        _require_verified(labels_file, "labels", unverified)
+    elif unverified and not (status := spot_check_status(document)).passed:
+        raise CheckError(
+            f"{labels_file}: its labels are not all verified by a human, and its spot check has "
+            f"not passed: {'; '.join(status.missing)}"
+        )
     return document
 
 
@@ -245,7 +256,8 @@ def judge_labels(
 
     The Claims are judged as they are given, against whole Raw Sources; nothing is extracted or
     searched for. Writes `judge-results.json` and `judge-results.md`. Either file is refused unless
-    all of it is valid, and the labels unless verified by a human. `confirm` is given the estimate,
+    all of it is valid, and the labels unless verified by a human or in a file whose spot check
+    passed, as Agent Labels, which the results count apart. `confirm` is given the estimate,
     as in `bench`. An interrupted run is gone on with as in `bench`, and `concurrency` is as in
     `evaluate`.
     """
@@ -254,9 +266,12 @@ def judge_labels(
     if labels_file is None and ragtruth_file is None:
         raise CheckError("give a Wiki and its labels file, a RAGTruth selection, or both")
     labeled: tuple[JudgeCase, ...] = ()
+    label_counts: LabelCounts | None = None
     if wiki_root is not None and labels_file is not None:
         wiki = _load(wiki_root, output_dir, layout)
-        labeled = labeled_cases(_verified_labels(labels_file, wiki), wiki)
+        document = _verified_labels(labels_file, wiki)
+        labeled = labeled_cases(document, wiki)
+        label_counts = count_labels(document)
     sentences = _ragtruth_cases(ragtruth_file) if ragtruth_file else ()
     cases = (*labeled, *sentences)
     cache = default_cache_dir()
@@ -291,6 +306,7 @@ def judge_labels(
             model=providers.llm.name,
             wiki=None if wiki_root is None else str(wiki_root),
             labels=scored("Labeled Claims", labeled),
+            label_counts=label_counts,
             ragtruth=scored("RAGTruth sentences", sentences),
         )
         write_json(results, output_dir / "judge-results.json")
@@ -590,11 +606,11 @@ def bench(
     with several seeds, the first is `<mode>/seed-<seed>/corrupted`. The copies and their keyword
     index are temporary; embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
-    in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
-    `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
-    human. Their disagreements are also written to `judge-results.md`. The statements in
-    `contradictions_file`, refused on the same terms, are planted as blended contradictions, each
-    once however many seeds there are.
+    in `evaluate`. The judge's Verdicts are compared with the labels in `labels_file`, as in
+    `judge_labels`, and the file is refused before any LLM call on the same terms. Their
+    disagreements are also written to `judge-results.md`. The statements in
+    `contradictions_file`, refused unless each is valid and verified by a human, are planted as
+    blended contradictions, each once however many seeds there are.
     A `baseline`, which must ask `providers.llm`, is scored on the same copies in every mode,
     once the evaluator's own scores are written.
     The same run, started again after an interruption, goes on from its checkpoints, as in
@@ -614,7 +630,9 @@ def bench(
     evaluator_commit = GitCommit.of_evaluator()
     cache = default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
-    cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
+    document = _verified_labels(labels_file, wiki) if labels_file else None
+    cases = labeled_cases(document, wiki) if document else ()
+    label_counts = count_labels(document) if document else None
     contradictions = (
         _verified_contradictions(contradictions_file, wiki).contradictions
         if contradictions_file
@@ -685,6 +703,7 @@ def bench(
                 wiki=str(wiki_root),
                 model=providers.llm.name,
                 labels=labels,
+                label_counts=label_counts,
             )
             write_text(render_judge_results(tested), output_dir / JUDGE_REPORT)
 
@@ -748,6 +767,7 @@ def bench(
             faults_per_type=faults_per_type,
             runs=tuple(runs),
             labels=labels,
+            label_counts=label_counts,
         )
         key = corruption.key.model_copy(update={"produced_by": produced_by})
         write_json(key, output_dir / "answer-key.json")

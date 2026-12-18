@@ -1,6 +1,7 @@
 """The judge's Verdict compared with Labeled Claims, by `labels judge` and `bench --labels`."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -68,8 +69,11 @@ class Run:
         llm: FakeLLM,
         options: tuple[str, ...] = ("--yes",),
         answer: bool = False,
+        spot_check: dict[str, Any] | None = None,
     ) -> int:
-        document = {"schema_version": 1, "labels": labels}
+        document: dict[str, Any] = {"schema_version": 1, "labels": labels}
+        if spot_check is not None:
+            document |= {"schema_version": 2, "spot_check": spot_check}
         self.labels_file.write_text(json.dumps(document), encoding="utf-8")
         return main(
             [
@@ -442,3 +446,137 @@ def test_results_say_which_version_wrote_them_and_when(judge: Run) -> None:
 
     assert judge.results["schema_version"] == 2
     run.is_in(judge.results, judge.report)
+
+
+def agent_labels(*, rejected: int = 1) -> tuple[tuple[dict[str, Any], ...], dict[str, Any]]:
+    """A file an agent labelled: 22 sure labels, of which a person approved the 20 sampled ones
+    after rejecting `rejected` of them, and one unsure label a person approved."""
+    sure = tuple(
+        label(f"{WEIGHT} ({number})", "supported", (ONE, WEIGHT), article_quote=WEIGHT)
+        | ({} if number < 20 else {"verified_by": None})
+        for number in range(22)
+    )
+    unsure = CONTRADICTED_LABEL | {"unsure": "The guides may describe another press."}
+    spot_check = {"seed": 7, "rounds": [{"sampled": list(range(20)), "rejected": rejected}]}
+    return (*sure, unsure), spot_check
+
+
+def test_accepts_agent_labels_whose_spot_check_passed_and_counts_them_apart(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels, spot_check = agent_labels()
+
+    assert judge(*labels, llm=FakeLLM(), spot_check=spot_check) == 0
+
+    assert judge.results["label_counts"] == {
+        "labeled_claims": 21,
+        "agent_labels": 2,
+        "spot_check_sampled": 20,
+        "spot_check_rejected": 1,
+    }
+    assert judge.results["labels"]["claims"] == 23
+    printed = capsys.readouterr().out
+    assert "23 labels: 21 Labeled Claims, 2 Agent Labels" in printed
+    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in printed
+    report = judge.report
+    assert "21 Labeled Claims, verified by a person, and 2 Agent Labels" in report
+    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in report
+
+
+def unsure_not_verified() -> tuple[tuple[dict[str, Any], ...], dict[str, Any]]:
+    *sure, unsure = agent_labels()[0]
+    return (*sure, unsure | {"verified_by": None}), agent_labels()[1]
+
+
+@pytest.mark.parametrize(
+    ("file", "reason"),
+    [
+        (
+            lambda: (agent_labels()[0], {"seed": 7}),
+            "its spot check has not passed: no round sampled yet",
+        ),
+        (unsure_not_verified, "labels[22] is unsure and not verified by a human"),
+        (
+            lambda: agent_labels(rejected=3),
+            "round 1 rejected 3 of 20, more than 2: sample another round",
+        ),
+    ],
+    ids=["no round", "unsure label unchecked", "failed"],
+)
+def test_refuses_agent_labels_whose_spot_check_has_not_passed(
+    judge: Run,
+    capsys: pytest.CaptureFixture[str],
+    file: Callable[[], tuple[tuple[dict[str, Any], ...], dict[str, Any]]],
+    reason: str,
+) -> None:
+    labels, spot_check = file()
+    llm = FakeLLM()
+
+    assert judge(*labels, llm=llm, spot_check=spot_check) == 2
+
+    assert reason in capsys.readouterr().err
+    assert llm.calls == 0
+    assert not judge.out.exists()
+
+
+def test_bench_accepts_agent_labels_whose_spot_check_passed_and_counts_them_apart(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels, spot_check = agent_labels()
+    file = tmp_path / "labels.json"
+    document = {"schema_version": 2, "labels": labels, "spot_check": spot_check}
+    file.write_text(json.dumps(document), encoding="utf-8")
+    out = tmp_path / "out"
+
+    status = main(
+        ["bench", str(make_wiki(FILES)), "-o", str(out), "--labels", str(file), "--yes"],
+        make_providers=lambda _: providers_with(FakeLLM()),
+        make_baseline=lambda _: None,
+    )
+
+    assert status == 0
+    results = json.loads((out / "bench.json").read_text("utf-8"))
+    assert results["label_counts"] == {
+        "labeled_claims": 21,
+        "agent_labels": 2,
+        "spot_check_sampled": 20,
+        "spot_check_rejected": 1,
+    }
+    report = (out / "judge-results.md").read_text("utf-8")
+    assert "21 Labeled Claims, verified by a person, and 2 Agent Labels" in report
+    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in report
+    printed = capsys.readouterr().out
+    assert "23 labels: 21 Labeled Claims, 2 Agent Labels" in printed
+    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in printed
+
+
+def test_bench_refuses_agent_labels_whose_spot_check_failed(
+    make_wiki: MakeWiki, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels, spot_check = agent_labels(rejected=3)
+    file = tmp_path / "labels.json"
+    document = {"schema_version": 2, "labels": labels, "spot_check": spot_check}
+    file.write_text(json.dumps(document), encoding="utf-8")
+    llm = FakeLLM()
+
+    status = main(
+        ["bench", str(make_wiki(FILES)), "-o", str(tmp_path / "out"), "--labels", str(file)],
+        make_providers=lambda _: providers_with(llm),
+        make_baseline=lambda _: None,
+    )
+
+    assert status == 2
+    assert "round 1 rejected 3 of 20, more than 2" in capsys.readouterr().err
+    assert llm.calls == 0
+
+
+def test_human_verified_labels_are_counted_as_labeled_claims(judge: Run) -> None:
+    judge(*ALL_LABELS, llm=FakeLLM())
+
+    assert judge.results["label_counts"] == {
+        "labeled_claims": 4,
+        "agent_labels": 0,
+        "spot_check_sampled": None,
+        "spot_check_rejected": None,
+    }
+    assert "Agent Label" not in judge.report

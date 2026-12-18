@@ -25,6 +25,12 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   hold a `spot_check` record of the sure labels a person sampled and rejected. `labels validate`
   checks the record and says whether the spot check passed. Version `1` files work as before
   ([#116](https://github.com/amitbaz/llm-wiki-eval/issues/116)).
+- `labels judge` and `bench --labels` accept a labels file whose spot check passed, not only one whose
+  labels a person all verified. The labels no person verified count as Agent Labels: `label_counts`
+  in `judge-results.json` and `bench.json` gives the Labeled Claims and Agent Labels apart, with the
+  sure labels sampled and rejected, and `judge-results.md` and the printed summary say "Agent Labels,
+  not checked by a person". A file whose spot check is unfinished or failed is refused with the
+  reason ([#118](https://github.com/amitbaz/llm-wiki-eval/issues/118)).
 
 ### Changed
 

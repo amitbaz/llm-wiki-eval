@@ -549,7 +549,7 @@ def show_bench(console: Console, title: str, results: BenchResults, results_file
             ),
         ]
     if results.labels:
-        parts += [Text(), *map(Text, describe_labels(results.labels))]
+        parts += [Text(), *map(Text, describe_labels(results.labels, results.label_counts))]
     console.print(
         framed(
             console,

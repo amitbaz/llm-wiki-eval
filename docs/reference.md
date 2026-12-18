@@ -132,7 +132,8 @@ which you [build from a download](../ragtruth/README.md) first.
 
 It takes `--model`, `--dry-run`, `--yes`, `--concurrency`, `--wiki-dir`, `--raw-dir` and `--output`
 like `eval`, except that `--output` defaults to `./llm-wiki-eval-judge`. The labels file is refused unless every
-label is valid and verified by a human. An interrupted run
+label is valid, and verified by a human or in a file whose [spot check](#labels-file) passed. The
+refusal says what is missing. An interrupted run
 [resumes](how-to/control-eval-cost.md#resume-an-interrupted-run) when you run the same command again.
 
 ### `cache clear`
@@ -255,7 +256,7 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, `labels` if given, and `wiki_commit` (below) |
+| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, `labels` and [`label_counts`](#judge-output) if given, and `wiki_commit` (below) |
 | `summary.json` | The totals of `bench.json` only, [safe to publish](#summary-file) for a private Wiki |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | `schema_version` (`3`), [`produced_by`](#report-files), and each Planted Fault: its seed, type, Article, line, and the text before and after |
@@ -316,10 +317,25 @@ puts the same numbers under `labels` in `bench.json`.
 - `judge-results.md`, to read: the summary, then each disagreement with both Verdicts, the label's
   reason and quotes and the judge's reason. The Raw Sources they were judged against are at the end.
 - `judge-results.json`, for programs: `schema_version` (`2`), [`produced_by`](#report-files),
-  `model`, `wiki`, `labels` and `ragtruth`.
+  `model`, `wiki`, `labels`, `label_counts` and `ragtruth`.
   What was not tested is null.
 
-`labels` holds the results on Labeled Claims and `ragtruth` those on RAGTruth. They have the same
+`labels` holds the results on the labels file and `ragtruth` those on RAGTruth. When the file holds
+Agent Labels, `labels` counts them together with the Labeled Claims, and `label_counts` tells them
+apart:
+
+| Field | Meaning |
+| --- | --- |
+| `labeled_claims` | Labels a person verified |
+| `agent_labels` | Labels no person verified, accepted because the file's spot check passed |
+| `spot_check_sampled`, `spot_check_rejected` | Sure labels the person sampled over all rounds of the spot check, and how many of them they rejected; null without a spot check |
+
+`judge-results.md` and the summary printed after the run then say "Agent Labels, not checked by a
+person", with the sampled and rejected counts. `label_counts` is null without labels, and missing from
+results written before it was added, when every label was a Labeled Claim; `compare` still reads
+those.
+
+`labels` and `ragtruth` They have the same
 fields, where a RAGTruth sentence counts as a label:
 
 | Field | Meaning |
@@ -403,6 +419,11 @@ label sampled twice, a round of more than 20, more rejected than sampled, or a r
 most 2 rejected. It says whether the spot check passed: it passes when a person verified every unsure
 label and the latest round rejected at most 2 of its sample. With more, the next round samples sure
 labels not sampled before.
+
+`labels judge` and `bench --labels` accept a file whose labels a person all verified, or whose spot
+check passed; the labels no person verified then count as Agent Labels. They refuse any other file,
+saying what is missing: the labels not verified when there is no spot check, or why the spot check
+has not passed.
 
 Unknown fields are refused.
 

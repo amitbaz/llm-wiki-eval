@@ -13,7 +13,7 @@ from typing import Literal, Protocol
 from pydantic import computed_field
 
 from llm_wiki_eval.bench.entries import Evidence
-from llm_wiki_eval.bench.labels import LabelsDocument
+from llm_wiki_eval.bench.labels import LabelCounts, LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     CallTexts,
@@ -138,7 +138,10 @@ class JudgeResults(FrozenModel):
     wiki: str | None = None
     """The Wiki the Labeled Claims are from; None without them."""
     labels: JudgeScore | None = None
-    """On the Wiki's human-verified Labeled Claims."""
+    """On the Wiki's labels: Labeled Claims, and Agent Labels if their spot check passed."""
+    label_counts: LabelCounts | None = None
+    """Who checked the `labels`; None without them, and in files from before this was recorded,
+    when every label was a Labeled Claim."""
     ragtruth: JudgeScore | None = None
     """On sentences from RAGTruth. Kept apart: they are news and web answers, not Wikis."""
 

@@ -9,6 +9,7 @@ from typing import Literal
 from llm_wiki_eval.bench.answer_key import AnswerKey, FaultType, PlantedFault
 from llm_wiki_eval.bench.baseline import BaselineResult
 from llm_wiki_eval.bench.judge_score import JudgeScore, share
+from llm_wiki_eval.bench.labels import LabelCounts
 from llm_wiki_eval.bench.misses import LostAt, lost_at, overlap, quoted_span, shows_fault
 from llm_wiki_eval.core import (
     BlendedContradiction,
@@ -164,8 +165,11 @@ class BenchResults(FrozenModel):
     """As asked for, for each seed; blended contradictions do not follow it."""
     runs: tuple[BenchRun, ...]
     labels: JudgeScore | None = None
-    """How the judge did on the human-verified Labeled Claims of the Wiki; None when the run
-    was given none."""
+    """How the judge did on the labels of the Wiki: Labeled Claims, and Agent Labels if their
+    spot check passed; None when the run was given none."""
+    label_counts: LabelCounts | None = None
+    """Who checked the `labels`; None without them, and in files from before this was recorded,
+    when every label was a Labeled Claim."""
 
 
 def _detection(finding: Finding) -> Detection | None:

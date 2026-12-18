@@ -148,7 +148,7 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
         )
     if console is None:
         if results.labels:
-            print(*describe_labels(results.labels), sep="\n")
+            print(*describe_labels(results.labels, results.label_counts), sep="\n")
             print(f"  Disagreements are listed in {results_file.with_name(JUDGE_REPORT)}")
         print(f"Results: {results_file}")
 
@@ -352,8 +352,8 @@ def _parser() -> Parser:
         "--labels",
         type=Path,
         metavar="FILE",
-        help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
-        "is valid and verified by a human",
+        help="labels of the Wiki to compare the judge's Verdict with; refused unless each is "
+        "valid and verified by a human, or the file's spot check passed",
     )
     bench_command.add_argument(
         "--contradictions",
@@ -391,8 +391,8 @@ def _parser() -> Parser:
         "labels_file",
         type=Path,
         nargs="?",
-        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human. "
-        "It and wiki_root can be left out with --ragtruth",
+        help="JSON file of labels; refused unless each is valid and verified by a human, or the "
+        "file's spot check passed. It and wiki_root can be left out with --ragtruth",
     )
     judge_command.add_argument(
         "--ragtruth",
