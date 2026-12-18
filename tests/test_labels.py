@@ -378,9 +378,21 @@ UNSURE = label(claim="Unsure.", unsure="The guides disagree on the unit.", verif
             "spot check passed: 2 of 20 sampled sure labels rejected",
         ),
         (
-            [*sure_labels(3), approved(UNSURE)],
+            [*map(approved, sure_labels(3)), approved(UNSURE)],
             [{"sampled": [0, 1, 2], "rejected": 0}],
             "spot check passed: 0 of 3 sampled sure labels rejected",
+        ),
+        (
+            [
+                *map(approved, sure_labels(25)[:3]),
+                sure_labels(25)[3],
+                *map(approved, sure_labels(25)[4:20]),
+                *sure_labels(25)[20:],
+                approved(UNSURE),
+            ],
+            [{"sampled": list(range(20)), "rejected": 1}],
+            "spot check not passed: labels[3] was rejected in round 1 "
+            "and not yet approved by a human",
         ),
         (
             [*sure_labels(25), UNSURE],
@@ -393,7 +405,7 @@ UNSURE = label(claim="Unsure.", unsure="The guides disagree on the unit.", verif
             "spot check not passed: no round sampled yet",
         ),
         (
-            [*sure_labels(25), approved(UNSURE)],
+            [*map(approved, sure_labels(25)[:20]), *sure_labels(25)[20:], approved(UNSURE)],
             [{"sampled": list(range(20)), "rejected": 3}],
             "spot check not passed: round 1 rejected 3 of 20, more than 2: sample another round",
         ),
@@ -403,17 +415,26 @@ UNSURE = label(claim="Unsure.", unsure="The guides disagree on the unit.", verif
             "spot check not passed: round 1 sampled 19 sure labels, not 20",
         ),
         (
-            [*sure_labels(25), approved(UNSURE)],
+            [*map(approved, sure_labels(25)[:22]), *sure_labels(25)[22:], approved(UNSURE)],
             [{"sampled": list(range(20)), "rejected": 3}, {"sampled": [20, 21], "rejected": 0}],
             "spot check not passed: round 2 sampled 2 sure labels, not 5",
         ),
         (
-            [*sure_labels(25), approved(UNSURE)],
+            [*map(approved, sure_labels(25)), approved(UNSURE)],
             [
                 {"sampled": list(range(20)), "rejected": 3},
                 {"sampled": [20, 21, 22, 23, 24], "rejected": 1},
             ],
             "spot check passed: 4 of 25 sampled sure labels rejected",
+        ),
+        (
+            [*map(approved, sure_labels(25)[:22]), *sure_labels(25)[22:], approved(UNSURE)],
+            [
+                {"sampled": list(range(20)), "rejected": 3},
+                {"sampled": [20, 21, 22, 23, 24], "rejected": 1},
+            ],
+            "spot check not passed: labels[22] was rejected in round 2 "
+            "and not yet approved by a human",
         ),
     ],
 )

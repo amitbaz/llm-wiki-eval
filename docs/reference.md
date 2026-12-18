@@ -417,8 +417,10 @@ before. Fields of a label:
 `labels validate` refuses a record with a position that is not a label, an unsure label in a sample, a
 label sampled twice, a round of more than 20, more rejected than sampled, or a round after one with at
 most 2 rejected. It says whether the spot check passed: it passes when a person verified every unsure
-label and the latest round rejected at most 2 of its sample. With more, the next round samples sure
-labels not sampled before.
+label, the latest round rejected at most 2 of its sample, and a person has since approved every label
+rejected in any round. A sampled label not verified by a person counts as rejected, so a label a
+person rejected never counts as an Agent Label. With more than 2 rejected, the next round samples
+sure labels not sampled before.
 
 `labels judge` and `bench --labels` accept a file whose labels a person all verified, or whose spot
 check passed; the labels no person verified then count as Agent Labels. They refuse any other file,

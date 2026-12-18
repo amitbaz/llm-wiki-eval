@@ -443,7 +443,7 @@ def test_more_than_two_rejected_samples_twenty_more_not_sampled_before(
     assert "open the review again for another round" in capsys.readouterr().out
 
 
-def test_two_rejected_with_every_unsure_label_approved_passes(
+def test_two_rejected_passes_once_a_person_approves_them_and_every_unsure_label(
     wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     labels_file = spot_checked(tmp_path / "labels.json", sure=30, unsure=2)
@@ -453,8 +453,15 @@ def test_two_rejected_with_every_unsure_label_approved_passes(
     apply_review(labels_file)
 
     assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "was rejected in round 1 and not yet approved by a human" in capsys.readouterr().out
+    again = review_of(wiki, labels_file)
+    assert sampled_claims(again) == wrong
+
+    submit(again, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
     assert "spot check passed: 2 of 20 sampled sure labels rejected" in capsys.readouterr().out
-    assert sampled_claims(review_of(wiki, labels_file)) == wrong
 
 
 def test_fewer_than_twenty_sure_labels_left_samples_them_all(wiki: Path, tmp_path: Path) -> None:

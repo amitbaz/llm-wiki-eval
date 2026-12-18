@@ -126,8 +126,10 @@ class SpotCheckStatus:
 
 def spot_check_status(document: LabelsDocument) -> SpotCheckStatus:
     """The spot check passes when a human verified every unsure label, each round sampled
-    `SPOT_CHECK_SAMPLE_SIZE` sure labels not sampled before (all that remained, if fewer), and the
-    latest round rejected at most `SPOT_CHECK_MAX_REJECTED`. `document` comes from `read_labels`."""
+    `SPOT_CHECK_SAMPLE_SIZE` sure labels not sampled before (all that remained, if fewer), the
+    latest round rejected at most `SPOT_CHECK_MAX_REJECTED`, and a human has since approved every
+    label rejected in a round: a sampled label not verified by a human counts as rejected, and a
+    label a person rejected never counts as an Agent Label. `document` comes from `read_labels`."""
     missing = [
         f"labels[{index}] is unsure and not verified by a human"
         for index, label in enumerate(document.labels)
@@ -140,6 +142,11 @@ def spot_check_status(document: LabelsDocument) -> SpotCheckStatus:
         if len(each.sampled) != needed:
             missing.append(f"round {number} sampled {len(each.sampled)} sure labels, not {needed}")
         remaining -= len(each.sampled)
+        missing += [
+            f"labels[{index}] was rejected in round {number} and not yet approved by a human"
+            for index in each.sampled
+            if document.labels[index].verified_by != HUMAN
+        ]
     if document.spot_check is None:
         missing.append("no spot check")
     elif not rounds:

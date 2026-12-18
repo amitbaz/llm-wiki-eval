@@ -500,8 +500,18 @@ def unsure_not_verified() -> tuple[tuple[dict[str, Any], ...], dict[str, Any]]:
             lambda: agent_labels(rejected=3),
             "round 1 rejected 3 of 20, more than 2: sample another round",
         ),
+        (
+            lambda: (
+                tuple(
+                    each | ({"verified_by": None} if number == 3 else {})
+                    for number, each in enumerate(agent_labels()[0])
+                ),
+                agent_labels()[1],
+            ),
+            "labels[3] was rejected in round 1 and not yet approved by a human",
+        ),
     ],
-    ids=["no round", "unsure label unchecked", "failed"],
+    ids=["no round", "unsure label unchecked", "failed", "rejected label unchecked"],
 )
 def test_refuses_agent_labels_whose_spot_check_has_not_passed(
     judge: Run,
