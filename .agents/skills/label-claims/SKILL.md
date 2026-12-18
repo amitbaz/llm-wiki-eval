@@ -227,13 +227,14 @@ how many sampled sure labels were rejected. Fix or defend the rejected labels as
 
 - **More than 2 rejected**: the sample suggests more of the sure labels are wrong. Look for the same
   mistake in the sure labels that were not sampled and fix those too, then open the page again: it
-  draws a new round of 20.
+  draws a new round of 20 from the labels not sampled yet.
 - **2 or fewer**: open the page again only for the labels still waiting, if any. A label a person
   rejected never counts until a person approves it.
 
 The sample is stored as positions in `labels`, so once a spot check has started, never reorder,
 delete or insert labels, and never edit `spot_check`. To drop a bad label, tell the user instead; to
-add a label, append it at the end. Run step 5: `labels validate` says whether the spot check passed
+add a label, append it at the end. Each round records the sure labels it sampled from, so adding or
+changing a sure label, even after the spot check passed, makes another round due: open the page again. Run step 5: `labels validate` says whether the spot check passed
 and, if not, what is missing. Tell the user that result.
 
 ## Review a contradictions file
