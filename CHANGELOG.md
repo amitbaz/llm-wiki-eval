@@ -8,6 +8,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
 
 ### Added
 
+- `check` and `eval` follow a link from an Article through a source page to its Raw Source. A source page
+  is an Article in `sources/` of the wiki folder that names exactly one Raw Source by its path, as Wikis
+  built by better-second-brain or llm-wiki-agent write them. Such Wikis no longer get "no Raw Link" on every
+  Article, and their Claims are judged ([#126](https://github.com/amitbaz/llm-wiki-eval/issues/126)).
 - Every report of `check`, `eval`, `bench` and `labels judge` says which version of `llm-wiki-eval` wrote it
   and when the run started: at the top of the Markdown files, and as `produced_by` in the JSON files. The
   `schema_version` is now `9` in `findings.json`, `3` in `bench.json` and `answer-key.json`, and `2` in

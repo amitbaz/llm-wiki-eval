@@ -1,4 +1,5 @@
-"""Read-only parser for a Wiki. Any link from an Article into the raw folder is a Raw Link."""
+"""Read-only parser for a Wiki. Any link from an Article into the raw folder, or to a source page,
+is a Raw Link."""
 
 from llm_wiki_eval.wiki.commit import wiki_commit
 from llm_wiki_eval.wiki.files import UnreadableWikiFileError

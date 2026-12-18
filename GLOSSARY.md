@@ -17,8 +17,12 @@ One LLM-compiled page of the wiki, excluding the index and the log.
 _Avoid_: Page, note, wiki entry
 
 **Raw Link**:
-A link from an article to a raw source, read as the article's claim to be built from it. Defines which raw sources an article is judged against.
+A link from an article to a raw source, read as the article's claim to be built from it, or to a source page, which stands for the source page's raw source. Defines which raw sources an article is judged against.
 _Avoid_: Citation, reference
+
+**Source Page**:
+An article in the wiki's `sources` folder that names exactly one raw source by its path, as the summary of that raw source. It is judged like any article, and a link to it is a raw link to its raw source.
+_Avoid_: Source summary, source note
 
 ## Judging
 
