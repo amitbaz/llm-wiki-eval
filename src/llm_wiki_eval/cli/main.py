@@ -15,9 +15,11 @@ from llm_wiki_eval.bench import (
     FaultType,
     InvalidEntriesError,
     JudgeResults,
+    LabelsDocument,
     compare_results,
     ragas_baseline,
     read_results,
+    spot_check_status,
     unverified_contradictions,
     unverified_labels,
 )
@@ -146,7 +148,7 @@ def _print_bench(title: str, results: BenchResults, output_dir: Path) -> None:
         )
     if console is None:
         if results.labels:
-            print(*describe_labels(results.labels), sep="\n")
+            print(*describe_labels(results.labels, results.label_counts), sep="\n")
             print(f"  Disagreements are listed in {results_file.with_name(JUDGE_REPORT)}")
         print(f"Results: {results_file}")
 
@@ -350,8 +352,8 @@ def _parser() -> Parser:
         "--labels",
         type=Path,
         metavar="FILE",
-        help="Labeled Claims of the Wiki to compare the judge's Verdict with; refused unless each "
-        "is valid and verified by a human",
+        help="labels of the Wiki to compare the judge's Verdict with; refused unless each is "
+        "valid and verified by a human, or the file's spot check passed",
     )
     bench_command.add_argument(
         "--contradictions",
@@ -389,8 +391,8 @@ def _parser() -> Parser:
         "labels_file",
         type=Path,
         nargs="?",
-        help="JSON file of Labeled Claims; refused unless each is valid and verified by a human. "
-        "It and wiki_root can be left out with --ragtruth",
+        help="JSON file of labels; refused unless each is valid and verified by a human, or the "
+        "file's spot check passed. It and wiki_root can be left out with --ragtruth",
     )
     judge_command.add_argument(
         "--ragtruth",
@@ -457,11 +459,11 @@ def _compare(before_file: Path, after_file: Path) -> int:
     return 0
 
 
-def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int:
-    """Checks a file of entries of this kind with `read`, which returns how many it holds and how
-    many of them no human has verified."""
+def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int, str | None]]) -> int:
+    """Checks a file of entries of this kind with `read`, which returns how many it holds, how
+    many of them no human has verified, and a line more to print, if any."""
     try:
-        count, waiting = read()
+        count, waiting, more = read()
     except InvalidEntriesError as error:
         if console := terminal(sys.stderr):
             show_error(console, "\n".join(error.problems), title=f"{file} is not valid")
@@ -474,21 +476,33 @@ def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int
         _print_error(str(error))
         return 2
     print(f"{counted(count, kind)} valid, {waiting} not verified by a human")
+    if more:
+        print(more)
     return 0
 
 
 def _validate_labels(wiki_root: Path, file: Path, layout: Layout) -> int:
-    def read() -> tuple[int, int]:
+    def read() -> tuple[int, int, str | None]:
         document = validate_labels(wiki_root, file, layout=layout)
-        return len(document.labels), len(unverified_labels(document))
+        return len(document.labels), len(unverified_labels(document)), _spot_check(document)
 
     return _validate(file, "label", read)
 
 
+def _spot_check(document: LabelsDocument) -> str | None:
+    """What `labels validate` says of the spot check, if the file has one."""
+    if document.spot_check is None:
+        return None
+    status = spot_check_status(document)
+    if not status.passed:
+        return "spot check not passed: " + "; ".join(status.missing)
+    return f"spot check passed: {status.rejected} of {status.sampled} sampled sure labels rejected"
+
+
 def _validate_contradictions(wiki_root: Path, file: Path, layout: Layout) -> int:
-    def read() -> tuple[int, int]:
+    def read() -> tuple[int, int, str | None]:
         document = validate_contradictions(wiki_root, file, layout=layout)
-        return len(document.contradictions), len(unverified_contradictions(document))
+        return len(document.contradictions), len(unverified_contradictions(document)), None
 
     return _validate(file, "contradiction", read)
 
@@ -549,6 +563,7 @@ def main(
         if isinstance(estimate, JudgeEstimate):
             given = {
                 "Labeled Claims": estimate.labeled_claims,
+                "Agent Labels": estimate.agent_labels,
                 "RAGTruth sentences": estimate.ragtruth_sentences,
             }
             _print_estimate(describe_judge_estimate(estimate, models, given))
@@ -557,7 +572,7 @@ def main(
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "bench" and args.labels:
-            print("  LLM calls, cost and duration include judging the Labeled Claims.")
+            print("  LLM calls, cost and duration include judging the labels.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "

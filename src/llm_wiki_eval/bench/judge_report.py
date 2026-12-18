@@ -3,6 +3,7 @@
 import re
 
 from llm_wiki_eval.bench.judge_score import Disagreement, JudgeResults, JudgeScore
+from llm_wiki_eval.bench.labels import LabelCounts
 from llm_wiki_eval.core import Verdict
 from llm_wiki_eval.report import not_judged_line, produced_by_lines
 
@@ -26,6 +27,21 @@ def describe_judge_score(score: JudgeScore) -> list[str]:
     return lines
 
 
+def agent_labels_line(counts: LabelCounts) -> str | None:
+    """What the spot check of the Agent Labels found; None without Agent Labels."""
+    if not counts.agent_labels:
+        return None
+    return (
+        f"Agent Labels, not checked by a person: a person rejected {counts.spot_check_rejected} "
+        f"of {counts.spot_check_sampled} sampled sure labels in the spot check"
+    )
+
+
+def labels_name(counts: LabelCounts | None) -> str:
+    """What to call the labels the judge is compared with."""
+    return "Labeled Claims and Agent Labels" if counts and counts.agent_labels else "Labeled Claims"
+
+
 def render_judge_results(results: JudgeResults) -> str:
     """Markdown, with a section for each set of Claims. The Raw Sources are at the end of it, each
     once however many Claims it belongs to."""
@@ -34,12 +50,24 @@ def render_judge_results(results: JudgeResults) -> str:
         about.insert(0, f"Wiki: `{results.wiki}`")
     blocks = ["# Judge test", "\n".join(about)]
     if results.labels:
-        blocks += [
-            "## Labeled Claims",
-            "Each Labeled Claim was given to the judge as it is, against the whole text of the Raw "
-            "Sources its Article links to.",
-            *_score(results.labels),
-        ]
+        counts = results.label_counts
+        if counts and (agent_line := agent_labels_line(counts)):
+            blocks += [
+                f"## {labels_name(counts)}",
+                f"The labels are {counts.labeled_claims} Labeled Claims, verified by a person, and "
+                f"{counts.agent_labels} Agent Labels, which an agent proposed and a person only "
+                "spot-checked. The numbers below count them together.",
+                f"{agent_line}.",
+                "Each label was given to the judge as it is, against the whole text of the Raw "
+                "Sources its Article links to.",
+            ]
+        else:
+            blocks += [
+                "## Labeled Claims",
+                "Each Labeled Claim was given to the judge as it is, against the whole text of the "
+                "Raw Sources its Article links to.",
+            ]
+        blocks += _score(results.labels)
     if results.ragtruth:
         blocks += [
             "## RAGTruth",
@@ -78,7 +106,8 @@ def _disagreement(found: Disagreement) -> str:
     lines = [
         f"- Where: {where}",
         f'- Article text: "{found.claim.article_quote}"',
-        f"- Label: **{_name(found.expected)}**. {found.expected_reason or ''}".rstrip(),
+        f"- Label: **{_name(found.expected)}**{_AGENT_LABEL if found.agent_label else ''}. "
+        f"{found.expected_reason or ''}".rstrip(),
         *(f'  - `{each.raw_source}`: "{each.quote}"' for each in found.evidence),
         f"- Judge: **{_name(found.judged)}**",
         *(
@@ -90,6 +119,9 @@ def _disagreement(found: Disagreement) -> str:
         paths = ", ".join(f"`{path}`" for path in joint.raw_sources)
         lines.append(f"  - {paths} together: {joint.reason}")
     return "\n".join(lines)
+
+
+_AGENT_LABEL = ", an Agent Label, not checked by a person"
 
 
 def _fenced(text: str) -> str:

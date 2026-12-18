@@ -99,7 +99,7 @@ A claim from a wiki, normally the public sample, whose verdict, evidence quote a
 _Avoid_: Gold label, annotation
 
 **Agent Label**:
-A verdict for a claim proposed by an agent that reads the article and its full linked raw sources without seeing the evaluator's verdict, and that no human has verified. A human checks the agent labels it marks as unsure and a random share of the rest, to estimate how often they are wrong. Never counted as a labeled claim.
+A verdict for a claim proposed by an agent that reads the article and its full linked raw sources without seeing the evaluator's verdict, and that no human has verified. A human checks the agent labels it marks as unsure and a random sample of 20 of the rest, to estimate how often they are wrong. The labels pass when the human approves every unsure one, rejects at most 2 of the 20 sampled, and later approves every sampled label they rejected once it is fixed or defended; with more rejected, 20 more are sampled. A label the human rejected never counts as an agent label. Never counted as a labeled claim.
 _Avoid_: Gold label, human label, ground truth
 
 **Structural Defect**:

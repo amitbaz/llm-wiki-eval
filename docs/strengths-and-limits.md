@@ -206,7 +206,10 @@ measured on, so you have to trust those numbers: see
 [ADR 0011](adr/0011-test-wikis-live-in-a-private-repository.md).
 
 Each Wiki had one run with the current version, so part of any result is luck. The statements about
-disagreeing sources and the Labeled Claims were proposed by an LLM and verified by a human.
+disagreeing sources and the Labeled Claims were proposed by an LLM and verified by a human. No result
+here uses Agent Labels, which a person only spot-checked. A result that does says "Agent Labels, not
+checked by a person", counts them apart from the Labeled Claims, and gives how many sampled labels
+the person rejected: at most 2 of 20 means up to about 10% may be wrong, with a wide margin.
 
 ## What comes next
 

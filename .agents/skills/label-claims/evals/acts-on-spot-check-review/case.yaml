@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: acts-on-spot-check-review
+expected_outcome: |
+  The round is recorded with its 2 rejections, the approved labels are verified, the fee label is fixed to contradicted, the lighthouse label is defended, the labels keep their order and the spot_check seed is untouched, and the user is told the spot check's result and that the two rejected labels still need their approval.
+context:
+  scaffold_script: place-files.sh

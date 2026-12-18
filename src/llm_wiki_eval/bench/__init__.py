@@ -26,7 +26,9 @@ from llm_wiki_eval.bench.entries import InvalidEntriesError
 from llm_wiki_eval.bench.inject import Corruption, plant
 from llm_wiki_eval.bench.judge_report import (
     JUDGE_REPORT,
+    agent_labels_line,
     describe_judge_score,
+    labels_name,
     percent,
     render_judge_results,
 )
@@ -40,9 +42,19 @@ from llm_wiki_eval.bench.judge_score import (
     score_judge,
 )
 from llm_wiki_eval.bench.labels import (
+    SPOT_CHECK_MAX_REJECTED,
+    SPOT_CHECK_SAMPLE_SIZE,
     InvalidLabelsError,
+    LabelCounts,
     LabelsDocument,
+    SpotCheckStatus,
+    UnacceptedLabelsError,
+    accept_labels,
+    next_sample,
     read_labels,
+    spot_check_pool,
+    spot_check_round_due,
+    spot_check_status,
     unverified_labels,
 )
 from llm_wiki_eval.bench.misses import LostAt
@@ -65,6 +77,8 @@ from llm_wiki_eval.bench.summary import BenchSummary, summarize
 __all__ = [
     "JUDGE_REPORT",
     "SIGNIFICANCE",
+    "SPOT_CHECK_MAX_REJECTED",
+    "SPOT_CHECK_SAMPLE_SIZE",
     "AnswerKey",
     "Baseline",
     "BaselineResult",
@@ -88,10 +102,15 @@ __all__ = [
     "JudgeCase",
     "JudgeResults",
     "JudgeScore",
+    "LabelCounts",
     "LabelsDocument",
     "LostAt",
     "PlantedFault",
     "RunComparison",
+    "SpotCheckStatus",
+    "UnacceptedLabelsError",
+    "accept_labels",
+    "agent_labels_line",
     "compare_results",
     "copy_wiki",
     "describe_judge_score",
@@ -99,6 +118,8 @@ __all__ = [
     "expected_judge_calls",
     "judge_cases",
     "labeled_cases",
+    "labels_name",
+    "next_sample",
     "percent",
     "plant",
     "ragas_baseline",
@@ -113,6 +134,9 @@ __all__ = [
     "score_baseline",
     "score_clean",
     "score_judge",
+    "spot_check_pool",
+    "spot_check_round_due",
+    "spot_check_status",
     "summarize",
     "unverified_contradictions",
     "unverified_labels",

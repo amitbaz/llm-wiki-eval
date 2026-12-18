@@ -60,3 +60,34 @@ left.
 
 The file is then ready to
 [test the judge](benchmark.md#compare-the-judge-with-your-labeled-claims).
+
+## Check only a sample: Agent Labels
+
+Reviewing every label takes 1 to 2 hours per 50 Claims. For many Claims, ask for Agent Labels
+instead, with the number you want:
+
+```text
+Use the label-claims skill to make 150 Agent Labels for path/to/wiki-project
+```
+
+The agent marks a label `unsure`, with a reason, when the Raw Sources leave its Verdict in doubt. It
+never opens the evaluator's findings, reports or Benchmark results for the Wiki, so its labels don't
+depend on what they will grade. It then tells you how many labels are unsure and opens the review in
+spot-check mode. To open it yourself:
+
+```sh
+uv run python .agents/skills/label-claims/scripts/review_labels.py open path/to/wiki-project labels.json --spot-check
+```
+
+The page shows every unsure label and 20 sure labels drawn at random. The random seed is written in
+the labels file, so anyone can see which labels were sampled. Review them as above and submit.
+
+- **You reject at most 2 of the 20**: the sure labels pass. Once you approve every unsure label, and
+  every label you rejected after the agent fixes it, the spot check has passed.
+- **You reject more than 2**: the agent fixes the rejected labels and looks for the same mistakes in
+  the others, and the next review draws 20 more sure labels.
+
+`labels validate` says whether the spot check passed, and what is missing if not. The labels you
+approved count as Labeled Claims; the rest count as Agent Labels. `labels judge` and `bench --labels`
+accept the file and report the two apart, with "Agent Labels, not checked by a person" and the number
+you sampled and rejected. The [reference](../reference.md#labels-file) has the format.

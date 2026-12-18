@@ -320,3 +320,15 @@ def test_says_why_the_oldest_recorded_result_cannot_be_compared(
     oldest = RECORDED / "bench-6-articles" / "bench.json"
 
     assert "has schema_version 1, and compare reads only 2 and 3" in refusal(capsys, oldest, oldest)
+
+
+def test_compares_results_with_labels_recorded_before_they_were_counted_by_kind(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    files = [
+        RECORDED / folder / "bench.json" for folder in ("baseline/sample-1", "baseline/sample-2")
+    ]
+    recorded = [json.loads(file.read_text("utf-8")) for file in files]
+    assert all(each["labels"] and "label_counts" not in each for each in recorded)
+
+    assert "Overall recall: " in compare(capsys, *files)

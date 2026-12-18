@@ -18,8 +18,9 @@ from review_labels import Review, ReviewError, apply_review, handler_for
 from test_bench import FILES as PRESS_FILES
 from test_contradictions import HANDLE, LID, entry, handle
 from test_contradictions import write as write_contradictions
-from test_labels import FILES, label, write
+from test_labels import FILES, label, sure_labels, write, write_v2
 
+from llm_wiki_eval.cli import main as cli
 from llm_wiki_eval.wiki import load_wiki
 
 APPROVED = {"decision": "approve", "reason": ""}
@@ -337,3 +338,265 @@ def test_refuses_to_open_contradictions_with_a_quote_that_is_not_verbatim(
 
     assert run(monkeypatch, "open", press, path, "--no-browser") == 1
     assert "contradicted_by.quote is not verbatim" in capsys.readouterr().err
+
+
+# --- Spot check ---------------------------------------------------------------------------------
+
+
+def spot_checked(
+    path: Path, sure: int, unsure: int = 0, seed: int = 7, rounds: list[Any] | None = None
+) -> Path:
+    """A labels file of `sure` sure labels, then `unsure` unsure ones, none verified."""
+    labels = [
+        *sure_labels(sure),
+        *(proposed(claim=f"Unsure {n}.", unsure="The units differ.") for n in range(unsure)),
+    ]
+    return write_v2(path, labels, spot_check={"seed": seed, "rounds": rounds or []})
+
+
+def shown(review: Review) -> list[str]:
+    return [each["claim"] for each in review.items]
+
+
+def test_spot_check_shows_every_unsure_label_and_twenty_sure_ones(
+    wiki: Path, tmp_path: Path
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=30, unsure=3)
+
+    claims = shown(review_of(wiki, labels_file))
+
+    assert claims[:3] == ["Unsure 0.", "Unsure 1.", "Unsure 2."]
+    assert len(set(claims[3:])) == 20
+    assert all(each.startswith("Claim ") for each in claims[3:])
+
+
+def test_spot_check_sample_depends_only_on_the_seed(wiki: Path, tmp_path: Path) -> None:
+    first = shown(review_of(wiki, spot_checked(tmp_path / "a.json", sure=30, seed=7)))
+    again = shown(review_of(wiki, spot_checked(tmp_path / "b.json", sure=30, seed=7)))
+    other = shown(review_of(wiki, spot_checked(tmp_path / "c.json", sure=30, seed=8)))
+
+    assert first == again
+    assert set(first) != set(other)
+
+
+def spot_check_of(labels_file: Path) -> dict[str, Any]:
+    return json.loads(labels_file.read_text())["spot_check"]
+
+
+def submit(review: Review, decide: Callable[[str], dict[str, Any]]) -> None:
+    """Submits the review through the page's server, deciding each label by its Claim."""
+    with served(review) as url:
+        assert post(f"{url}/submit", [decide(claim) for claim in shown(review)]) == 200
+        assert review.submitted.wait(timeout=5)
+
+
+def test_applied_spot_check_records_the_round_and_verifies_the_approved(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=25, unsure=1)
+    review = review_of(wiki, labels_file)
+    sample = [claim for claim in shown(review) if claim.startswith("Claim ")]
+    wrong = set(sample[:2])
+
+    submit(review, lambda claim: rejected("Wrong press.") if claim in wrong else APPROVED)
+    apply_review(labels_file)
+
+    (round_,) = spot_check_of(labels_file)["rounds"]
+    assert sorted(f"Claim {index}." for index in round_["sampled"]) == sorted(sample)
+    assert round_["rejected"] == 2
+    labels = json.loads(labels_file.read_text())["labels"]
+    by_claim = {each["claim"]: each["verified_by"] for each in labels}
+    assert by_claim["Unsure 0."] == "human"
+    assert [by_claim[claim] for claim in sample].count("human") == 18
+    assert all(by_claim[claim] is None for claim in wrong)
+    output = capsys.readouterr().out
+    assert "2 of 20 sampled sure labels rejected" in output
+    assert "passes only once a person approves the rejected labels" in output
+
+
+def test_applying_a_spot_check_twice_records_its_round_once(wiki: Path, tmp_path: Path) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=5)
+    submit(review_of(wiki, labels_file), lambda claim: APPROVED)
+
+    apply_review(labels_file)
+    apply_review(labels_file)
+
+    assert len(spot_check_of(labels_file)["rounds"]) == 1
+
+
+def sampled_claims(review: Review) -> set[str]:
+    return {claim for claim in shown(review) if claim.startswith("Claim ")}
+
+
+def test_more_than_two_rejected_samples_twenty_more_not_sampled_before(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=50)
+    first = review_of(wiki, labels_file)
+    wrong = set(sorted(sampled_claims(first))[:3])
+    submit(first, lambda claim: rejected("Wrong press.") if claim in wrong else APPROVED)
+    apply_review(labels_file)
+
+    second = review_of(wiki, labels_file)
+
+    fresh = sampled_claims(second) - wrong
+    assert len(fresh) == 20
+    assert not fresh & sampled_claims(first)
+    assert "open the review again for another round" in capsys.readouterr().out
+
+
+def test_two_rejected_passes_once_a_person_approves_them_and_every_unsure_label(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=30, unsure=2)
+    review = review_of(wiki, labels_file)
+    wrong = set(sorted(sampled_claims(review))[:2])
+    submit(review, lambda claim: rejected("Wrong press.") if claim in wrong else APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "was rejected in round 1 and not yet approved by a human" in capsys.readouterr().out
+    again = review_of(wiki, labels_file)
+    assert sampled_claims(again) == wrong
+
+    submit(again, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "spot check passed: 2 of 20 sampled sure labels rejected" in capsys.readouterr().out
+
+
+def test_fewer_than_twenty_sure_labels_left_samples_them_all(wiki: Path, tmp_path: Path) -> None:
+    labels_file = spot_checked(
+        tmp_path / "labels.json",
+        sure=25,
+        rounds=[{"sampled": list(range(20)), "rejected": 3}],
+    )
+
+    sample = sampled_claims(review_of(wiki, labels_file)) - {f"Claim {n}." for n in range(20)}
+
+    assert sample == {f"Claim {n}." for n in range(20, 25)}
+
+
+def test_label_changed_after_a_rejection_in_the_sample_is_shown_again(
+    wiki: Path, tmp_path: Path
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=30)
+    review = review_of(wiki, labels_file)
+    wrong = min(sampled_claims(review))
+    submit(review, lambda claim: rejected("Wrong press.") if claim == wrong else APPROVED)
+    apply_review(labels_file)
+    document = json.loads(labels_file.read_text())
+    (fixed,) = (each for each in document["labels"] if each["claim"] == wrong)
+    fixed["verdict"] = "contradicted"
+    labels_file.write_text(json.dumps(document))
+
+    again = review_of(wiki, labels_file)
+
+    assert shown(again) == [wrong]
+    assert again.entries[0]["decision"] is None
+    assert again.entries[0]["previous_reason"] == "Wrong press."
+    submit(again, lambda claim: APPROVED)
+    apply_review(labels_file)
+    assert len(spot_check_of(labels_file)["rounds"]) == 1
+    assert None not in [
+        verified(labels_file)[i] for i in spot_check_of(labels_file)["rounds"][0]["sampled"]
+    ]
+
+
+def test_open_with_spot_check_records_a_seed_and_reviews_the_sample(
+    wiki: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    labels_file = write_v2(
+        tmp_path / "labels.json",
+        [*sure_labels(30), proposed(claim="Unsure 0.", unsure="The units differ.")],
+    )
+    seen: list[str] = []
+
+    def human(url: str) -> bool:
+        with urlopen(url) as response:
+            seen.append(response.read().decode())
+        return post(f"{url}submit", [APPROVED] * 21) == 200
+
+    monkeypatch.setattr("webbrowser.open", human)
+
+    assert run(monkeypatch, "open", wiki, labels_file, "--spot-check") == 0
+    assert isinstance(spot_check_of(labels_file)["seed"], int)
+    assert "21 labels to review" in capsys.readouterr().out
+    assert "The units differ." in seen[0]
+    assert run(monkeypatch, "apply", labels_file) == 0
+    assert len(spot_check_of(labels_file)["rounds"][0]["sampled"]) == 20
+
+
+def test_open_with_spot_check_refuses_a_version_1_file(
+    wiki: Path,
+    labels: Labels,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    labels_file = labels(proposed())
+
+    assert run(monkeypatch, "open", wiki, labels_file, "--spot-check", "--no-browser") == 1
+    assert "schema_version 2" in capsys.readouterr().err
+    assert "spot_check" not in json.loads(labels_file.read_text())
+
+
+def test_open_says_when_the_spot_check_needs_nothing_more(
+    wiki: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(
+        tmp_path / "labels.json", sure=3, rounds=[{"sampled": [0, 1, 2], "rejected": 0}]
+    )
+    document = json.loads(labels_file.read_text())
+    for each in document["labels"]:
+        each["verified_by"] = "human"
+    labels_file.write_text(json.dumps(document))
+
+    assert run(monkeypatch, "open", wiki, labels_file, "--no-browser") == 0
+    assert "nothing to review in the spot check" in capsys.readouterr().out
+
+
+def append_labels(labels_file: Path, *labels: dict[str, Any]) -> None:
+    document = json.loads(labels_file.read_text())
+    document["labels"] += labels
+    labels_file.write_text(json.dumps(document))
+
+
+def test_sure_labels_added_after_a_passed_spot_check_are_sampled_in_another_round(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=25)
+    first = review_of(wiki, labels_file)
+    submit(first, lambda claim: APPROVED)
+    apply_review(labels_file)
+    append_labels(labels_file, *(proposed(claim=f"Added {n}.") for n in range(30)))
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "sure labels changed or were added since round 1" in capsys.readouterr().out
+    again = review_of(wiki, labels_file)
+    assert len(shown(again)) == 20
+    assert not set(shown(again)) & set(shown(first))
+
+    submit(again, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "spot check passed: 0 of 40 sampled sure labels rejected" in capsys.readouterr().out
+
+
+def test_sure_labels_added_while_the_review_is_open_need_another_round(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=25)
+    review = review_of(wiki, labels_file)
+    append_labels(labels_file, proposed(claim="Added late."))
+
+    submit(review, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "sure labels changed or were added since round 1" in capsys.readouterr().out
+    assert "Added late." in shown(review_of(wiki, labels_file))

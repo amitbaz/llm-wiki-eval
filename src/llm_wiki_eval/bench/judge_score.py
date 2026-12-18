@@ -12,8 +12,8 @@ from typing import Literal, Protocol
 
 from pydantic import computed_field
 
-from llm_wiki_eval.bench.entries import Evidence
-from llm_wiki_eval.bench.labels import LabelsDocument
+from llm_wiki_eval.bench.entries import HUMAN, Evidence
+from llm_wiki_eval.bench.labels import LabelCounts, LabelsDocument
 from llm_wiki_eval.checks import (
     VERDICT_TOKENS,
     CallTexts,
@@ -64,6 +64,8 @@ class JudgeCase:
     """Quotes for the expected Verdict, if recorded."""
     texts_publishable: bool = True
     """Whether the results may hold the `raw_texts`, or must only name them."""
+    agent_label: bool = False
+    """Whether the expected Verdict is an Agent Label, which no human verified."""
 
     @property
     def compared(self) -> bool:
@@ -92,6 +94,8 @@ class Disagreement(FrozenModel):
     """The judge's Verdict and reason per Raw Source; none when there is a `joint_verdict`."""
     joint_verdict: JointVerdict | None
     """For a Comparative Claim judged against several Raw Sources together."""
+    agent_label: bool = False
+    """Whether the expected Verdict is an Agent Label, which no human verified."""
 
 
 class JudgeScore(FrozenModel):
@@ -138,13 +142,17 @@ class JudgeResults(FrozenModel):
     wiki: str | None = None
     """The Wiki the Labeled Claims are from; None without them."""
     labels: JudgeScore | None = None
-    """On the Wiki's human-verified Labeled Claims."""
+    """On the Wiki's labels: Labeled Claims, and Agent Labels if their spot check passed."""
+    label_counts: LabelCounts | None = None
+    """Who checked the `labels`; None without them, and in files from before this was recorded,
+    when every label was a Labeled Claim."""
     ragtruth: JudgeScore | None = None
     """On sentences from RAGTruth. Kept apart: they are news and web answers, not Wikis."""
 
 
 def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]:
-    """The Labeled Claims, which `read_labels` has checked against the same Wiki."""
+    """The labels, which `read_labels` has checked against the same Wiki: Labeled Claims, and
+    Agent Labels if any."""
     articles = {article.path: article for article in wiki.articles}
     texts = {raw.path: raw.text for raw in wiki.raw_sources}
     cases: list[JudgeCase] = []
@@ -164,6 +172,7 @@ def labeled_cases(document: LabelsDocument, wiki: Wiki) -> tuple[JudgeCase, ...]
                 expected=label.verdict,
                 reason=label.reason,
                 evidence=label.evidence,
+                agent_label=label.verified_by != HUMAN,
             )
         )
     return tuple(cases)
@@ -314,6 +323,7 @@ def score_judge(
                 judged=verdict,
                 verdicts=claim.verdicts,
                 joint_verdict=claim.joint_verdict,
+                agent_label=case.agent_label,
             )
             for case, claim, verdict in differing
         ),

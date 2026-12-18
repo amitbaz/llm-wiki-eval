@@ -21,6 +21,20 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   the evaluator and the Wiki, the Wiki's number of Articles and Raw Sources, and no text, path or
   line of the Wiki. It is safe to publish for a
   private Wiki ([#112](https://github.com/amitbaz/llm-wiki-eval/issues/112)).
+- Version `2` of the labels file: a label may say it is `unsure`, with a reason, and the file may
+  hold a `spot_check` record of the sure labels a person sampled and rejected. `labels validate`
+  checks the record and says whether the spot check passed. Version `1` files work as before
+  ([#116](https://github.com/amitbaz/llm-wiki-eval/issues/116)).
+- `labels judge` and `bench --labels` accept a labels file whose spot check passed, not only one whose
+  labels a person all verified. The labels no person verified count as Agent Labels: `label_counts`
+  in `judge-results.json` and `bench.json` gives the Labeled Claims and Agent Labels apart, with the
+  sure labels sampled and rejected, and `judge-results.md` and the printed summary say "Agent Labels,
+  not checked by a person". A file whose spot check is unfinished or failed is refused with the
+  reason ([#118](https://github.com/amitbaz/llm-wiki-eval/issues/118)).
+- The review page of the `label-claims` skill has a spot-check mode: it shows every unsure label and
+  20 sure labels drawn at random with a recorded seed, and applying the review records the round and
+  its rejections in the labels file. After more than 2 rejections, or once sure labels are added or changed, the next review draws 20 more
+  ([#117](https://github.com/amitbaz/llm-wiki-eval/issues/117)).
 
 ### Changed
 
