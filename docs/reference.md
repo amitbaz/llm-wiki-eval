@@ -74,7 +74,7 @@ It takes `--model`, `--extraction-model`, `--dry-run`, `--yes`, `--concurrency`,
 | --- | --- | --- |
 | `--retrieval` | `hybrid` | `hybrid`, `full-context`, or `both` for one run of each |
 | `--faults-per-type` | `10` | Planted Faults of each type except blended contradictions, fewer if the Wiki has no room |
-| `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one unmodified copy |
+| `--seed` | `0` | Chooses the Planted Faults. Several, separated by commas (`1,2,3`), each plant faults in a copy of their own and share one Unmodified Copy |
 | `--labels` | none | Labels file to [compare the judge with](#labels-judge) |
 | `--contradictions` | none | [Contradictions file](#contradictions-file) to plant from, all of it, once |
 
@@ -100,7 +100,7 @@ It prints the models of each, then for each retrieval mode both files have:
 - overall recall before and after, and whether the difference is
   [larger than chance](how-it-works.md#comparing-two-benchmarks)
 - the faults gained and lost, with their Articles
-- the false alarms on the unmodified copy
+- the false alarms on the Unmodified Copy
 - the net change per Article and per fault type
 
 If each file has one mode, those two are compared even when the modes differ. Files are refused when
@@ -255,14 +255,38 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, `labels` if given, and `wiki_commit` (below) |
+| `summary.json` | The totals of `bench.json` only, [safe to publish](#summary-file) for a private Wiki |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | `schema_version` (`3`), [`produced_by`](#report-files), and each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
-| `<mode>/clean/` | The same for the unmodified copy |
+| `<mode>/clean/` | The same for the Unmodified Copy |
 
 `<mode>` is `hybrid` or `full_context`. Unlike those of `eval`, these reports include Structural
 Defects.
+
+When git tracks a file under the Wiki's folder, `wiki_commit` says which version of the Wiki the run
+was on: `sha`, the commit, and `uncommitted_changes`, true when a file under the Wiki's folder
+differed from that commit or was not in it. Files git ignores and changes elsewhere in the
+repository don't count. When git tracks no file there, as outside a git work tree, in a folder git
+ignores or before the first commit, `wiki_commit` is null. `bench` only reads the repository.
+
+### Summary file
+
+`summary.json` holds the totals of `bench.json` and nothing of the Wiki's text: no Planted Fault,
+sentence, Claim, quote, path or line. Publish it for a Wiki you keep private. `compare` can't read it;
+it needs `bench.json`.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `1`; changes when the format does |
+| `produced_by` | The version that wrote the file and when, [as in the reports](#report-files) |
+| `evaluator_commit` | When `llm-wiki-eval` runs from a git checkout of its source: `sha`, the commit, and `uncommitted_changes`, true when any file of the checkout, such as `pyproject.toml` or `uv.lock`, differed from it or was not in it. Files git ignores don't count. Null for an installed release |
+| `wiki` | The name of the Wiki's folder, not its path |
+| `wiki_commit` | As in `bench.json` |
+| `articles`, `raw_sources` | The number of Articles and of Raw Sources in the Wiki |
+| `options` | The judging `model`, the `extraction_model`, `seeds`, `faults_per_type`, the `retrieval` modes, and whether a `labels` and a `contradictions` file were given |
+| `runs` | For each retrieval mode: `scores`, which give for each Planted Fault type `planted`, `caught`, `recall`, `false_alarms` and `precision`; and `clean`, which gives the `claims`, the `flagged_claims` and the `false_alarms` of each type of Finding on the Unmodified Copy |
 
 ### Outcome of a Planted Fault
 

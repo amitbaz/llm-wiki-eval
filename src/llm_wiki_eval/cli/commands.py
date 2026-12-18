@@ -36,6 +36,7 @@ from llm_wiki_eval.bench import (
     score_baseline,
     score_clean,
     score_judge,
+    summarize,
     unverified_contradictions,
     unverified_labels,
 )
@@ -60,6 +61,7 @@ from llm_wiki_eval.cli.wording import mode_name
 from llm_wiki_eval.core import (
     LLM,
     FindingsDocument,
+    GitCommit,
     LLMCall,
     LLMUsage,
     ProducedBy,
@@ -86,6 +88,7 @@ from llm_wiki_eval.wiki import (
     UnreadableWikiFileError,
     Wiki,
     load_wiki,
+    wiki_commit,
 )
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
@@ -581,10 +584,11 @@ def bench(
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
 
     A corrupted copy per seed and one unmodified copy are checked for Structural Defects and judged,
-    once per retrieval mode. Writes `bench.json`, `answer-key.json` and the reports on all copies,
-    as `<mode>/corrupted` and `<mode>/clean`; with several seeds, the first is
-    `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
-    embeddings are kept in the user cache directory, where any run finds them.
+    once per retrieval mode. Writes `bench.json`, with the Wiki's git commit when it has one, its
+    totals in `summary.json`, which holds no text or path of the Wiki and is safe to publish,
+    `answer-key.json` and the reports on all copies, as `<mode>/corrupted` and `<mode>/clean`;
+    with several seeds, the first is `<mode>/seed-<seed>/corrupted`. The copies and their keyword
+    index are temporary; embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
     in `evaluate`. The judge's Verdicts are compared with the Labeled Claims in `labels_file`, as in
     `judge_labels`; the file is refused before any LLM call unless all are valid and verified by a
@@ -606,6 +610,8 @@ def bench(
     if not seeds or len(set(seeds)) < len(seeds):
         raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
+    commit = wiki_commit(wiki_root)
+    evaluator_commit = GitCommit.of_evaluator()
     cache = default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
@@ -735,6 +741,7 @@ def bench(
         results = BenchResults(
             produced_by=produced_by,
             wiki=str(wiki_root),
+            wiki_commit=commit,
             model=providers.llm.name,
             extraction_model=providers.extractor.name,
             seeds=tuple(seeds),
@@ -744,7 +751,16 @@ def bench(
         )
         key = corruption.key.model_copy(update={"produced_by": produced_by})
         write_json(key, output_dir / "answer-key.json")
-        write_json(results, output_dir / "bench.json")
+        write_results = partial(
+            _write_bench_results,
+            output_dir=output_dir,
+            wiki=wiki_root.resolve().name,
+            articles=len(wiki.articles),
+            raw_sources=len(wiki.raw_sources),
+            evaluator_commit=evaluator_commit,
+            contradictions=bool(contradictions),
+        )
+        write_results(results)
         if baseline:
             compared = [
                 each.model_copy(
@@ -763,5 +779,28 @@ def bench(
                 for each in runs
             ]
             results = results.model_copy(update={"runs": tuple(compared)})
-            write_json(results, output_dir / "bench.json")
+            write_results(results)
     return results
+
+
+def _write_bench_results(
+    results: BenchResults,
+    *,
+    output_dir: Path,
+    wiki: str,
+    articles: int,
+    raw_sources: int,
+    evaluator_commit: GitCommit | None,
+    contradictions: bool,
+) -> None:
+    """`bench.json`, and its totals in `summary.json`, which holds no text or path of the Wiki."""
+    write_json(results, output_dir / "bench.json")
+    summary = summarize(
+        results,
+        wiki=wiki,
+        articles=articles,
+        raw_sources=raw_sources,
+        evaluator_commit=evaluator_commit,
+        contradictions=contradictions,
+    )
+    write_json(summary, output_dir / "summary.json")

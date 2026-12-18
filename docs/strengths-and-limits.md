@@ -83,9 +83,8 @@ Claim.
 
 The `check` command finds broken links to sources, Articles without one, sources no Article links to,
 and an index that has drifted from the Articles. It calls no LLM and gives the same answer every time.
-It reports [no Findings](../sample/README.md#what-check-reports) on the
-[two unmodified Wikis](../held-out/README.md#what-check-reports). It never reads what an Article says,
-so a wrong number or date is left to `eval`.
+It reports [no Findings](../sample/README.md#what-check-reports) on the two unmodified Wikis. It never
+reads what an Article says, so a wrong number or date is left to `eval`.
 
 ## Known limits
 
@@ -196,10 +195,15 @@ the estimate.
 | Evidence | What it tests | What it can't show |
 | --- | --- | --- |
 | **The [sample](../sample/README.md)**: 33 Articles on five topics | The whole tool, on planted mistakes | Whether it works elsewhere: we improve the tool by looking at this Wiki |
-| **The [Held-out Wiki](../held-out/README.md)**: 36 Articles on five other topics | Whether a gain holds on a Wiki that we don't tune on | Whether it holds on yours: it is one Wiki, made in the same way |
+| **The Held-out Wiki**: 36 Articles on five other topics, in a private repository | Whether a gain holds on a Wiki that we don't tune on | Whether it holds on yours: it is one Wiki, made in the same way. You can't rerun it: see below |
 | **Planted Faults**: about 160 per Wiki | How many known mistakes are found | How many real mistakes are found |
 | **Labeled Claims**: 41 Claims whose right answer a human verified | The judge alone, on Wiki text | How well it catches real mistakes: only 4 of the 41 are unsupported. It caught all 4 |
 | **[RAGTruth](../ragtruth/README.md)**: 200 sentences | The judge alone, on real LLM mistakes | How it does on a Wiki: these are news and web texts, without versions, code or links to sources |
+
+Test Wikis other than the sample are kept in a private repository, so that we can use Wikis whose text
+or sources we may not publish. For them we publish only totals, with the commit of the Wiki they were
+measured on, so you have to trust those numbers: see
+[ADR 0011](adr/0011-test-wikis-live-in-a-private-repository.md).
 
 Each Wiki had one run with the current version, so part of any result is luck. The statements about
 disagreeing sources and the Labeled Claims were proposed by an LLM and verified by a human.

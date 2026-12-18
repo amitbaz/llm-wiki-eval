@@ -3,10 +3,12 @@
 from datetime import UTC, datetime
 from enum import StrEnum
 from importlib.metadata import version
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
+from llm_wiki_eval.core.git import read_git, tracks_files_under
 from llm_wiki_eval.core.providers import LLM, CallLog, Embedder, LLMCall, Providers
 
 __all__ = [
@@ -23,6 +25,7 @@ __all__ = [
     "FindingType",
     "FindingsDocument",
     "FrozenModel",
+    "GitCommit",
     "JointVerdict",
     "JudgedClaim",
     "LLMCall",
@@ -41,6 +44,8 @@ __all__ = [
     "StructuralDefect",
     "UnsupportedClaim",
     "Verdict",
+    "read_git",
+    "tracks_files_under",
 ]
 
 
@@ -329,6 +334,30 @@ class ProducedBy(FrozenModel):
         return cls(
             version=version("llm-wiki-eval"), started_at=datetime.now(UTC).replace(microsecond=0)
         )
+
+
+class GitCommit(FrozenModel):
+    """The git commit a folder was at. Where it is recorded says which files
+    `uncommitted_changes` covers."""
+
+    sha: str
+    uncommitted_changes: bool
+    """Whether a file it covers differed from the commit, or was not in it."""
+
+    @classmethod
+    def of_evaluator(cls) -> "GitCommit | None":
+        """The commit of the git checkout llm-wiki-eval runs from. Its uncommitted changes are any
+        in the checkout, such as in `pyproject.toml` or `uv.lock`, but not files git ignores. None
+        when git tracks no file of the package: an installed release, even one in a virtual
+        environment inside some other repository, or when git can't be run."""
+        package = Path(__file__).parent.parent
+        if not tracks_files_under(package):
+            return None
+        sha = read_git(package, "rev-parse", "--verify", "--quiet", "HEAD")
+        changes = read_git(package, "status", "--porcelain", "--untracked-files=all", "--", ":/")
+        if not sha or changes is None:
+            return None
+        return cls(sha=sha, uncommitted_changes=bool(changes))
 
 
 class FindingsDocument(FrozenModel):

@@ -1,7 +1,9 @@
 """`bench` through the application entry point, with an LLM scripted to catch known faults."""
 
 import json
+import os
 import re
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable
@@ -21,6 +23,7 @@ from fakes import (
     providers_with,
 )
 
+import llm_wiki_eval
 from llm_wiki_eval.bench import Baseline
 from llm_wiki_eval.checks import Estimate
 from llm_wiki_eval.cli import CheckError, bench, main
@@ -1001,3 +1004,228 @@ def test_command_skips_ragas_when_it_is_not_installed(
     assert read(out / "bench.json")["runs"][0]["baseline"] is None
     assert "Ragas" not in printed.out
     assert "Ragas is not installed" in printed.err
+
+
+def git(repository: Path, *args: str) -> str:
+    """Runs git in `repository` without the user's settings, which could ask to sign commits."""
+    env = {
+        "PATH": os.environ["PATH"],
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    done = subprocess.run(
+        ["git", *args], cwd=repository, env=env, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+def committed(folder: Path) -> str:
+    """Makes `folder` a git repository with everything in it committed; gives the commit."""
+    git(folder, "init", "--quiet")
+    git(folder, "add", ".")
+    git(folder, "commit", "--quiet", "-m", "Wiki")
+    return git(folder, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def outside_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps git from finding a repository above the test's folder."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_the_commit_of_a_committed_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_an_article_edited_since_the_commit(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+    article = wiki / "wiki/press/beta.md"
+    article.write_text(BETA + "\nThe press is loud.\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_changes_outside_the_wiki_folder_do_not_count(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(tmp_path)
+    (tmp_path / "notes.md").write_text("Not part of the Wiki.\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_no_commit_for_a_wiki_in_a_folder_git_ignores(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(FILES)
+    (tmp_path / ".gitignore").write_text("my-wiki/\nout/\n", encoding="utf-8")
+    committed(tmp_path)
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] is None
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_files_git_ignores_under_the_wiki_folder_do_not_count(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({**FILES, ".gitignore": ".DS_Store\n"})
+    commit = committed(wiki)
+    (wiki / "wiki/press/.DS_Store").write_text("Finder settings\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_a_file_added_under_the_wiki_folder_since_the_commit(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+    (wiki / "wiki/press/delta.md").write_text("# Delta\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_no_commit_for_a_wiki_outside_git(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    results = run(make_wiki(FILES), tmp_path / "out")
+
+    assert results["wiki_commit"] is None
+
+
+SCORE_TOTALS = ("planted", "caught", "recall", "false_alarms", "precision")
+
+
+def test_writes_a_summary_whose_totals_match_bench_json(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+
+    results = run(
+        make_wiki(FILES),
+        out,
+        SentenceLLM(wrong=("The trays are emptied weekly",)),
+        seeds=(7, 8),
+        retrieval=(RetrievalMode.HYBRID, RetrievalMode.FULL_CONTEXT),
+    )
+
+    summary = read(out / "summary.json")
+    assert summary["schema_version"] == 1
+    assert summary["produced_by"] == results["produced_by"]
+    assert summary["wiki"] == "my-wiki"
+    assert summary["articles"] == 3
+    assert summary["raw_sources"] == 2
+    assert summary["options"] == {
+        "model": results["model"],
+        "extraction_model": results["extraction_model"],
+        "seeds": [7, 8],
+        "faults_per_type": 2,
+        "retrieval": ["hybrid", "full_context"],
+        "labels": False,
+        "contradictions": False,
+    }
+    assert [each["retrieval"] for each in summary["runs"]] == ["hybrid", "full_context"]
+    for totals, scored in zip(summary["runs"], results["runs"], strict=True):
+        assert totals["scores"] == {
+            fault_type: {name: score[name] for name in SCORE_TOTALS}
+            for fault_type, score in scored["scores"].items()
+        }
+        assert totals["clean"] == {
+            "claims": scored["clean"]["claims"],
+            "flagged_claims": scored["clean"]["flagged_claims"],
+            "false_alarms": scored["clean"]["false_alarms"],
+        }
+    assert summary["runs"][0]["clean"]["false_alarms"] == {"unsupported_claim": 1}
+
+
+def sentences_of(article: str) -> list[str]:
+    """Every sentence of an Article, headings and quoted lines included, without Markdown marks."""
+    lines = (line.lstrip("#> -*").strip() for line in article.splitlines())
+    text = " ".join(line for line in lines if line)
+    return [sentence for sentence in re.split(r"(?<=[.:;])\s+", text) if sentence]
+
+
+def test_the_summary_holds_no_text_or_path_of_the_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki, out = make_wiki(FILES), tmp_path / "out"
+    llm = SentenceLLM(wrong=("The trays are emptied weekly", "4,200"))
+
+    results = run(wiki, out, llm, seeds=(7, 8), baseline=FakeBaseline())
+
+    summary = (out / "summary.json").read_text(encoding="utf-8")
+    articles = [text for path, text in FILES.items() if path.startswith("wiki/")]
+    sentences = [sentence for article in articles for sentence in sentences_of(article)]
+    assert len(sentences) > 20
+    faults = answer_key(out)
+    assert len(faults) == 12
+    # What was planted can be a word as short as "is", so it is looked for in its sentence, before
+    # and after. An invented sentence has nothing before.
+    texts = [
+        text
+        for fault in faults
+        for text in (
+            fault["sentence"],
+            fault["sentence"].replace(fault["planted"], fault["original"]),
+        )
+        if text
+    ]
+    assert any(outcome["caught_by"] for outcome in results["runs"][0]["faults"])
+    for text in (*sentences, *texts):
+        assert text not in summary
+    for path in (*FILES, str(wiki), str(tmp_path)):
+        assert path not in summary
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_the_summary_gives_the_commit_of_the_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki, out = make_wiki(FILES), tmp_path / "out"
+    commit = committed(wiki)
+    (wiki / "wiki/press/beta.md").write_text(BETA + "\nThe press is loud.\n", encoding="utf-8")
+
+    run(wiki, out)
+
+    summary = read(out / "summary.json")
+    assert summary["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+def test_the_summary_gives_the_commit_of_the_evaluator_run_from_a_checkout(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    source = Path(llm_wiki_eval.__file__).parent
+    try:
+        sha = git(source, "rev-parse", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("the tests don't run from a git checkout")
+    if not git(source, "ls-files", "--", "."):
+        pytest.skip("the tests don't run from a git checkout")
+    out = tmp_path / "out"
+
+    run(make_wiki(FILES), out)
+
+    commit = read(out / "summary.json")["evaluator_commit"]
+    assert commit["sha"] == sha
+    # Anywhere in the checkout, as in uv.lock, but not in files git ignores.
+    changes = git(source, "status", "--porcelain", "--untracked-files=all", "--", ":/")
+    assert commit["uncommitted_changes"] == bool(changes)
