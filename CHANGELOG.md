@@ -31,6 +31,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   sure labels sampled and rejected, and `judge-results.md` and the printed summary say "Agent Labels,
   not checked by a person". A file whose spot check is unfinished or failed is refused with the
   reason ([#118](https://github.com/amitbaz/llm-wiki-eval/issues/118)).
+- The review page of the `label-claims` skill has a spot-check mode: it shows every unsure label and
+  20 sure labels drawn at random with a recorded seed, and applying the review records the round and
+  its rejections in the labels file. After more than 2 rejections, the next review draws 20 more
+  ([#117](https://github.com/amitbaz/llm-wiki-eval/issues/117)).
 
 ### Changed
 
