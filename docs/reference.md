@@ -267,7 +267,7 @@ Defects.
 
 When git tracks a file under the Wiki's folder, `wiki_commit` says which version of the Wiki the run
 was on: `sha`, the commit, and `uncommitted_changes`, true when a file under the Wiki's folder
-differed from that commit or was not in it, files git ignores included. Changes elsewhere in the
+differed from that commit or was not in it. Files git ignores and changes elsewhere in the
 repository don't count. When git tracks no file there, as outside a git work tree, in a folder git
 ignores or before the first commit, `wiki_commit` is null. `bench` only reads the repository.
 

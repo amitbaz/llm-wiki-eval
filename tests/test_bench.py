@@ -1084,13 +1084,25 @@ def test_records_no_commit_for_a_wiki_in_a_folder_git_ignores(
 
 
 @pytest.mark.usefixtures("outside_git")
-def test_records_a_file_git_ignores_under_the_wiki_folder(
+def test_files_git_ignores_under_the_wiki_folder_do_not_count(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
-    wiki = make_wiki({**FILES, ".gitignore": "drafts/\n"})
+    wiki = make_wiki({**FILES, ".gitignore": ".DS_Store\n"})
     commit = committed(wiki)
-    (wiki / "wiki/press/drafts").mkdir()
-    (wiki / "wiki/press/drafts/delta.md").write_text("# Delta\n", encoding="utf-8")
+    (wiki / "wiki/press/.DS_Store").write_text("Finder settings\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_a_file_added_under_the_wiki_folder_since_the_commit(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+    (wiki / "wiki/press/delta.md").write_text("# Delta\n", encoding="utf-8")
 
     results = run(wiki, tmp_path / "out")
 
