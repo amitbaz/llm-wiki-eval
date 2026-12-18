@@ -170,7 +170,7 @@ documents. If we publish that for even two Wikis, we give users something these 
 | Evidence with every Finding about a Claim | Users can overrule the judge | [How it works](../how-it-works.md#two-kinds-of-checks) | **Met** | None |
 | Says what it didn't judge | Silence looks like approval | [Every sentence is accounted for](../how-it-works.md#every-sentence-is-accounted-for) | **Mostly met** | Table rows and lost conditions |
 | Finds known mistakes | The minimum | 150 and 152 of 159; 156 of 161 ([results](../results/README.md)) | **Met, for planted ones** | None |
-| Changes are tested fairly | Stops us fooling ourselves | [ADR 0009](../adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md), [log of uses](../../held-out/USES.md), `compare` | **Met** | None |
+| Changes are tested fairly | Stops us fooling ourselves | [ADR 0009](../adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md), log of uses (now in the private test repository), `compare` | **Met** | None |
 | Findings are usually right | False alarms cost time and trust | 131 of 1279 Claims flagged, none checked | **Not met** | Work item 1 |
 | Passed Claims are usually right | A clean report invites trust | 1148 unflagged Claims, none checked as a sample | **Not met** | Work item 2 |
 | Judge tested on real mistakes in Wikis | Planted ones are easier | 4 of 4 caught: the true rate could be 51% to 100% | **Not met** | Work item 3 |

@@ -136,9 +136,11 @@ Each guide covers one task or topic:
 | Understand how Claims are judged and scored | [How it works](docs/how-it-works.md) |
 
 Design decisions are in the [architecture decision records (ADRs)](docs/adr). The
-[sample wiki README](sample/README.md) describes the sample wiki. The
-[Held-out Wiki README](held-out/README.md) describes the second test wiki, which we never tune the tool
-on, so it shows whether an improvement also holds on other wikis.
+[sample wiki README](sample/README.md) describes the sample wiki. We also measure the tool on a
+Held-out Wiki, which we never tune it on, so it shows whether an improvement also holds on other wikis.
+Test wikis like it are kept in a private repository, so that we can use wikis whose text we may not
+publish. We publish only their totals, so you can't rerun those numbers yourself; see
+[ADR 0011](docs/adr/0011-test-wikis-live-in-a-private-repository.md).
 
 ## Author and credits
 

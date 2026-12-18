@@ -61,16 +61,18 @@ A `bench` run costs dollars and its result is recorded, so find problems before 
 
 ## Use the Held-out Wiki
 
-We tune the evaluator on the [sample](sample/README.md), and check finished changes on the
-[Held-out Wiki](held-out/README.md). It shows whether an improvement holds on other Wikis only as long as
-nobody tunes on it, so:
+We tune the evaluator on the [sample](sample/README.md), and check finished changes on a Held-out Wiki.
+The Held-out Wikis, with their labels and their logs of uses, are in the private repository
+`amitbaz/llm-wiki-eval-testbeds`, because their text may not be published here: see
+[ADR 0011](docs/adr/0011-test-wikis-live-in-a-private-repository.md). A Held-out Wiki shows whether an
+improvement holds on other Wikis only as long as nobody tunes on it, so for each one:
 
 1. **Never tune on it.** Adjust prompts, models and settings on the sample. Run the Held-out Wiki once
    the change is finished.
 2. **Never fix its individual misses.** Don't write a fix for a Planted Fault it missed or a false alarm
    it raised, and don't correct its Articles. Look for the same weakness in the sample instead.
-3. **Log every use** in [held-out/USES.md](held-out/USES.md): the date, the version, the result and the
-   decision. Include runs that failed or changed nothing.
+3. **Log every use** in the `USES.md` beside the Wiki in the private repository: the date, the version,
+   the result and the decision. Include runs that failed or changed nothing.
 
 A good result is a warning light that stayed off, not proof. Keeping or dropping changes by this result
 is also mild tuning, which is why the log matters. See
@@ -127,11 +129,20 @@ The published numbers must describe the code that users install. Measuring every
    ```sh
    uv run llm-wiki-eval bench sample --seed 0 --faults-per-type 50 --concurrency 16 --labels sample/labels.json --contradictions sample/contradictions.json --output release-sample
    uv run llm-wiki-eval labels judge --ragtruth ragtruth/selection.json --output release-ragtruth
-   uv run llm-wiki-eval bench held-out --seed 0 --faults-per-type 50 --concurrency 16 --labels held-out/labels.json --contradictions held-out/contradictions.json --output release-held-out
    ```
 
-3. Log a Held-out run in [held-out/USES.md](held-out/USES.md), as
+   For the Held-out Wiki, clone the private repository beside this one, with no uncommitted changes, and
+   run `bench` on it from here:
+
+   ```sh
+   git clone git@github.com:amitbaz/llm-wiki-eval-testbeds.git ../llm-wiki-eval-testbeds
+   uv run llm-wiki-eval bench ../llm-wiki-eval-testbeds/held-out --seed 0 --faults-per-type 50 --concurrency 16 --labels ../llm-wiki-eval-testbeds/held-out/labels.json --contradictions ../llm-wiki-eval-testbeds/held-out/contradictions.json --output release-held-out
+   ```
+
+3. Log a Held-out run in the `USES.md` beside the Wiki in the private repository, as
    [its rules](#use-the-held-out-wiki) say.
 4. Record the results in [docs/results/](docs/results/README.md) with the commit you measured, and
-   update the numbers in the README and `docs/strengths-and-limits.md`.
+   update the numbers in the README and `docs/strengths-and-limits.md`. For the Held-out Wiki, copy only
+   `release-held-out/summary.json`, never `bench.json` or the reports, and check that its `wiki_commit`
+   has `uncommitted_changes` set to false.
 5. If extraction, search or judging changes again before the release, measure again.

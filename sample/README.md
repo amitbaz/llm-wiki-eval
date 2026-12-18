@@ -13,9 +13,11 @@ This is the public sample Wiki, which anyone can run `llm-wiki-eval` on, and whi
 
 17 Articles link to more than two Raw Sources.
 
-We tune the evaluator on this Wiki. The [Held-out Wiki](../held-out/README.md), about different topics,
-checks that improvements hold elsewhere: see
-[ADR 0009](../docs/adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md).
+We tune the evaluator on this Wiki. A Held-out Wiki, about different topics, checks that improvements
+hold elsewhere: see [ADR 0009](../docs/adr/0009-tune-on-the-sample-check-on-a-held-out-wiki.md). It is
+kept in a private repository, because test Wikis may hold text we can't publish: see
+[ADR 0011](../docs/adr/0011-test-wikis-live-in-a-private-repository.md). This Wiki stays public so that
+you can try the tool on it.
 
 ## Raw Sources
 

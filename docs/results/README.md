@@ -21,13 +21,17 @@ There are five sets of runs:
 - **[Older runs on 6 Articles](#older-runs-on-6-articles)** are kept for the checked Findings and the
   comparison with Ragas. Don't compare their numbers with the others.
 
-Runs on a private Wiki publish only `summary.json`, which every `bench` run writes beside `bench.json`.
-It holds the totals: for each retrieval mode and Planted Fault type, the faults planted and caught,
-recall, false alarms and precision, and for the unmodified copy the Claims, the flagged Claims and the
-false alarms of each type. It also names the evaluator's version and commit, the Wiki's folder and
-commit, and the options. It holds no Planted Fault, sentence, Claim, quote, path or line of the Wiki,
-so you can't rerun or check such a run; you have to trust its totals. Its fields are in the
-[reference](../reference.md#summary-file).
+Test Wikis other than the sample, such as the Held-out Wiki, are in a private repository
+([ADR 0011](../adr/0011-test-wikis-live-in-a-private-repository.md)). Runs on a private Wiki publish
+only `summary.json`, which every `bench` run writes beside `bench.json`. It holds the totals: for each
+retrieval mode and Planted Fault type, the faults planted and caught, recall, false alarms and
+precision, and for the unmodified copy the Claims, the flagged Claims and the false alarms of each
+type. It also names the evaluator's version and commit, the Wiki's folder and its commit in the
+private repository, which says which version of the Wiki a number describes, and the options. It
+holds no Planted Fault, sentence, Claim, quote, path or line of the Wiki, so you can't rerun or check
+such a run; you have to trust its totals. Its fields are in the
+[reference](../reference.md#summary-file). The runs on the Held-out Wiki below were recorded before
+it moved, so their full results are here.
 
 ## Two fixes to the extraction
 
@@ -178,7 +182,7 @@ every doubtful quote counted as replaced: the faults caught stayed the same.
 ## The starting point of the Benchmark
 
 Three runs of the evaluator at commit `ed9dcab`, before any change meant to improve it: two on the
-[sample](../../sample/README.md), one on the [Held-out Wiki](../../held-out/README.md). The two sample runs
+[sample](../../sample/README.md), one on the Held-out Wiki, which is now private. The two sample runs
 are identical, to show how much results vary when nothing has changed.
 
 [The new extraction](#the-new-extraction) is compared with these runs. Compare later changes with
