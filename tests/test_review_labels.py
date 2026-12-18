@@ -557,3 +557,46 @@ def test_open_says_when_the_spot_check_needs_nothing_more(
 
     assert run(monkeypatch, "open", wiki, labels_file, "--no-browser") == 0
     assert "nothing to review in the spot check" in capsys.readouterr().out
+
+
+def append_labels(labels_file: Path, *labels: dict[str, Any]) -> None:
+    document = json.loads(labels_file.read_text())
+    document["labels"] += labels
+    labels_file.write_text(json.dumps(document))
+
+
+def test_sure_labels_added_after_a_passed_spot_check_are_sampled_in_another_round(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=25)
+    first = review_of(wiki, labels_file)
+    submit(first, lambda claim: APPROVED)
+    apply_review(labels_file)
+    append_labels(labels_file, *(proposed(claim=f"Added {n}.") for n in range(30)))
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "sure labels changed or were added since round 1" in capsys.readouterr().out
+    again = review_of(wiki, labels_file)
+    assert len(shown(again)) == 20
+    assert not set(shown(again)) & set(shown(first))
+
+    submit(again, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "spot check passed: 0 of 40 sampled sure labels rejected" in capsys.readouterr().out
+
+
+def test_sure_labels_added_while_the_review_is_open_need_another_round(
+    wiki: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels_file = spot_checked(tmp_path / "labels.json", sure=25)
+    review = review_of(wiki, labels_file)
+    append_labels(labels_file, proposed(claim="Added late."))
+
+    submit(review, lambda claim: APPROVED)
+    apply_review(labels_file)
+
+    assert cli(["labels", "validate", str(wiki), str(labels_file)]) == 0
+    assert "sure labels changed or were added since round 1" in capsys.readouterr().out
+    assert "Added late." in shown(review_of(wiki, labels_file))

@@ -1,7 +1,9 @@
 """Labeled Claims: Verdicts an agent proposed and a human verified, with verbatim evidence."""
 
+import hashlib
+import json
 import random
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
@@ -59,6 +61,9 @@ class SpotCheckRound(EntriesModel):
     sampled: Annotated[tuple[int, ...], Field(min_length=1)]
     """Positions in `labels` of the sampled sure labels."""
     rejected: Annotated[int, Field(ge=0)]
+    pool: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    """The `spot_check_pool` of the sure labels this and earlier rounds left unsampled, when the
+    sample was drawn: those the round vouches for as Agent Labels."""
 
 
 class SpotCheck(EntriesModel):
@@ -126,22 +131,22 @@ class SpotCheckStatus:
 
 def spot_check_status(document: LabelsDocument) -> SpotCheckStatus:
     """The spot check passes when a human verified every unsure label, each round sampled
-    `SPOT_CHECK_SAMPLE_SIZE` sure labels not sampled before (all that remained, if fewer), the
-    latest round rejected at most `SPOT_CHECK_MAX_REJECTED`, and a human has since approved every
-    label rejected in a round: a sampled label not verified by a human counts as rejected, and a
-    label a person rejected never counts as an Agent Label. `document` comes from `read_labels`."""
+    `SPOT_CHECK_SAMPLE_SIZE` sure labels not sampled before (all that remained, if fewer), a human
+    has approved every label rejected in a round, and no round is due (see
+    `spot_check_round_due`). A sampled label not verified by a human counts as rejected, so a label
+    a person rejected never counts as an Agent Label. `document` comes from `read_labels`."""
     missing = [
         f"labels[{index}] is unsure and not verified by a human"
         for index, label in enumerate(document.labels)
         if label.unsure and label.verified_by != HUMAN
     ]
     rounds = document.spot_check.rounds if document.spot_check else ()
-    remaining = len(_sure_labels(document))
     for number, each in enumerate(rounds, start=1):
-        needed = min(SPOT_CHECK_SAMPLE_SIZE, remaining)
-        if len(each.sampled) != needed:
-            missing.append(f"round {number} sampled {len(each.sampled)} sure labels, not {needed}")
-        remaining -= len(each.sampled)
+        if len(each.sampled) < SPOT_CHECK_SAMPLE_SIZE and each.pool != _EMPTY_POOL:
+            missing.append(
+                f"round {number} sampled {len(each.sampled)} sure labels, fewer than "
+                f"{SPOT_CHECK_SAMPLE_SIZE}, yet left others unsampled"
+            )
         missing += [
             f"labels[{index}] was rejected in round {number} and not yet approved by a human"
             for index in each.sampled
@@ -149,19 +154,58 @@ def spot_check_status(document: LabelsDocument) -> SpotCheckStatus:
         ]
     if document.spot_check is None:
         missing.append("no spot check")
-    elif not rounds:
-        if remaining:
-            missing.append("no round sampled yet")
-    elif rounds[-1].rejected > SPOT_CHECK_MAX_REJECTED:
-        missing.append(
-            f"round {len(rounds)} rejected {rounds[-1].rejected} of {len(rounds[-1].sampled)}, "
-            f"more than {SPOT_CHECK_MAX_REJECTED}: sample another round"
-        )
+    elif due := _round_due(document):
+        missing.append(due)
     return SpotCheckStatus(
         missing=tuple(missing),
         sampled=sum(len(each.sampled) for each in rounds),
         rejected=sum(each.rejected for each in rounds),
     )
+
+
+def spot_check_round_due(document: LabelsDocument) -> bool:
+    """Whether the spot check needs another round, of sure labels not sampled before: while there
+    are any, when no round has sampled them yet, the latest round rejected more than
+    `SPOT_CHECK_MAX_REJECTED`, or they changed since the latest round, or more were added.
+    `document` comes from `read_labels` and has a spot check."""
+    return _round_due(document) is not None
+
+
+def spot_check_pool(labels: Sequence[LabeledClaim], sampled: Collection[int]) -> str:
+    """A digest of the sure labels not in `sampled`, by position and content, whoever verified
+    them: what a round records as its `pool`, so that a later change to them shows."""
+    pool = [
+        [index, label.model_dump(mode="json", exclude={"verified_by"})]
+        for index, label in enumerate(labels)
+        if not label.unsure and index not in sampled
+    ]
+    return hashlib.sha256(json.dumps(pool, sort_keys=True).encode()).hexdigest()
+
+
+_EMPTY_POOL = spot_check_pool((), ())
+
+
+def _round_due(document: LabelsDocument) -> str | None:
+    """Why the spot check needs another round; None when it needs none."""
+    assert document.spot_check is not None
+    rounds = document.spot_check.rounds
+    sampled = {index for each in rounds for index in each.sampled}
+    if not _unsampled_sure_labels(document, sampled):
+        return None
+    if not rounds:
+        return "no round sampled yet"
+    latest = rounds[-1]
+    if latest.rejected > SPOT_CHECK_MAX_REJECTED:
+        return (
+            f"round {len(rounds)} rejected {latest.rejected} of {len(latest.sampled)}, "
+            f"more than {SPOT_CHECK_MAX_REJECTED}: sample another round"
+        )
+    if latest.pool != spot_check_pool(document.labels, sampled):
+        return (
+            f"sure labels changed or were added since round {len(rounds)}: open the review for "
+            "another round"
+        )
+    return None
 
 
 def next_sample(document: LabelsDocument) -> tuple[int, ...]:
@@ -172,7 +216,7 @@ def next_sample(document: LabelsDocument) -> tuple[int, ...]:
         raise ValueError("the labels file has no spot check, so no seed to sample with")
     rounds = document.spot_check.rounds
     sampled = {index for each in rounds for index in each.sampled}
-    remaining = [index for index in _sure_labels(document) if index not in sampled]
+    remaining = _unsampled_sure_labels(document, sampled)
     draw = random.Random(f"{document.spot_check.seed}/{len(rounds)}")
     return tuple(sorted(draw.sample(remaining, min(SPOT_CHECK_SAMPLE_SIZE, len(remaining)))))
 
@@ -203,8 +247,12 @@ def count_labels(document: LabelsDocument) -> LabelCounts:
     )
 
 
-def _sure_labels(document: LabelsDocument) -> list[int]:
-    return [index for index, label in enumerate(document.labels) if not label.unsure]
+def _unsampled_sure_labels(document: LabelsDocument, sampled: Collection[int]) -> list[int]:
+    return [
+        index
+        for index, label in enumerate(document.labels)
+        if not label.unsure and index not in sampled
+    ]
 
 
 def _problems(label: LabeledClaim, wiki: Wiki) -> Iterator[str]:
@@ -225,18 +273,16 @@ def _spot_check_problems(spot_check: SpotCheck, labels: tuple[LabeledClaim, ...]
     sampled_before: set[int] = set()
     for number, each in enumerate(spot_check.rounds):
         field = f"spot_check.rounds[{number}]"
-        if number and spot_check.rounds[number - 1].rejected <= SPOT_CHECK_MAX_REJECTED:
-            yield (
-                f"{field}: the round before rejected at most {SPOT_CHECK_MAX_REJECTED}, "
-                "so it ended the spot check"
-            )
         if len(each.sampled) > SPOT_CHECK_SAMPLE_SIZE:
             yield f"{field}.sampled: {len(each.sampled)} labels, more than {SPOT_CHECK_SAMPLE_SIZE}"
         for index in each.sampled:
             if not 0 <= index < len(labels):
                 yield f"{field}.sampled: {index} is not a label"
             elif labels[index].unsure:
-                yield f"{field}.sampled: labels[{index}] is unsure, so it cannot be sampled"
+                yield (
+                    f"{field}.sampled: labels[{index}] is unsure, but a sampled label must stay "
+                    "sure: remove its unsure and give the doubt in its reason instead"
+                )
             elif index in sampled_before:
                 yield f"{field}.sampled: labels[{index}] was sampled before"
             sampled_before.add(index)

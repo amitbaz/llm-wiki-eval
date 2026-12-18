@@ -11,7 +11,9 @@ the approved ones.
 A labels file with a `spot_check` record, or one opened with `--spot-check` (which records a random
 seed), is spot-checked instead: the page shows every unsure label, every sampled label still
 rejected, and, while a round is due, the sure labels the seed samples for it. `apply` then also
-records the round and how many of its sample the human rejected.
+records the round, how many of its sample the human rejected, and the sure labels it left
+unsampled as they were when it was drawn, so that labels added or changed later need another
+round.
 """
 
 import argparse
@@ -33,6 +35,8 @@ from llm_wiki_eval.bench import (
     next_sample,
     read_contradictions,
     read_labels,
+    spot_check_pool,
+    spot_check_round_due,
 )
 from llm_wiki_eval.wiki import Layout, UnreadableWikiFileError, Wiki, load_wiki
 
@@ -117,6 +121,9 @@ class Review:
         self.kind = kind_of(document)
         self.sample: tuple[int, ...] = ()
         """Positions of the sure labels this round of the spot check samples."""
+        self.pool = ""
+        """The `pool` this round records: of the sure labels it leaves unsampled, as they were
+        when it was drawn."""
         self.round = 0
         """How many rounds of the spot check the file records already."""
         self.shown_because: list[str | None] = []
@@ -154,8 +161,10 @@ class Review:
         rounds = document["spot_check"]["rounds"]
         sampled_before = {index for each in rounds for index in each["sampled"]}
         self.round = len(rounds)
-        if not rounds or rounds[-1]["rejected"] > SPOT_CHECK_MAX_REJECTED:
-            self.sample = next_sample(read_labels(self._file, self._wiki))
+        checked = read_labels(self._file, self._wiki)
+        if spot_check_round_due(checked):
+            self.sample = next_sample(checked)
+            self.pool = spot_check_pool(checked.labels, sampled_before | set(self.sample))
         shown: list[tuple[int, str]] = []
         for index, label in enumerate(labels):
             if index in self.sample:
@@ -261,7 +270,11 @@ class Review:
                 f"{self.kind.plural}_file": self._file.name,
             }
             if self.spot_check:
-                saved["spot_check"] = {"round": self.round, "sampled": list(self.sample)}
+                saved["spot_check"] = {
+                    "round": self.round,
+                    "sampled": list(self.sample),
+                    "pool": self.pool,
+                }
             write_json(self.path, saved | {"reviews": entries})
             self._complete = submit
 
@@ -411,7 +424,7 @@ def record_round(document: Json, review: Json) -> str:
         for entry in review["reviews"]
         if entry.get("shown_because") == SAMPLE
     )
-    rounds.append({"sampled": sampled, "rejected": rejected})
+    rounds.append({"sampled": sampled, "rejected": rejected, "pool": review["spot_check"]["pool"]})
     said = f"Spot check round {len(rounds)}: {rejected} of {len(sampled)} sampled sure labels "
     if rejected > SPOT_CHECK_MAX_REJECTED:
         return said + (

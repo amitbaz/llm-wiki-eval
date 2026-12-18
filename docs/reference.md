@@ -401,8 +401,8 @@ before. Fields of a label:
 "spot_check": {
   "seed": 7,
   "rounds": [
-    { "sampled": [0, 3, 4, 9], "rejected": 3 },
-    { "sampled": [1, 2, 5, 8], "rejected": 0 }
+    { "sampled": [0, 3, 4, 9], "rejected": 3, "pool": "5d1f…" },
+    { "sampled": [1, 2, 5, 8], "rejected": 0, "pool": "a07c…" }
   ]
 }
 ```
@@ -413,14 +413,19 @@ before. Fields of a label:
 | `rounds` | One entry per round, oldest first; may be empty before the first |
 | `rounds[].sampled` | The positions in `labels` of the sure labels sampled, counted from 0: 20, or all not sampled before if fewer remain |
 | `rounds[].rejected` | How many of them the person rejected |
+| `rounds[].pool` | A SHA-256 digest, in 64 lowercase hex digits, of the sure labels this and earlier rounds left unsampled, by position and content (all but `verified_by`), as they were when the sample was drawn. They are the labels the round vouches for as Agent Labels |
+
+Rounds store positions in `labels`, so once a spot check has started, labels may only be appended at
+the end: never reorder, insert or remove them.
 
 `labels validate` refuses a record with a position that is not a label, an unsure label in a sample, a
-label sampled twice, a round of more than 20, more rejected than sampled, or a round after one with at
-most 2 rejected. It says whether the spot check passed: it passes when a person verified every unsure
-label, the latest round rejected at most 2 of its sample, and a person has since approved every label
+label sampled twice, a round of more than 20, more rejected than sampled, or a round without a valid
+`pool`. It says whether the spot check passed: it passes when a person verified every unsure label,
+the latest round rejected at most 2 of its sample, no sure label left unsampled was added or changed
+since the latest round (its `pool` still matches), and a person has since approved every label
 rejected in any round. A sampled label not verified by a person counts as rejected, so a label a
-person rejected never counts as an Agent Label. With more than 2 rejected, the next round samples
-sure labels not sampled before.
+person rejected never counts as an Agent Label. With more than 2 rejected, or once sure labels are
+added or changed, the next round samples sure labels not sampled before.
 
 `labels judge` and `bench --labels` accept a file whose labels a person all verified, or whose spot
 check passed; the labels no person verified then count as Agent Labels. They refuse any other file,

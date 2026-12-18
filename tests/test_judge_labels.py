@@ -9,6 +9,7 @@ import anthropic
 import pytest
 from conftest import MakeWiki, recorded_run, tree_hash
 from fakes import CONTRADICTED, NOT_FOUND, FakeLLM, providers_with
+from test_labels import with_pools
 
 from llm_wiki_eval.cli import main
 from llm_wiki_eval.cli.providers import ProviderError
@@ -457,8 +458,9 @@ def agent_labels(*, rejected: int = 1) -> tuple[tuple[dict[str, Any], ...], dict
         for number in range(22)
     )
     unsure = CONTRADICTED_LABEL | {"unsure": "The guides may describe another press."}
-    spot_check = {"seed": 7, "rounds": [{"sampled": list(range(20)), "rejected": rejected}]}
-    return (*sure, unsure), spot_check
+    labels = (*sure, unsure)
+    rounds = with_pools(labels, [{"sampled": list(range(20)), "rejected": rejected}])
+    return labels, {"seed": 7, "rounds": rounds}
 
 
 def test_accepts_agent_labels_whose_spot_check_passed_and_counts_them_apart(

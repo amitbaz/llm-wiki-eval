@@ -50,6 +50,8 @@ from llm_wiki_eval.bench.labels import (
     count_labels,
     next_sample,
     read_labels,
+    spot_check_pool,
+    spot_check_round_due,
     spot_check_status,
     unverified_labels,
 )
@@ -128,6 +130,8 @@ __all__ = [
     "score_baseline",
     "score_clean",
     "score_judge",
+    "spot_check_pool",
+    "spot_check_round_due",
     "spot_check_status",
     "summarize",
     "unverified_contradictions",
