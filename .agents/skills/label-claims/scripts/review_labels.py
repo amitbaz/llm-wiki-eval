@@ -418,6 +418,12 @@ def record_round(document: Json, review: Json) -> str:
             f"rejected, more than {SPOT_CHECK_MAX_REJECTED}: once the rejected labels are fixed "
             "or defended, open the review again for another round."
         )
+    if rejected:
+        return said + (
+            f"rejected, at most {SPOT_CHECK_MAX_REJECTED}: no more rounds are needed, but the "
+            "spot check passes only once a person approves the rejected labels: fix or defend "
+            "them, then open the review again."
+        )
     return said + f"rejected, at most {SPOT_CHECK_MAX_REJECTED}: no more rounds are needed."
 
 

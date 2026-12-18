@@ -409,7 +409,9 @@ def test_applied_spot_check_records_the_round_and_verifies_the_approved(
     assert by_claim["Unsure 0."] == "human"
     assert [by_claim[claim] for claim in sample].count("human") == 18
     assert all(by_claim[claim] is None for claim in wrong)
-    assert "2 of 20 sampled sure labels rejected" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "2 of 20 sampled sure labels rejected" in output
+    assert "passes only once a person approves the rejected labels" in output
 
 
 def test_applying_a_spot_check_twice_records_its_round_once(wiki: Path, tmp_path: Path) -> None:

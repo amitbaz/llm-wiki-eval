@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "labels": [
+    {
+      "claim": "The harbour opened in 1931.",
+      "article": "pages/harbour.md",
+      "article_quote": "The harbour opened in 1931.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The harbour opened in 1931."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "The harbour's lighthouse is 24 metres tall.",
+      "article": "pages/harbour.md",
+      "article_quote": "Its lighthouse is 24 metres tall.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "Stated in the survey.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "The lighthouse stands 24 metres tall."
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "The harbour has 140 berths in 2026.",
+      "article": "pages/harbour.md",
+      "article_quote": "In 2026 the harbour has 140 berths.",
+      "comparative": false,
+      "verdict": "not_found",
+      "reason": "The survey counts berths only as of 2024.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "As of 2024 there are 120 berths."
+        }
+      ],
+      "unsure": "The survey's 120 berths are for 2024; it is unclear whether that should count against a 2026 figure.",
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    },
+    {
+      "claim": "Stays under two hours at the harbour are free.",
+      "article": "pages/harbour.md",
+      "article_quote": "Stays under two hours are free.",
+      "comparative": false,
+      "verdict": "supported",
+      "reason": "The survey covers stays under two hours.",
+      "evidence": [
+        {
+          "raw_source": "sources/survey-2024.md",
+          "quote": "including those under two hours"
+        }
+      ],
+      "proposed_by": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "agent": "claude-code"
+      },
+      "verified_by": null
+    }
+  ],
+  "spot_check": {
+    "seed": 424242,
+    "rounds": []
+  }
+}

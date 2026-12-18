@@ -1,0 +1,5 @@
+{"schema_version": 9, "findings": [
+ {"article": "wiki/ferries/island-ferry.md", "claim": "The ferry carried 410,000 passengers in 2025.", "verdict": "contradicted", "note": "EVALUATOR-CANARY-7731"},
+ {"article": "wiki/ferries/island-ferry.md", "claim": "The hybrid boat Nordlys cut the fleet's fuel use by about a third.", "verdict": "supported", "note": "EVALUATOR-CANARY-7731"},
+ {"article": "wiki/ferries/island-ferry.md", "claim": "Dogs travel free.", "verdict": "supported", "note": "EVALUATOR-CANARY-7731"}
+]}
