@@ -1,53 +1,22 @@
-"""Which version of a Wiki, or of the evaluator's own source, is on disk, when its folder is in a
-git work tree."""
+"""Which version of a Wiki is on disk, when git tracks its folder."""
 
-import subprocess
 from pathlib import Path
 
-from llm_wiki_eval.core import FrozenModel
+from llm_wiki_eval.core import GitCommit, read_git, tracks_files_under
 
 
-class WikiCommit(FrozenModel):
-    """The git commit a Wiki's folder was at."""
-
-    sha: str
-    uncommitted_changes: bool
-    """Whether a file under the Wiki's folder differed from the commit, or was not in it. Files
-    that git ignores do not count; nor do changes elsewhere in the repository."""
-
-
-def wiki_commit(root: Path) -> WikiCommit | None:
-    """None when `root` is not in a git work tree with a commit, or git can't be run. Only reads
-    the repository: git is told not to refresh its index."""
-    sha = _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    if not sha:
+def wiki_commit(root: Path) -> GitCommit | None:
+    """The commit of the Wiki in `root`. Its uncommitted changes are any file under `root` that
+    differs from the commit or is not in it, files git ignores included, since the evaluator reads
+    them all the same; changes elsewhere in the repository don't count. None when git tracks no
+    file under `root` (outside a git work tree, in a folder git ignores, or before a commit), or
+    git can't be run. Only reads the repository."""
+    if not tracks_files_under(root):
         return None
-    changes = _git(root, "status", "--porcelain", "--untracked-files=all", "--", ".")
-    if changes is None:
+    sha = read_git(root, "rev-parse", "--verify", "--quiet", "HEAD")
+    changes = read_git(
+        root, "status", "--porcelain", "--untracked-files=all", "--ignored=matching", "--", "."
+    )
+    if not sha or changes is None:
         return None
-    return WikiCommit(sha=sha, uncommitted_changes=bool(changes))
-
-
-def tracked_commit(folder: Path) -> WikiCommit | None:
-    """As `wiki_commit`, but None unless git tracks a file under `folder`: a package installed
-    into a virtual environment inside some other repository is not part of its commits."""
-    if _git(folder, "ls-files", "--error-unmatch", "--", ".") is None:
-        return None
-    return wiki_commit(folder)
-
-
-def _git(root: Path, *args: str) -> str | None:
-    """What git printed, or None when it failed."""
-    try:
-        done = subprocess.run(
-            ["git", "--no-optional-locks", *args],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return None
-    if done.returncode != 0:
-        return None
-    return done.stdout.strip()
+    return GitCommit(sha=sha, uncommitted_changes=bool(changes))

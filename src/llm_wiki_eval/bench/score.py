@@ -15,6 +15,7 @@ from llm_wiki_eval.core import (
     Finding,
     FindingsDocument,
     FrozenModel,
+    GitCommit,
     LLMUsage,
     MisattributedClaim,
     ProducedBy,
@@ -23,7 +24,7 @@ from llm_wiki_eval.core import (
     StructuralDefect,
     UnsupportedClaim,
 )
-from llm_wiki_eval.wiki import Wiki, WikiCommit
+from llm_wiki_eval.wiki import Wiki
 
 
 class Detection(StrEnum):
@@ -150,9 +151,9 @@ class BenchResults(FrozenModel):
     produced_by: ProducedBy | None = None
     """None only in a file of schema version 2, from before this was recorded."""
     wiki: str
-    wiki_commit: WikiCommit | None = None
-    """None when the Wiki's folder was not in a git work tree with a commit, or in a file from
-    before this was recorded."""
+    wiki_commit: GitCommit | None = None
+    """None when git tracked no file under the Wiki's folder. Files from before this was added,
+    including early ones of schema version 3, load with None."""
     model: str
     """The LLM that judged the Claims."""
     extraction_model: str | None = None

@@ -25,9 +25,10 @@ Test Wikis other than the sample, such as the Held-out Wiki, are in a private re
 ([ADR 0011](../adr/0011-test-wikis-live-in-a-private-repository.md)). Runs on a private Wiki publish
 only `summary.json`, which every `bench` run writes beside `bench.json`. It holds the totals: for each
 retrieval mode and Planted Fault type, the faults planted and caught, recall, false alarms and
-precision, and for the unmodified copy the Claims, the flagged Claims and the false alarms of each
+precision, and for the Unmodified Copy the Claims, the flagged Claims and the false alarms of each
 type. It also names the evaluator's version and commit, the Wiki's folder and its commit in the
-private repository, which says which version of the Wiki a number describes, and the options. It
+private repository, which says which version of the Wiki a number describes, the Wiki's size in
+Articles and Raw Sources, and the options. It
 holds no Planted Fault, sentence, Claim, quote, path or line of the Wiki, so you can't rerun or check
 such a run; you have to trust its totals. Its fields are in the
 [reference](../reference.md#summary-file). The runs on the Held-out Wiki below were recorded before

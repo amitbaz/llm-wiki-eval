@@ -13,11 +13,13 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   `schema_version` is now `9` in `findings.json`, `3` in `bench.json` and `answer-key.json`, and `2` in
   `judge-results.json`. `compare` still reads a `bench.json` from 0.2.0
   ([#91](https://github.com/amitbaz/llm-wiki-eval/issues/91)).
-- `bench.json` records which version of the Wiki `bench` ran on: when the Wiki's folder is in a git
-  work tree, `wiki_commit` gives the commit and whether a file under the Wiki's folder had uncommitted
-  changes. Elsewhere it is null ([#111](https://github.com/amitbaz/llm-wiki-eval/issues/111)).
+- `bench.json` records which version of the Wiki `bench` ran on: when git tracks a file under the
+  Wiki's folder, `wiki_commit` gives the commit and whether a file under the Wiki's folder, ignored
+  ones included, had uncommitted changes. Elsewhere it is null
+  ([#111](https://github.com/amitbaz/llm-wiki-eval/issues/111)).
 - `bench` also writes `summary.json`: the totals of `bench.json`, with the version and commit of
-  the evaluator and the Wiki, and no text, path or line of the Wiki. It is safe to publish for a
+  the evaluator and the Wiki, the Wiki's number of Articles and Raw Sources, and no text, path or
+  line of the Wiki. It is safe to publish for a
   private Wiki ([#112](https://github.com/amitbaz/llm-wiki-eval/issues/112)).
 
 ### Changed

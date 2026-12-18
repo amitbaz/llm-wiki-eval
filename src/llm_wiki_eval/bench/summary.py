@@ -4,8 +4,7 @@ from typing import Literal
 
 from llm_wiki_eval.bench.answer_key import FaultType
 from llm_wiki_eval.bench.score import BenchResults, Detection
-from llm_wiki_eval.core import FrozenModel, ProducedBy, RetrievalMode
-from llm_wiki_eval.wiki import WikiCommit
+from llm_wiki_eval.core import FrozenModel, GitCommit, ProducedBy, RetrievalMode
 
 
 class TypeTotals(FrozenModel):
@@ -27,12 +26,16 @@ class CleanTotals(FrozenModel):
 
 
 class RunTotals(FrozenModel):
+    """The totals of one retrieval mode, over all seeds together."""
+
     retrieval: RetrievalMode
     scores: dict[FaultType, TypeTotals]
     clean: CleanTotals
 
 
 class SummaryOptions(FrozenModel):
+    """How `bench` was run, without the paths of the files it was given."""
+
     model: str
     extraction_model: str | None
     seeds: tuple[int, ...]
@@ -50,11 +53,16 @@ class BenchSummary(FrozenModel):
 
     schema_version: Literal[1] = 1
     produced_by: ProducedBy | None
-    evaluator_commit: WikiCommit | None
-    """The commit of llm-wiki-eval's own source; None when it was not run from a git checkout."""
+    evaluator_commit: GitCommit | None
+    """The commit of the checkout llm-wiki-eval ran from, its uncommitted changes being any in
+    that checkout; None when it was not run from a git checkout."""
     wiki: str
     """The name of the Wiki's folder, not its path."""
-    wiki_commit: WikiCommit | None
+    wiki_commit: GitCommit | None
+    articles: int
+    """The number of Articles in the Wiki."""
+    raw_sources: int
+    """The number of Raw Sources in the Wiki."""
     options: SummaryOptions
     runs: tuple[RunTotals, ...]
 
@@ -63,16 +71,20 @@ def summarize(
     results: BenchResults,
     *,
     wiki: str,
-    evaluator_commit: WikiCommit | None,
+    articles: int,
+    raw_sources: int,
+    evaluator_commit: GitCommit | None,
     contradictions: bool,
 ) -> BenchSummary:
-    """`wiki` is the name to give the Wiki; `contradictions` whether a contradictions file was
-    given."""
+    """`wiki` is the name to give the Wiki, `articles` and `raw_sources` its size;
+    `contradictions` whether a contradictions file was given."""
     return BenchSummary(
         produced_by=results.produced_by,
         evaluator_commit=evaluator_commit,
         wiki=wiki,
         wiki_commit=results.wiki_commit,
+        articles=articles,
+        raw_sources=raw_sources,
         options=SummaryOptions(
             model=results.model,
             extraction_model=results.extraction_model,

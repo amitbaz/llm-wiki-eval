@@ -1071,6 +1071,33 @@ def test_changes_outside_the_wiki_folder_do_not_count(make_wiki: MakeWiki, tmp_p
 
 
 @pytest.mark.usefixtures("outside_git")
+def test_records_no_commit_for_a_wiki_in_a_folder_git_ignores(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki(FILES)
+    (tmp_path / ".gitignore").write_text("my-wiki/\nout/\n", encoding="utf-8")
+    committed(tmp_path)
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] is None
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_a_file_git_ignores_under_the_wiki_folder(
+    make_wiki: MakeWiki, tmp_path: Path
+) -> None:
+    wiki = make_wiki({**FILES, ".gitignore": "drafts/\n"})
+    commit = committed(wiki)
+    (wiki / "wiki/press/drafts").mkdir()
+    (wiki / "wiki/press/drafts/delta.md").write_text("# Delta\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+@pytest.mark.usefixtures("outside_git")
 def test_records_no_commit_for_a_wiki_outside_git(make_wiki: MakeWiki, tmp_path: Path) -> None:
     results = run(make_wiki(FILES), tmp_path / "out")
 
@@ -1097,6 +1124,8 @@ def test_writes_a_summary_whose_totals_match_bench_json(
     assert summary["schema_version"] == 1
     assert summary["produced_by"] == results["produced_by"]
     assert summary["wiki"] == "my-wiki"
+    assert summary["articles"] == 3
+    assert summary["raw_sources"] == 2
     assert summary["options"] == {
         "model": results["model"],
         "extraction_model": results["extraction_model"],
@@ -1173,10 +1202,18 @@ def test_the_summary_gives_the_commit_of_the_evaluator_run_from_a_checkout(
     make_wiki: MakeWiki, tmp_path: Path
 ) -> None:
     source = Path(llm_wiki_eval.__file__).parent
+    try:
+        sha = git(source, "rev-parse", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("the tests don't run from a git checkout")
+    if not git(source, "ls-files", "--", "."):
+        pytest.skip("the tests don't run from a git checkout")
     out = tmp_path / "out"
 
     run(make_wiki(FILES), out)
 
     commit = read(out / "summary.json")["evaluator_commit"]
-    assert commit["sha"] == git(source, "rev-parse", "HEAD")
-    assert commit["uncommitted_changes"] == bool(git(source, "status", "--porcelain", "--", "."))
+    assert commit["sha"] == sha
+    # Anywhere in the checkout, as in uv.lock, but not in files git ignores.
+    changes = git(source, "status", "--porcelain", "--untracked-files=all", "--", ":/")
+    assert commit["uncommitted_changes"] == bool(changes)
