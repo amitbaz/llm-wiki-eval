@@ -1,7 +1,9 @@
 """`bench` through the application entry point, with an LLM scripted to catch known faults."""
 
 import json
+import os
 import re
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable
@@ -1001,3 +1003,74 @@ def test_command_skips_ragas_when_it_is_not_installed(
     assert read(out / "bench.json")["runs"][0]["baseline"] is None
     assert "Ragas" not in printed.out
     assert "Ragas is not installed" in printed.err
+
+
+def git(repository: Path, *args: str) -> str:
+    """Runs git in `repository` without the user's settings, which could ask to sign commits."""
+    env = {
+        "PATH": os.environ["PATH"],
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    done = subprocess.run(
+        ["git", *args], cwd=repository, env=env, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+def committed(folder: Path) -> str:
+    """Makes `folder` a git repository with everything in it committed; gives the commit."""
+    git(folder, "init", "--quiet")
+    git(folder, "add", ".")
+    git(folder, "commit", "--quiet", "-m", "Wiki")
+    return git(folder, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def outside_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps git from finding a repository above the test's folder."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_the_commit_of_a_committed_wiki(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_an_article_edited_since_the_commit(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(wiki)
+    article = wiki / "wiki/press/beta.md"
+    article.write_text(BETA + "\nThe press is loud.\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": True}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_changes_outside_the_wiki_folder_do_not_count(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    wiki = make_wiki(FILES)
+    commit = committed(tmp_path)
+    (tmp_path / "notes.md").write_text("Not part of the Wiki.\n", encoding="utf-8")
+
+    results = run(wiki, tmp_path / "out")
+
+    assert results["wiki_commit"] == {"sha": commit, "uncommitted_changes": False}
+
+
+@pytest.mark.usefixtures("outside_git")
+def test_records_no_commit_for_a_wiki_outside_git(make_wiki: MakeWiki, tmp_path: Path) -> None:
+    results = run(make_wiki(FILES), tmp_path / "out")
+
+    assert results["wiki_commit"] is None

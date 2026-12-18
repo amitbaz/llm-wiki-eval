@@ -86,6 +86,7 @@ from llm_wiki_eval.wiki import (
     UnreadableWikiFileError,
     Wiki,
     load_wiki,
+    wiki_commit,
 )
 
 DEFAULT_OUTPUT_DIR = Path("llm-wiki-eval-report")
@@ -581,8 +582,9 @@ def bench(
     """Measure the evaluator: plant faults in a copy of a Wiki and score the Findings on it.
 
     A corrupted copy per seed and one unmodified copy are checked for Structural Defects and judged,
-    once per retrieval mode. Writes `bench.json`, `answer-key.json` and the reports on all copies,
-    as `<mode>/corrupted` and `<mode>/clean`; with several seeds, the first is
+    once per retrieval mode. Writes `bench.json`, with the Wiki's git commit when it has one,
+    `answer-key.json` and the reports on all copies, as `<mode>/corrupted` and `<mode>/clean`;
+    with several seeds, the first is
     `<mode>/seed-<seed>/corrupted`. The copies and their keyword index are temporary;
     embeddings are kept in the user cache directory, where any run finds them.
     `judging` is told which copy is judged next. `confirm` is given the estimate of all of it, as
@@ -606,6 +608,7 @@ def bench(
     if not seeds or len(set(seeds)) < len(seeds):
         raise CheckError("give at least one seed, and each seed only once")
     wiki = _load(wiki_root, output_dir, layout)
+    commit = wiki_commit(wiki_root)
     cache = default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
     cases = labeled_cases(_verified_labels(labels_file, wiki), wiki) if labels_file else ()
@@ -735,6 +738,7 @@ def bench(
         results = BenchResults(
             produced_by=produced_by,
             wiki=str(wiki_root),
+            wiki_commit=commit,
             model=providers.llm.name,
             extraction_model=providers.extractor.name,
             seeds=tuple(seeds),

@@ -255,7 +255,7 @@ Written to the output folder:
 
 | File | Holds |
 | --- | --- |
-| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, and `labels` if given |
+| `bench.json` | `schema_version` (`3`), [`produced_by`](#report-files), the `model` that judged and the `extraction_model`, the scores of each retrieval mode over all seeds, the [outcome of every Planted Fault](#outcome-of-a-planted-fault), usage, the Ragas `baseline` if installed, `labels` if given, and `wiki_commit` (below) |
 | `judge-results.md` | If labels are given: [how the judge did on them](#judge-output) |
 | `answer-key.json` | `schema_version` (`3`), [`produced_by`](#report-files), and each Planted Fault: its seed, type, Article, line, and the text before and after |
 | `<mode>/corrupted/` | `report.md` and `findings.json` for the copy with faults. With several seeds, one per seed: `<mode>/seed-<seed>/corrupted/` |
@@ -263,6 +263,12 @@ Written to the output folder:
 
 `<mode>` is `hybrid` or `full_context`. Unlike those of `eval`, these reports include Structural
 Defects.
+
+When the Wiki's folder is in a git work tree, `wiki_commit` says which version of the Wiki the run was
+on: `sha`, the commit, and `uncommitted_changes`, true when a file under the Wiki's folder differed
+from that commit or was not in it. Files git ignores and changes elsewhere in the repository don't
+count. Outside a git work tree, or in a repository with no commit, `wiki_commit` is null. `bench`
+only reads the repository.
 
 ### Outcome of a Planted Fault
 

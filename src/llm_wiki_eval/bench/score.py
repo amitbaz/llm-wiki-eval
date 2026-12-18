@@ -23,7 +23,7 @@ from llm_wiki_eval.core import (
     StructuralDefect,
     UnsupportedClaim,
 )
-from llm_wiki_eval.wiki import Wiki
+from llm_wiki_eval.wiki import Wiki, WikiCommit
 
 
 class Detection(StrEnum):
@@ -150,6 +150,9 @@ class BenchResults(FrozenModel):
     produced_by: ProducedBy | None = None
     """None only in a file of schema version 2, from before this was recorded."""
     wiki: str
+    wiki_commit: WikiCommit | None = None
+    """None when the Wiki's folder was not in a git work tree with a commit, or in a file from
+    before this was recorded."""
     model: str
     """The LLM that judged the Claims."""
     extraction_model: str | None = None
