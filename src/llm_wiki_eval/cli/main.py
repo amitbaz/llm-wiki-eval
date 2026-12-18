@@ -15,9 +15,11 @@ from llm_wiki_eval.bench import (
     FaultType,
     InvalidEntriesError,
     JudgeResults,
+    LabelsDocument,
     compare_results,
     ragas_baseline,
     read_results,
+    spot_check_status,
     unverified_contradictions,
     unverified_labels,
 )
@@ -457,11 +459,11 @@ def _compare(before_file: Path, after_file: Path) -> int:
     return 0
 
 
-def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int:
-    """Checks a file of entries of this kind with `read`, which returns how many it holds and how
-    many of them no human has verified."""
+def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int, str | None]]) -> int:
+    """Checks a file of entries of this kind with `read`, which returns how many it holds, how
+    many of them no human has verified, and a line more to print, if any."""
     try:
-        count, waiting = read()
+        count, waiting, more = read()
     except InvalidEntriesError as error:
         if console := terminal(sys.stderr):
             show_error(console, "\n".join(error.problems), title=f"{file} is not valid")
@@ -474,21 +476,33 @@ def _validate(file: Path, kind: str, read: Callable[[], tuple[int, int]]) -> int
         _print_error(str(error))
         return 2
     print(f"{counted(count, kind)} valid, {waiting} not verified by a human")
+    if more:
+        print(more)
     return 0
 
 
 def _validate_labels(wiki_root: Path, file: Path, layout: Layout) -> int:
-    def read() -> tuple[int, int]:
+    def read() -> tuple[int, int, str | None]:
         document = validate_labels(wiki_root, file, layout=layout)
-        return len(document.labels), len(unverified_labels(document))
+        return len(document.labels), len(unverified_labels(document)), _spot_check(document)
 
     return _validate(file, "label", read)
 
 
+def _spot_check(document: LabelsDocument) -> str | None:
+    """What `labels validate` says of the spot check, if the file has one."""
+    if document.spot_check is None:
+        return None
+    status = spot_check_status(document)
+    if not status.passed:
+        return "spot check not passed: " + "; ".join(status.missing)
+    return f"spot check passed: {status.rejected} of {status.sampled} sampled sure labels rejected"
+
+
 def _validate_contradictions(wiki_root: Path, file: Path, layout: Layout) -> int:
-    def read() -> tuple[int, int]:
+    def read() -> tuple[int, int, str | None]:
         document = validate_contradictions(wiki_root, file, layout=layout)
-        return len(document.contradictions), len(unverified_contradictions(document))
+        return len(document.contradictions), len(unverified_contradictions(document)), None
 
     return _validate(file, "contradiction", read)
 
