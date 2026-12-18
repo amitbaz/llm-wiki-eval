@@ -1,4 +1,5 @@
-"""Labeled Claims: Verdicts an agent proposed and a human verified, with verbatim evidence."""
+"""Labels: Verdicts an agent proposed for Claims, with verbatim evidence. Those a human verified
+are Labeled Claims; the rest count as Agent Labels once the file's spot check passes."""
 
 import hashlib
 import json
@@ -234,14 +235,29 @@ class LabelCounts(FrozenModel):
     """Of those, how many the human rejected; None when the file has no spot check."""
 
 
-def count_labels(document: LabelsDocument) -> LabelCounts:
-    """`document` comes from `read_labels`, and is accepted: its labels are all verified by a
-    human, or its spot check passed."""
-    agent_labels = len(unverified_labels(document))
+class UnacceptedLabelsError(Exception):
+    """Labels the judge may not be compared with, saying what is missing."""
+
+
+def accept_labels(document: LabelsDocument) -> LabelCounts:
+    """Who checked the labels of `document`, which comes from `read_labels`, once they are
+    accepted: all verified by a human, or the file's spot check passed, so that the labels no human
+    verified count as Agent Labels. Raises UnacceptedLabelsError otherwise."""
+    unverified = unverified_labels(document)
     status = spot_check_status(document) if document.spot_check else None
+    if unverified and status is None:
+        positions = ", ".join(f"labels[{index}]" for index in unverified)
+        raise UnacceptedLabelsError(
+            f'{positions} not verified by a human; check each, then set its verified_by to "human"'
+        )
+    if unverified and status and not status.passed:
+        raise UnacceptedLabelsError(
+            "its labels are not all verified by a human, and its spot check has not passed: "
+            + "; ".join(status.missing)
+        )
     return LabelCounts(
-        labeled_claims=len(document.labels) - agent_labels,
-        agent_labels=agent_labels,
+        labeled_claims=len(document.labels) - len(unverified),
+        agent_labels=len(unverified),
         spot_check_sampled=status.sampled if status else None,
         spot_check_rejected=status.rejected if status else None,
     )

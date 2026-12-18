@@ -21,12 +21,14 @@ from llm_wiki_eval.bench import (
     JudgeScore,
     LabelCounts,
     LabelsDocument,
+    UnacceptedLabelsError,
+    accept_labels,
     copy_wiki,
-    count_labels,
     expected_baseline_calls,
     expected_judge_calls,
     judge_cases,
     labeled_cases,
+    labels_name,
     plant,
     ragtruth_cases,
     read_contradictions,
@@ -38,10 +40,8 @@ from llm_wiki_eval.bench import (
     score_baseline,
     score_clean,
     score_judge,
-    spot_check_status,
     summarize,
     unverified_contradictions,
-    unverified_labels,
 )
 from llm_wiki_eval.checks import (
     ALL_ARTICLES,
@@ -188,19 +188,14 @@ def validate_contradictions(
     return read_contradictions(contradictions_file, _read(wiki_root, layout))
 
 
-def _verified_labels(labels_file: Path, wiki: Wiki) -> LabelsDocument:
-    """The labels the Benchmark may use: valid, and each verified by a human, or in a file whose
-    spot check passed."""
+def _accepted_labels(labels_file: Path, wiki: Wiki) -> tuple[LabelsDocument, LabelCounts]:
+    """The labels the Benchmark may use, and who checked them: valid, and accepted by
+    `accept_labels`."""
     document = _valid(labels_file, wiki, read_labels)
-    unverified = unverified_labels(document)
-    if document.spot_check is None:
-        _require_verified(labels_file, "labels", unverified)
-    elif unverified and not (status := spot_check_status(document)).passed:
-        raise CheckError(
-            f"{labels_file}: its labels are not all verified by a human, and its spot check has "
-            f"not passed: {'; '.join(status.missing)}"
-        )
-    return document
+    try:
+        return document, accept_labels(document)
+    except UnacceptedLabelsError as error:
+        raise CheckError(f"{labels_file}: {error}") from error
 
 
 def _verified_contradictions(contradictions_file: Path, wiki: Wiki) -> ContradictionsDocument:
@@ -235,6 +230,7 @@ class JudgeEstimate(Estimate):
     """Nothing is guessed but tokens, cost and duration: the Claims are given."""
 
     labeled_claims: int
+    agent_labels: int
     ragtruth_sentences: int
 
 
@@ -269,9 +265,8 @@ def judge_labels(
     label_counts: LabelCounts | None = None
     if wiki_root is not None and labels_file is not None:
         wiki = _load(wiki_root, output_dir, layout)
-        document = _verified_labels(labels_file, wiki)
+        document, label_counts = _accepted_labels(labels_file, wiki)
         labeled = labeled_cases(document, wiki)
-        label_counts = count_labels(document)
     sentences = _ragtruth_cases(ragtruth_file) if ragtruth_file else ()
     cases = (*labeled, *sentences)
     cache = default_cache_dir()
@@ -285,7 +280,8 @@ def judge_labels(
         claims=len(cases),
         judging_calls=expected_judge_calls(cases),
         concurrency=concurrency,
-        labeled_claims=len(labeled),
+        labeled_claims=label_counts.labeled_claims if label_counts else 0,
+        agent_labels=label_counts.agent_labels if label_counts else 0,
         ragtruth_sentences=len(sentences),
     )
     if confirm is not None and not confirm(expected):
@@ -295,19 +291,21 @@ def judge_labels(
 
     with _resumable(cache, run) as checkpoints:
 
-        def scored(name: str, cases: Sequence[JudgeCase]) -> JudgeScore | None:
+        def scored(part: str, shown: str, cases: Sequence[JudgeCase]) -> JudgeScore | None:
+            """`part` names the cases' checkpoints, so must not change; `shown` names them to
+            the user."""
             if not cases:
                 return None
-            judging(name)
-            return _judge_cases(cases, providers.llm, progress, checkpoints.part(name), concurrency)
+            judging(shown)
+            return _judge_cases(cases, providers.llm, progress, checkpoints.part(part), concurrency)
 
         results = JudgeResults(
             produced_by=produced_by,
             model=providers.llm.name,
             wiki=None if wiki_root is None else str(wiki_root),
-            labels=scored("Labeled Claims", labeled),
+            labels=scored("Labeled Claims", labels_name(label_counts), labeled),
             label_counts=label_counts,
-            ragtruth=scored("RAGTruth sentences", sentences),
+            ragtruth=scored("RAGTruth sentences", "RAGTruth sentences", sentences),
         )
         write_json(results, output_dir / "judge-results.json")
         write_text(render_judge_results(results), output_dir / JUDGE_REPORT)
@@ -630,9 +628,9 @@ def bench(
     evaluator_commit = GitCommit.of_evaluator()
     cache = default_cache_dir()
     _refuse_cache_inside_wiki(cache, wiki_root, layout)
-    document = _verified_labels(labels_file, wiki) if labels_file else None
-    cases = labeled_cases(document, wiki) if document else ()
-    label_counts = count_labels(document) if document else None
+    accepted = _accepted_labels(labels_file, wiki) if labels_file else None
+    cases = labeled_cases(accepted[0], wiki) if accepted else ()
+    label_counts = accepted[1] if accepted else None
     contradictions = (
         _verified_contradictions(contradictions_file, wiki).contradictions
         if contradictions_file
@@ -694,7 +692,7 @@ def bench(
         # First, since it is quick: a problem with the judge shows before the long part.
         labels: JudgeScore | None = None
         if cases:
-            judging("Labeled Claims")
+            judging(labels_name(label_counts))
             labels = _judge_cases(
                 cases, providers.llm, progress, checkpoints.part("labels"), concurrency
             )

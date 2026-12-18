@@ -435,7 +435,7 @@ def test_bench_compares_the_judge_with_the_labels(
     assert scored["usage"]["llm_calls"] == 4
     assert STEAM in (out / "judge-results.md").read_text("utf-8")
     printed = capsys.readouterr().out
-    assert "include judging the Labeled Claims" in printed
+    assert "include judging the labels" in printed
     assert "2 human-verified labels: 1 supported, 1 contradicted" in printed
     assert "Unsupported Claims caught: 0 of 1 (0%)" in printed
     assert "Disagreements: 1" in printed
@@ -483,6 +483,36 @@ def test_accepts_agent_labels_whose_spot_check_passed_and_counts_them_apart(
     report = judge.report
     assert "21 Labeled Claims, verified by a person, and 2 Agent Labels" in report
     assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in report
+
+
+def test_disagreements_say_which_labels_are_agent_labels(
+    judge: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels, spot_check = agent_labels()
+    agent, person = f"{WEIGHT} (21)", f"{WEIGHT} (5)"
+    llm = FakeLLM(
+        verdicts={
+            (agent, ""): (CONTRADICTED, "It says another weight."),
+            (person, ""): (CONTRADICTED, "It says another weight."),
+            (STEAM, ""): (CONTRADICTED, "It is electric."),
+        }
+    )
+
+    assert judge(*labels, llm=llm, spot_check=spot_check) == 0
+
+    disagreements = judge.results["labels"]["disagreements"]
+    assert {each["claim"]["text"]: each["agent_label"] for each in disagreements} == {
+        person: False,
+        agent: True,
+    }
+    sections = {each.split("\n", 1)[0]: each for each in judge.report.split("#### ")}
+    (by_agent,) = (text for title, text in sections.items() if title.endswith(agent))
+    (by_person,) = (text for title, text in sections.items() if title.endswith(person))
+    assert "Label: **Supported**, an Agent Label, not checked by a person." in by_agent
+    assert "Agent Label" not in by_person
+    printed = capsys.readouterr()
+    assert "Labeled Claims: 21\n  Agent Labels:   2\n" in printed.out
+    assert "Judging the Labeled Claims and Agent Labels" in printed.err
 
 
 def unsure_not_verified() -> tuple[tuple[dict[str, Any], ...], dict[str, Any]]:
@@ -557,9 +587,10 @@ def test_bench_accepts_agent_labels_whose_spot_check_passed_and_counts_them_apar
     report = (out / "judge-results.md").read_text("utf-8")
     assert "21 Labeled Claims, verified by a person, and 2 Agent Labels" in report
     assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in report
-    printed = capsys.readouterr().out
-    assert "23 labels: 21 Labeled Claims, 2 Agent Labels" in printed
-    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in printed
+    printed = capsys.readouterr()
+    assert "23 labels: 21 Labeled Claims, 2 Agent Labels" in printed.out
+    assert "Agent Labels, not checked by a person: a person rejected 1 of 20 sampled" in printed.out
+    assert "Judging the Labeled Claims and Agent Labels" in printed.err
 
 
 def test_bench_refuses_agent_labels_whose_spot_check_failed(

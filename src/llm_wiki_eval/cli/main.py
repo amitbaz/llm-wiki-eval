@@ -563,6 +563,7 @@ def main(
         if isinstance(estimate, JudgeEstimate):
             given = {
                 "Labeled Claims": estimate.labeled_claims,
+                "Agent Labels": estimate.agent_labels,
                 "RAGTruth sentences": estimate.ragtruth_sentences,
             }
             _print_estimate(describe_judge_estimate(estimate, models, given))
@@ -571,7 +572,7 @@ def main(
         if baseline:
             print(f"  LLM calls, cost and duration include the {baseline.name} baseline.")
         if args.command == "bench" and args.labels:
-            print("  LLM calls, cost and duration include judging the Labeled Claims.")
+            print("  LLM calls, cost and duration include judging the labels.")
         if args.command == "eval" and args.articles is not None and not estimate.articles:
             print(
                 f"warning: --articles {args.articles!r} matches no Article that links to a Raw "

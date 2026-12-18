@@ -37,6 +37,11 @@ def agent_labels_line(counts: LabelCounts) -> str | None:
     )
 
 
+def labels_name(counts: LabelCounts | None) -> str:
+    """What to call the labels the judge is compared with."""
+    return "Labeled Claims and Agent Labels" if counts and counts.agent_labels else "Labeled Claims"
+
+
 def render_judge_results(results: JudgeResults) -> str:
     """Markdown, with a section for each set of Claims. The Raw Sources are at the end of it, each
     once however many Claims it belongs to."""
@@ -48,7 +53,7 @@ def render_judge_results(results: JudgeResults) -> str:
         counts = results.label_counts
         if counts and (agent_line := agent_labels_line(counts)):
             blocks += [
-                "## Labeled Claims and Agent Labels",
+                f"## {labels_name(counts)}",
                 f"The labels are {counts.labeled_claims} Labeled Claims, verified by a person, and "
                 f"{counts.agent_labels} Agent Labels, which an agent proposed and a person only "
                 "spot-checked. The numbers below count them together.",
@@ -101,7 +106,8 @@ def _disagreement(found: Disagreement) -> str:
     lines = [
         f"- Where: {where}",
         f'- Article text: "{found.claim.article_quote}"',
-        f"- Label: **{_name(found.expected)}**. {found.expected_reason or ''}".rstrip(),
+        f"- Label: **{_name(found.expected)}**{_AGENT_LABEL if found.agent_label else ''}. "
+        f"{found.expected_reason or ''}".rstrip(),
         *(f'  - `{each.raw_source}`: "{each.quote}"' for each in found.evidence),
         f"- Judge: **{_name(found.judged)}**",
         *(
@@ -113,6 +119,9 @@ def _disagreement(found: Disagreement) -> str:
         paths = ", ".join(f"`{path}`" for path in joint.raw_sources)
         lines.append(f"  - {paths} together: {joint.reason}")
     return "\n".join(lines)
+
+
+_AGENT_LABEL = ", an Agent Label, not checked by a person"
 
 
 def _fenced(text: str) -> str:

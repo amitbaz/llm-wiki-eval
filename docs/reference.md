@@ -345,7 +345,7 @@ fields, where a RAGTruth sentence counts as a label:
 | `supported`, `supported_passed`, `passed_share` | Claims labeled Supported, and how many the judge called Supported |
 | `contradicted_as_not_found`, `not_found_as_contradicted` | Claims that were caught, but as the wrong kind |
 | `unjudged_claims`, `claims_not_judged` | Claims a broken LLM answer left without a Verdict, each with its `reason`. They are in `claims` and `verdicts`, but in no other count |
-| `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, and the judge's `verdicts` or `joint_verdict` |
+| `disagreements` | Each Claim on which the Verdicts differ: `expected` and `judged`, the label's `expected_reason` and `evidence`, the judge's `verdicts` or `joint_verdict`, and `agent_label`: whether the label is an Agent Label, which no person verified. `judge-results.md` says so beside the label |
 | `raw_sources` | The text of each Raw Source a disagreement was judged against, by path. Always empty for RAGTruth, whose texts are only named, by ID |
 | `usage` | Measured LLM calls, tokens, cost and duration |
 
