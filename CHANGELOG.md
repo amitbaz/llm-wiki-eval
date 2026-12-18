@@ -25,6 +25,10 @@ Changes that users of llm-wiki-eval will notice, newest first. The format follow
   hold a `spot_check` record of the sure labels a person sampled and rejected. `labels validate`
   checks the record and says whether the spot check passed. Version `1` files work as before
   ([#116](https://github.com/amitbaz/llm-wiki-eval/issues/116)).
+- The review page of the `label-claims` skill has a spot-check mode: it shows every unsure label and
+  20 sure labels drawn at random with a recorded seed, and applying the review records the round and
+  its rejections in the labels file. After more than 2 rejections, the next review draws 20 more
+  ([#117](https://github.com/amitbaz/llm-wiki-eval/issues/117)).
 
 ### Changed
 

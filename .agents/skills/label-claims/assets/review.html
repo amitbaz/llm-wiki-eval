@@ -155,9 +155,11 @@
 </main>
 <script type="application/json" id="data">__REVIEW_DATA__</script>
 <script>
-const { kind, file, items, entries, planted, linked, files } =
+const { kind, file, items, entries, planted, linked, files, spot_check: spotCheck } =
   JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
+const SHOWN_BECAUSE = { unsure: "Unsure", rejected_before: "Rejected before",
+  sample: "Random sample" };
 const VERDICTS = { supported: "Supported", contradicted: "Contradicted", not_found: "Not Found" };
 const isLabels = kind === "labels";
 const noun = isLabels ? "label" : "contradiction";
@@ -216,7 +218,7 @@ function labelParts(label) {
     element("span", `badge ${label.verdict}`, VERDICTS[label.verdict]));
   if (label.comparative) badges.append(element("span", "badge", "Comparative Claim"));
   const parts = [badges, element("h2", "", label.claim), element("p", "", label.reason),
-    ...previousReason(),
+    ...shownBecause(label), ...previousReason(),
     element("h3", "", "What the Article says"),
     passage(label.article, label.article_quote),
     element("h3", "", "Evidence from the Raw Sources")];
@@ -241,6 +243,20 @@ function contradictionParts({ statement, article, supported_by, contradicted_by 
     element("h3", "", "Where it would be added to the Article"),
     element("p", "muted", "Only the marked sentence is new. Your own Article is not changed."),
     passage(article, statement.trim(), { text: planted[current] })];
+}
+
+/** Why the spot check shows this label. */
+function shownBecause(label) {
+  const why = entries[current].shown_because;
+  if (why === "unsure") {
+    return [element("p", "previous", element("strong", "", "The agent is unsure: "), label.unsure)];
+  }
+  if (why === "sample") {
+    return [element("p", "muted", `One of ${spotCheck.sampled} sure labels drawn at random for `
+      + `round ${spotCheck.round} of the spot check. If you reject more than `
+      + `${spotCheck.max_rejected} of them, another round draws more.`)];
+  }
+  return [];
 }
 
 function previousReason() {
@@ -272,6 +288,7 @@ function buildNav() {
   let heading;
   items.forEach((item, index) => {
     const group = !isLabels ? "Contradictions"
+      : entries[index].shown_because ? SHOWN_BECAUSE[entries[index].shown_because]
       : item.verdict === "supported" && !item.comparative ? "Plain Supported" : "Check closely";
     if (group !== heading) document.querySelector("nav").append(element("h2", "", group));
     heading = group;
@@ -302,7 +319,8 @@ function update() {
     else button.removeAttribute("aria-current");
   });
   const done = decisions.filter(isDone).length;
-  $("progress").textContent = `${done} of ${items.length} reviewed in ${file}`;
+  $("progress").textContent = `${done} of ${items.length} reviewed in ${file}`
+    + (spotCheck ? `, spot check round ${spotCheck.round}` : "");
 }
 
 function go(index) {
