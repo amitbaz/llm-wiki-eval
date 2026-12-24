@@ -19,6 +19,14 @@ frontmatter, a metadata header such as a `Raw:` line, or a `[[wikilink]]`. A wik
 file name inside the raw folder. [ADR 0004](adr/0004-any-link-into-raw-is-a-raw-link.md) gives the
 reasons.
 
+Some Wikis cite source pages instead: an Article in `sources/` of the wiki folder that names exactly
+one Raw Source by its path from the wiki project, such as `raw/widgets.md` or
+`` `bench/raw/widgets.md` ``, in its text, code or frontmatter. That name is the source page's Raw
+Link, and a link from another Article to the source page is a Raw Link to the same Raw Source: a path
+link, a `[[wikilink]]` that matches no other Article, or an item of a `sources:` list in frontmatter.
+Source pages are judged like other Articles.
+[ADR 0012](adr/0012-follow-links-through-source-pages.md) gives the reasons.
+
 ## Commands
 
 `uv run llm-wiki-eval --version` prints the installed version.

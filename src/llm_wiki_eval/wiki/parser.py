@@ -1,4 +1,4 @@
-"""Finds the Raw Links of each Article, following docs/adr/0004.
+"""Finds the Raw Links of each Article, following docs/adr/0004 and docs/adr/0012.
 
 Article listing and `Raw:` field parsing are ported from `scripts/check_evidence.py` in
 Astro-Han/karpathy-llm-wiki (MIT, Copyright (c) 2026 Yuhan Lei). See docs/adr/0001.
@@ -27,6 +27,7 @@ from llm_wiki_eval.wiki.links import (
     path_links,
     without_code,
 )
+from llm_wiki_eval.wiki.source_pages import SourcePages
 
 _RAW_FIELD_RE = re.compile(r"^>\s*Raw:")
 _RAW_FIELD_LINK_RE = re.compile(
@@ -144,6 +145,7 @@ class _RawLinkFinder:
         self._root = root.absolute()
         self._raw_dir = self._root / raw_dir
         self._resolved_raw_dir = self._raw_dir.resolve()
+        self._raw_dir_name = raw_dir.as_posix()
         files = sorted(self._raw_dir.rglob("*.md")) if self._raw_dir.is_dir() else []
         self._raw_sources = [
             (file, f"{raw_dir.as_posix()}/{file.relative_to(self._raw_dir).as_posix()}".lower())
@@ -155,6 +157,13 @@ class _RawLinkFinder:
     @property
     def raw_source_files(self) -> list[Path]:
         return [file for file, _ in self._raw_sources]
+
+    def raw_source_paths(self) -> dict[str, Path]:
+        """Each Raw Source by its path from the Wiki root, in its own letter case."""
+        return {
+            f"{self._raw_dir_name}/{file.relative_to(self._raw_dir).as_posix()}": file
+            for file in self.raw_source_files
+        }
 
     def is_in_raw(self, path: Path) -> bool:
         lexical = Path(os.path.normpath(path))
@@ -319,17 +328,41 @@ def _load_raw_source(path: Path, root: Path, no_material: set[str]) -> RawSource
     )
 
 
-def _load_article(path: Path, root: Path, finder: _RawLinkFinder) -> Article:
+def _source_page_links(
+    path: Path, text: str, source_pages: SourcePages, found: list[RawLink]
+) -> list[RawLink]:
+    """A source page's name of its Raw Source, and the links to source pages, as Raw Links.
+
+    A source page that already links to its Raw Source gets no second Raw Link to it.
+    """
+    own = source_pages.own_link(path)
+    linked = {link.resolved for link in found}
+    seen = {(link.target, link.line, link.resolved) for link in found}
+    links: list[RawLink] = []
+    for link in [*([own] if own else []), *source_pages.links(path, text)]:
+        key = (link.target, link.line, link.raw_source.resolve())
+        if key in seen or (link is own and key[2] in linked):
+            continue
+        seen.add(key)
+        links.append(RawLink(target=link.target, resolved=key[2], line=link.line))
+    return links
+
+
+def _load_article(
+    path: Path, root: Path, finder: _RawLinkFinder, source_pages: SourcePages
+) -> Article:
     text = read_markdown(path)
     header = [(number, line.strip()) for number, line in header_lines(text)]
     field_links = _raw_field_links(path, text, finder)
     other_links = finder.raw_links(
         path, text, skip_path_links_on={link.line for link in field_links}
     )
+    found = [*field_links, *other_links]
+    found += _source_page_links(path, text, source_pages, found)
     return Article(
         path=path.relative_to(root).as_posix(),
         text=text,
-        raw_links=tuple(sorted([*field_links, *other_links], key=lambda link: link.line)),
+        raw_links=tuple(sorted(found, key=lambda link: link.line)),
         archived=any(_ARCHIVED_RE.match(line) for _, line in header),
         updated=_updated(header),
         status_blocks=_status_blocks(text),
@@ -344,11 +377,13 @@ def _updated(header: list[Line]) -> str | None:
 def load_wiki(root: Path, layout: Layout = DEFAULT_LAYOUT) -> Wiki:
     wiki_dir = root / layout.wiki_dir
     finder = _RawLinkFinder(root, layout.raw_dir)
-    articles = tuple(
-        _load_article(path, root, finder)
+    pages = [
+        path
         for path in sorted(wiki_dir.rglob("*.md"))
         if path.is_file() and path.relative_to(wiki_dir).as_posix() not in NOT_ARTICLES
-    )
+    ]
+    source_pages = SourcePages(root, wiki_dir, pages, finder.raw_source_paths())
+    articles = tuple(_load_article(path, root, finder, source_pages) for path in pages)
     no_material = _no_material_paths(wiki_dir / "log.md")
     return Wiki(
         root=root,
